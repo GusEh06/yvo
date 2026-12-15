@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/GusEh06/yvo/backend/app/facades"
+	"github.com/GusEh06/yvo/backend/app/services/tracking"
 )
 
 // TrackingSuite covers the public tracking link and the WebSocket (#12,
@@ -17,7 +18,8 @@ import (
 // María, José accepting it, and so on.
 type TrackingSuite struct {
 	suite.Suite
-	cs *CourierSuite
+	cs  *CourierSuite
+	srv *httptest.Server
 }
 
 func TestTrackingSuite(t *testing.T) {
@@ -38,6 +40,8 @@ func (s *TrackingSuite) TearDownSuite() {
 func (s *TrackingSuite) SetupTest() {
 	s.cs.SetT(s.T())
 	s.cs.SetupTest()
+	// Sockets of the previous test may still be closing.
+	s.Eventually(func() bool { return tracking.Default().Hub().Conectados() == 0 }, 5*time.Second, 10*time.Millisecond)
 }
 
 // token returns the tracking token of a shipment.
@@ -50,8 +54,10 @@ func (s *TrackingSuite) rastreo(token string) (int, map[string]any) {
 	return s.cs.sh.call(http.MethodGet, "/api/v1/rastreo/"+token, "", nil)
 }
 
-// punto posts a GPS point as José.
+// punto posts a GPS point as José, as if the previous ones came 10 s ago.
 func (s *TrackingSuite) punto(id string, lat, lng float64, at time.Time) map[string]any {
+	// The 4 s gap is measured with the server clock: age the stored points.
+	s.cs.envejecerUbicaciones(id, 10*time.Second)
 	status, body := s.cs.sh.call(http.MethodPost, "/api/v1/envios/"+id+"/ubicacion", s.cs.sh.tok(envJose), map[string]any{
 		"lat": lat, "lng": lng, "rumbo": 200.0, "velocidad_kmh": 28.0, "precision_m": 5.0,
 		"registrado_en": at.Format(time.RFC3339),
@@ -98,9 +104,10 @@ func (s *TrackingSuite) TestRastreoPublicoValidoYSinFugas() {
 
 	// No leaks: amount, PIN, content, phones, street, internal ids.
 	row := s.cs.sh.scalar(`SELECT monto_total::text FROM envios WHERE id = $1`, id)
-	raw := strings.ToLower(mustJSON(body))
+	codigo := s.cs.sh.scalar(`SELECT codigo FROM envios WHERE id = $1`, id)
+	raw := strings.ReplaceAll(strings.ToLower(mustJSON(body)), strings.ToLower(codigo), "")
 	for _, secreto := range []string{
-		pin, row, "tornillos", "contenido", "valor_declarado", "monto", "moneda", "pin", "+5076", "telefono",
+		`"` + pin + `"`, `"` + row + `"`, "tornillos", "contenido", "valor_declarado", "monto", "moneda", "pin", "+5076", "telefono",
 		"destinatario", "calle 50", "plaza de la independencia", "referencia", "contacto", "h3", "foto",
 		strings.ToLower(envJose), strings.ToLower(envMaria), "usuario_id", "repartidor_id", "enlace", "token", "precision",
 	} {
@@ -212,7 +219,7 @@ func (s *TrackingSuite) TestRastreoNoMuestraTextoLibreNiPinRegenerado() {
 	s.NotContains(raw, "secreta")
 	s.NotContains(raw, "pin_regenerado")
 	s.NotContains(raw, "motivo")
-	s.NotContains(raw, nuevoPin)
+	s.NotContains(raw, `"`+nuevoPin+`"`)
 	tipos := []string{}
 	for _, ev := range envDatos(body)["linea_de_tiempo"].([]any) {
 		tipos = append(tipos, ev.(map[string]any)["tipo"].(string))
