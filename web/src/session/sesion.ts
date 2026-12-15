@@ -1,16 +1,20 @@
-import { ApiError } from '@/api/errors'
-import type { Sesion } from '@/contrato/tipos'
-import { borrar, leer, escribir } from '@/session/almacen'
-import { salirMesa } from '@/session/mesa'
+import type { Sesion, Usuario } from '@/contrato/tipos'
+import { borrar, escribir, leer } from '@/session/almacen'
+import { esRol, esRutaDeEntrada, rutaSegura } from '@/session/roles'
 
 const CLAVE = 'yvo.token'
+const REFRESCO = 'yvo.refresh'
 const AVISO = 'yvo.aviso'
 const USUARIO = 'yvo.usuario'
 export const MENSAJE_SESION = 'Tu sesión venció. Vuelve a entrar.'
-export const RUTA_ENTRADA = '/soporte'
+export const RUTA_ENTRADA = '/entrar'
 
 export function tokenAcceso() {
   return leer(CLAVE)
+}
+
+export function tokenActualizacion() {
+  return leer(REFRESCO)
 }
 
 export function guardarToken(token: string) {
@@ -21,27 +25,54 @@ export function olvidarToken() {
   borrar(CLAVE)
 }
 
-export function cerrarSesion() {
-  salirMesa()
-  olvidarToken()
-  borrar(USUARIO)
+/** Quién entró y con qué rol. Vive con el token, en la misma sesión del navegador (sessionStorage, nunca localStorage). */
+export function guardarUsuario(usuario: Usuario) {
+  escribir(USUARIO, JSON.stringify(usuario))
 }
 
-/** Quién entró, para saber cuáles mensajes y tickets son suyos. Vive con el token, en la misma sesión del navegador. */
-export function guardarUsuario(usuario: { id: string; nombre: string }) {
-  escribir(USUARIO, JSON.stringify({ id: usuario.id, nombre: usuario.nombre }))
-}
-
-export function usuarioActual(): { id: string; nombre: string } | null {
+export function usuarioActual(): Usuario | null {
   const crudo = leer(USUARIO)
   if (!crudo) return null
   try {
-    const valor = JSON.parse(crudo) as { id?: unknown; nombre?: unknown }
-    if (typeof valor.id === 'string' && typeof valor.nombre === 'string') return { id: valor.id, nombre: valor.nombre }
+    const valor = JSON.parse(crudo) as Partial<Usuario>
+    if (typeof valor.id !== 'string' || typeof valor.nombre !== 'string' || !esRol(valor.rol)) return null
+    return {
+      id: valor.id,
+      nombre: valor.nombre,
+      apellido: valor.apellido ?? '',
+      correo: valor.correo ?? '',
+      telefono: valor.telefono ?? '',
+      rol: valor.rol,
+      estado: valor.estado ?? 'activo',
+      negocio_id: valor.negocio_id ?? null,
+      sucursal_ids: Array.isArray(valor.sucursal_ids) ? valor.sucursal_ids : [],
+      creado_en: valor.creado_en ?? '',
+    }
   } catch {
-    /* se ignora un valor dañado */
+    return null
   }
-  return null
+}
+
+export function rolActual() {
+  return usuarioActual()?.rol ?? null
+}
+
+/** Guarda lo que devuelven login, registro y refresh: los dos tokens y el usuario. */
+export function guardarSesion(sesion: Sesion) {
+  guardarToken(sesion.token_acceso)
+  if (sesion.token_actualizacion) escribir(REFRESCO, sesion.token_actualizacion)
+  guardarUsuario(sesion.usuario)
+}
+
+export function cerrarSesion() {
+  olvidarToken()
+  borrar(REFRESCO)
+  borrar(USUARIO)
+}
+
+/** Lo que dejó el último cierre por vencimiento, sin gastarlo. */
+export function verAvisoSesion() {
+  return leer(AVISO)
 }
 
 export function tomarAvisoSesion() {
@@ -50,35 +81,18 @@ export function tomarAvisoSesion() {
   return aviso
 }
 
-/** Borra rol y token, deja el aviso y abre la entrada de la mesa. */
+/** La entrada, con el lugar al que volver cuando se pueda. */
+export function rutaDeEntrada(volver?: string | null) {
+  const segura = rutaSegura(volver)
+  if (!segura || segura === '/' || esRutaDeEntrada(segura)) return RUTA_ENTRADA
+  return RUTA_ENTRADA + '?volver=' + encodeURIComponent(segura)
+}
+
+/** El API ya no acepta la sesión y no hubo cómo renovarla: se borra todo, queda el aviso y se abre la entrada. */
 export function sesionVencida() {
   cerrarSesion()
   escribir(AVISO, MENSAJE_SESION)
   if (typeof window === 'undefined') return
-  window.location.assign(RUTA_ENTRADA)
-}
-
-/** Carla (soporte) y el admin de la demo. La contraseña es la del contrato. */
-export function sesionDemo(correo: string, contrasena: string): Sesion {
-  const conocida = (correo === 'carla@yvo.pa' || correo === 'admin@yvo.pa') && contrasena === 'clave-demo-123'
-  if (!conocida) throw new ApiError('Correo o contraseña no cuadran.')
-  const admin = correo === 'admin@yvo.pa'
-  return {
-    token_acceso: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo',
-    token_actualizacion: 'demo-refresh',
-    expira_en: 3600,
-    tipo_token: 'Bearer',
-    usuario: {
-      id: admin ? 'a1000006-0000-4000-8000-000000000006' : 'a1000005-0000-4000-8000-000000000005',
-      nombre: admin ? 'Admin' : 'Carla',
-      apellido: admin ? 'Yvo' : 'Ruiz',
-      correo,
-      telefono: admin ? '+50760006666' : '+50760005555',
-      rol: admin ? 'admin' : 'soporte',
-      estado: 'activo',
-      negocio_id: null,
-      sucursal_ids: [],
-      creado_en: '2026-12-01T14:00:00.000Z',
-    },
-  }
+  const { pathname, search } = window.location
+  window.location.assign(rutaDeEntrada((pathname ?? '/') + (search ?? '')))
 }

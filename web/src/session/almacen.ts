@@ -1,4 +1,4 @@
-/** Rol y JWT viven aquí, en la misma sesión del navegador. No usa localStorage. */
+/** Usuario, rol y tokens viven aquí, en la misma sesión del navegador. No usa localStorage. */
 export function caja() {
   if (typeof sessionStorage === 'undefined') return null
   return sessionStorage

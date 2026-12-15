@@ -13,10 +13,11 @@ import type {
   ResumenMensual,
   Sesion,
   Ticket,
+  Usuario,
 } from '@/contrato/tipos'
 import { lugarDeDireccion, searchPlaceList, stopEnPunto } from '@/domain/places'
 import { uuidV4 } from '@/lib/uuid'
-import { MENSAJE_SESION, sesionVencida, tokenAcceso } from '@/session/sesion'
+import { guardarSesion, MENSAJE_SESION, sesionVencida, tokenAcceso, tokenActualizacion, usuarioActual } from '@/session/sesion'
 
 export const MENSAJE_SIN_RED = 'No pudimos hablar con Yvo. Revisa tu conexión e inténtalo otra vez.'
 export const MENSAJE_ENTRAR = 'Entra para seguir.'
@@ -70,7 +71,43 @@ async function errorDe(response: Response) {
 
 type Opciones = RequestInit & { idempotente?: boolean }
 
-async function request<T>(path: string, { idempotente, ...init }: Opciones = {}): Promise<T> {
+/** Estas rutas no llevan sesión: un 401 ahí es una clave mala o un token de actualización vencido, no una sesión que renovar. */
+const SIN_RENOVAR = [apiPaths.login, apiPaths.registro, apiPaths.refresh]
+
+let renovando: Promise<'ok' | 'rechazada' | 'sin_red'> | null = null
+
+/**
+ * Cambia el token de actualización por una sesión nueva (POST /auth/refresh). El opaco rota y solo sirve una vez:
+ * si varios pedidos reciben 401 a la vez, comparten este mismo intento.
+ */
+function renovarSesion() {
+  const refresco = tokenActualizacion()
+  if (!refresco) return Promise.resolve('rechazada' as const)
+  if (!renovando) {
+    renovando = (async () => {
+      try {
+        const response = await fetch(baseUrl() + apiPaths.refresh, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token_actualizacion: refresco }),
+        })
+        if (!response.ok) return 'rechazada' as const
+        const cuerpo = (await response.json()) as { datos?: Sesion }
+        if (!cuerpo.datos?.token_acceso) return 'rechazada' as const
+        guardarSesion(cuerpo.datos)
+        return 'ok' as const
+      } catch {
+        return 'sin_red' as const
+      }
+    })().finally(() => {
+      renovando = null
+    })
+  }
+  return renovando
+}
+
+async function request<T>(path: string, opciones: Opciones = {}, reintento = false): Promise<T> {
+  const { idempotente, ...init } = opciones
   const token = tokenAcceso()
   // La llave se arma antes del try: un error propio no debe verse como falta de red.
   const llave = idempotente ? uuidV4() : null
@@ -90,17 +127,27 @@ async function request<T>(path: string, { idempotente, ...init }: Opciones = {})
     if (reason instanceof ApiError) throw reason
     throw new ApiError(MENSAJE_SIN_RED, { codigo: 'SIN_CONEXION' })
   }
-  if (response.status === 401 && !path.includes('/auth/login')) {
-    // Con token, venció o no sirve: se limpia y se vuelve a la entrada. Sin token, solo falta entrar.
-    if (token) {
-      sesionVencida()
-      throw new ApiError(MENSAJE_SESION, { codigo: 'TOKEN_VENCIDO', estado: 401 })
+  if (response.status === 401 && !SIN_RENOVAR.some((ruta) => path.endsWith(ruta))) {
+    if (!token) throw new ApiError(MENSAJE_ENTRAR, { codigo: 'NO_AUTENTICADO', estado: 401 })
+    // Con token, venció: se intenta renovarlo una vez. Si no hay cómo, se limpia y se vuelve a la entrada.
+    if (!reintento) {
+      const resultado = await renovarSesion()
+      if (resultado === 'ok') return request<T>(path, opciones, true)
+      if (resultado === 'sin_red') throw new ApiError(MENSAJE_SIN_RED, { codigo: 'SIN_CONEXION' })
     }
-    throw new ApiError(MENSAJE_ENTRAR, { codigo: 'NO_AUTENTICADO', estado: 401 })
+    sesionVencida()
+    throw new ApiError(MENSAJE_SESION, { codigo: 'TOKEN_VENCIDO', estado: 401 })
   }
   if (!response.ok) throw await errorDe(response)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** Quien entra con rol sucursal cotiza siempre desde su sucursal (specs/api.md); el negocio puede elegir, la persona no manda nada. */
+function conSucursal<T extends object>(pedido: T) {
+  const usuario = usuarioActual()
+  const sucursal = usuario?.rol === 'sucursal' ? usuario.sucursal_ids[0] : undefined
+  return sucursal ? { ...pedido, sucursal_id: sucursal } : pedido
 }
 
 function datos<T>(path: string, init?: Opciones) {
@@ -157,7 +204,7 @@ export function createHttpApi(): YvoApi {
       }
     },
     cotizar(pedido) {
-      return datos(apiPaths.cotizaciones, { method: 'POST', body: JSON.stringify(pedido), idempotente: true })
+      return datos(apiPaths.cotizaciones, { method: 'POST', body: JSON.stringify(conSucursal(pedido)), idempotente: true })
     },
     crearEnvio(pedido) {
       return datos(apiPaths.envios, { method: 'POST', body: JSON.stringify(pedido), idempotente: true })
@@ -208,6 +255,29 @@ export function createHttpApi(): YvoApi {
     },
     iniciarSesion(correo, contrasena) {
       return datos<Sesion>(apiPaths.login, { method: 'POST', body: JSON.stringify({ correo, contrasena }) })
+    },
+    registrar(pedido) {
+      return datos<Sesion>(apiPaths.registro, { method: 'POST', body: JSON.stringify(pedido) })
+    },
+    obtenerYo() {
+      return datos<Usuario>(apiPaths.yo)
+    },
+    async salir() {
+      const refresco = tokenActualizacion()
+      if (!refresco) return
+      try {
+        await fetch(baseUrl() + apiPaths.logout, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(tokenAcceso() ? { Authorization: 'Bearer ' + tokenAcceso() } : {}),
+          },
+          body: JSON.stringify({ token_actualizacion: refresco }),
+        })
+      } catch {
+        /* sin red, el cierre local sigue igual */
+      }
     },
     asignarEnvio(envioId, repartidorId) {
       return datos(apiPaths.asignarEnvio(envioId), {

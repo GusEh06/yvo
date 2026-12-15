@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
+import { useSesion } from '@/components/session/SesionProvider'
 import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import type { Envio, EstadoEnvio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -20,6 +21,9 @@ const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
 export function NegocioPage() {
   usePageTitle('Tu local')
   const api = useApi()
+  const { usuario } = useSesion()
+  // GET /negocios/mio es solo del dueño: quien entra con rol sucursal ve su sucursal y no el negocio entero.
+  const esDueno = usuario?.rol !== 'sucursal'
   const mes = mesPanama(new Date())
   const anterior = mesAnterior(mes)
   const [negocio, setNegocio] = useState<Negocio | null>(null)
@@ -34,7 +38,7 @@ export function NegocioPage() {
 
   useEffect(() => {
     let live = true
-    Promise.all([api.obtenerNegocio(), api.resumenMes(mes), api.resumenMes(anterior)])
+    Promise.all([esDueno ? api.obtenerNegocio() : Promise.resolve(null), api.resumenMes(mes), api.resumenMes(anterior)])
       .then(([local, actual, pasado]) => {
         if (!live) return
         setNegocio(local)
@@ -48,7 +52,7 @@ export function NegocioPage() {
     return () => {
       live = false
     }
-  }, [api, mes, anterior])
+  }, [api, esDueno, mes, anterior])
 
   useEffect(() => {
     let live = true
