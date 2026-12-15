@@ -1,7 +1,7 @@
 import type { EstadoOperativo, RolUsuario } from '@/contrato/tipos'
 
 /** `estado` de la cuenta en specs/data-model.md. */
-export type EstadoCuenta = 'activo' | 'pendiente' | 'suspendido'
+export type EstadoCuenta = 'activo' | 'pendiente'
 
 /** Filtros de GET /admin/usuarios. */
 export type FiltroUsuarios = {
@@ -24,7 +24,7 @@ export type CrearUsuarioInterno = {
 
 /** Cuerpo de PATCH /admin/repartidores/{usuario_id}. Aprobar es `estado: 'activo'`. */
 export type CambioRepartidor = {
-  estado?: 'activo' | 'suspendido'
+  estado?: 'activo'
   estado_operativo?: EstadoOperativo
 }
 
@@ -37,3 +37,4 @@ export type PerfilRepartidor = {
   estado_operativo: EstadoOperativo
   es_simulado?: boolean
 }
+

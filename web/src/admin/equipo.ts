@@ -59,12 +59,10 @@ export function fraseDeCuenta(usuario: Pick<Usuario, 'rol' | 'estado' | 'creado_
   const desde = fechaCorta(usuario.creado_en)
   const estado = usuario.estado as EstadoCuenta | string
   if (estado === 'pendiente') return `Se registró el ${desde} y espera tu visto bueno.`
-  if (estado === 'suspendido') return `Suspendida. Se registró el ${desde}.`
   return usuario.rol === 'repartidor' ? `Recibe ofertas. Se registró el ${desde}.` : `Se registró el ${desde}.`
 }
 
 export const AVISO_ACTIVADO = (nombre: string) => `${nombre} ya puede recibir ofertas.`
-export const AVISO_SUSPENDIDO = (nombre: string) => `${nombre} quedó suspendido y no recibe ofertas.`
 export const AVISO_CREADO = (nombre: string, rol: RolInterno) => `${nombre} ya puede entrar como ${NOMBRE_ROL[rol].toLowerCase()}.`
 
 export type CampoAlta = 'rol' | 'nombre' | 'apellido' | 'correo' | 'telefono' | 'contrasena'
@@ -151,3 +149,4 @@ export function erroresDeApiAlta(reason: unknown): ErroresDeApiAlta {
   const partes = [...(primero ? [AVISO_CAMPOS] : []), ...sobrantes]
   return { errores, primero, general: partes.length > 0 ? partes.join(' ') : RESPALDO_ALTA }
 }
+

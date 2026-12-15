@@ -7,7 +7,6 @@ import {
   AVISO_ACTIVADO,
   AVISO_CAMPOS,
   AVISO_CREADO,
-  AVISO_SUSPENDIDO,
   erroresDeApiAlta,
   filtrarCuentas,
   fraseDeCuenta,
@@ -40,7 +39,6 @@ const LISTA: Usuario[] = [
   cuenta({ id: 'r1', nombre: 'José', apellido: 'Mendoza', rol: 'repartidor', estado: 'activo', creado_en: '2026-12-02T09:00:00-05:00' }),
   cuenta({ id: 'r2', nombre: 'Marisol', apellido: 'Ortega', rol: 'repartidor', estado: 'pendiente', creado_en: '2026-12-15T08:45:00-05:00' }),
   cuenta({ id: 'r3', nombre: 'Diego', apellido: 'Castillo', rol: 'repartidor', estado: 'pendiente', creado_en: '2026-12-14T16:20:00-05:00' }),
-  cuenta({ id: 'r4', nombre: 'Luz', apellido: 'Vega', rol: 'repartidor', estado: 'suspendido', creado_en: '2026-12-03T09:00:00-05:00' }),
   cuenta({ id: 's1', nombre: 'Carla', apellido: 'Ruiz', rol: 'soporte' }),
   cuenta({ id: 'a1', nombre: 'Admin', apellido: 'Yvo', rol: 'admin' }),
 ]
@@ -77,8 +75,8 @@ describe('filtrar las cuentas', () => {
   })
 
   it('por rol, por estado y por los dos', () => {
-    expect(filtrarCuentas(LISTA, { rol: 'repartidor' })).toHaveLength(4)
-    expect(filtrarCuentas(LISTA, { estado: 'suspendido' }).map((u) => u.id)).toEqual(['r4'])
+    expect(filtrarCuentas(LISTA, { rol: 'repartidor' })).toHaveLength(3)
+    expect(filtrarCuentas(LISTA, { estado: 'activo' }).map((u) => u.id).sort()).toEqual(['a1', 'p1', 'r1', 's1'])
     expect(filtrarCuentas(LISTA, { rol: 'repartidor', estado: 'pendiente' }).map((u) => u.id)).toEqual(['r2', 'r3'])
     expect(filtrarCuentas(LISTA, { rol: 'negocio' })).toEqual([])
   })
@@ -100,13 +98,11 @@ describe('las frases', () => {
   it('cada cuenta se cuenta con una frase, sin etiquetas', () => {
     expect(fraseDeCuenta({ rol: 'repartidor', estado: 'pendiente', creado_en: '2026-12-15T08:45:00-05:00' })).toMatch(/^Se registró el 15 dic y espera tu visto bueno\.$/)
     expect(fraseDeCuenta({ rol: 'repartidor', estado: 'activo', creado_en: '2026-12-02T09:00:00-05:00' })).toMatch(/^Recibe ofertas\. Se registró el 2 dic\.$/)
-    expect(fraseDeCuenta({ rol: 'repartidor', estado: 'suspendido', creado_en: '2026-12-03T09:00:00-05:00' })).toMatch(/^Suspendida\./)
     expect(fraseDeCuenta({ rol: 'persona', estado: 'activo', creado_en: '2026-12-01T09:00:00-05:00' })).toMatch(/^Se registró el 1 dic\.$/)
   })
 
   it('los avisos de resultado', () => {
     expect(AVISO_ACTIVADO('Diego')).toBe('Diego ya puede recibir ofertas.')
-    expect(AVISO_SUSPENDIDO('Diego')).toBe('Diego quedó suspendido y no recibe ofertas.')
     expect(AVISO_CREADO('Carla', 'soporte')).toBe('Carla ya puede entrar como soporte.')
     expect(AVISO_CREADO('Admin', 'admin')).toBe('Admin ya puede entrar como admin.')
   })
@@ -188,3 +184,4 @@ describe('los errores del API en el alta', () => {
     expect(resultado.general).toBe('Ese dato ya está registrado.')
   })
 })
+

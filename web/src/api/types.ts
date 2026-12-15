@@ -76,7 +76,8 @@ export type YvoApi = {
   listarUsuarios(filtro?: FiltroUsuarios): Promise<Usuario[]>
   /** POST /admin/usuarios: crea una cuenta de soporte o admin. */
   crearUsuario(pedido: CrearUsuarioInterno): Promise<Usuario>
-  /** PATCH /admin/repartidores/{usuario_id}: aprobar (activo) o suspender. */
+  /** PATCH /admin/repartidores/{usuario_id}: aprobar a un repartidor pendiente (activo). */
   actualizarRepartidor(usuarioId: string, cambio: CambioRepartidor): Promise<PerfilRepartidor>
 }
+
 

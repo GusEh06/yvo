@@ -12,10 +12,7 @@ describe('el área de admin', () => {
     expect(fuente('App.tsx')).toMatch(/path="admin"\s+element=\{\s*<RutaProtegida area="admin">\s*<AdminPage \/>/)
   })
 
-  it('suspender y crear un admin piden confirmación antes de llamar al API', () => {
-    const pagina = fuente('pages/AdminPage.tsx')
-    expect(pagina).toMatch(/alSuspender=\{setPorSuspender\}/)
-    expect(pagina).toMatch(/verbo="Suspender"/)
+  it('crear un admin pide confirmación antes de llamar al API', () => {
     expect(fuente('components/admin/EquipoYvo.tsx')).toMatch(/rol === 'admin'\) setConfirmando/)
     expect(fuente('components/admin/EquipoYvo.tsx')).toContain('verbo="Crear admin"')
   })
@@ -40,7 +37,13 @@ describe('el área de admin', () => {
 
   it('cada botón de fila dice a quién afecta, para lectores de pantalla', () => {
     expect(fuente('components/admin/PorAprobar.tsx')).toMatch(/aria-label=\{ocupado \? 'Activando a ' \+ nombre : 'Activar a ' \+ nombre\}/)
-    expect(fuente('components/admin/Cuentas.tsx')).toContain("aria-label={'Suspender a ' + nombre}")
+  })
+
+  it('solo se aprueba lo que define el contrato: no hay suspender ni reactivar', () => {
+    for (const archivo of ['pages/AdminPage.tsx', 'components/admin/Cuentas.tsx', 'components/admin/PorAprobar.tsx', 'admin/equipo.ts', 'contrato/admin.ts', 'api/mock/admin.ts']) {
+      expect(fuente(archivo)).not.toMatch(/suspend|Suspend|Reactivar|fuera_de_turno/)
+    }
+    expect(fuente('components/admin/Cuentas.tsx')).not.toContain('<Button')
   })
 
   it('no usa tablas, degradados ni sombras', () => {
@@ -49,3 +52,4 @@ describe('el área de admin', () => {
     }
   })
 })
+
