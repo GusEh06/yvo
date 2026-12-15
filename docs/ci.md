@@ -90,6 +90,8 @@ La prueba usa a José, el repartidor simulado: lo asigna y lo deja con su envío
 
 Variables para correr solo el script contra un stack ya arriba: `node tests/e2e/flujo-completo.mjs` con `E2E_API_URL` (por defecto `http://localhost:3000`), `E2E_WEB_URL` (`http://localhost:5173`) y `E2E_CLAVE` (`clave-demo-123`).
 
+Los scripts salen con el código de la prueba (0 si pasa, distinto de 0 si falla), también después de apagar el stack. Para comprobarlo hay `E2E_FORZAR_FALLA=1`, que hace fallar el primer paso a propósito (`E2E_FORZAR_FALLA=1 ./scripts/e2e.sh; echo $?` debe imprimir un número distinto de 0).
+
 No abre un navegador: comprueba lo que `/r/{token}` consume (la API pública y el socket) y que la web sirve esa ruta, pero no el dibujo del mapa.
 
 En CI es el job `e2e`: corre si cambió `backend/**`, `web/**`, `docker-compose.yml`, `scripts/demo.*`, `scripts/e2e.*`, `tests/e2e/**` o los workflows, y ejecuta `./scripts/e2e.sh` (construye las imágenes de la API y la web, así que tarda unos minutos más que los otros jobs).

@@ -45,8 +45,11 @@ else
 fi
 
 export E2E_API_URL="http://localhost:$api_puerto" E2E_WEB_URL="http://localhost:$web_puerto"
-if ! node tests/e2e/flujo-completo.mjs; then
-  codigo=$?
-  if [ "$actual" -eq 0 ]; then compose logs --tail 80 api || true; fi
-  exit "$codigo"
-fi
+# Se guarda el código de salida de la prueba y se sale con él después de apagar el stack (trap EXIT).
+# Con "if ! node ...; then codigo=$?" el código siempre sería 0: "!" invierte el estado.
+set +e
+node tests/e2e/flujo-completo.mjs
+codigo=$?
+set -e
+if [ "$codigo" -ne 0 ] && [ "$actual" -eq 0 ]; then compose logs --tail 80 api || true; fi
+exit "$codigo"

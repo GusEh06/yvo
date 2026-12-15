@@ -126,6 +126,8 @@ function formFoto(campos) {
 
 async function main() {
   console.log("e2e Yvo -> API " + RAIZ_API + " | web " + RAIZ_WEB);
+  // Para comprobar que los scripts y el CI propagan el fallo: E2E_FORZAR_FALLA=1 hace fallar el primer paso.
+  if (process.env.E2E_FORZAR_FALLA === "1") throw new Error("falla forzada con E2E_FORZAR_FALLA=1");
   await paso("la API está sana (base arriba)", async () => {
     await esperarApi();
     const r = await http("GET", "/health", { esperado: 200 });
