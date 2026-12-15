@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { Rate } from '@/api/types'
 import { useApi } from '@/components/api/ApiProvider'
+import { Button } from '@/components/ui/button'
 import { CityMap } from '@/components/map/CityMap'
 import { cityPreview } from '@/content/cityPreview'
 import { RATES } from '@/domain/rates'
@@ -59,8 +61,11 @@ export function HomePage() {
             Lo llevamos por la ciudad. El precio no se mueve.
           </h1>
           <p className="mt-6 max-w-xl text-xl leading-relaxed">
-            De Casco Antiguo a Costa del Este pagas lo mismo. Tú eliges el tamaño y después lo sigues en el mapa.
+            De Casco Antiguo a Costa del Este la tarifa sale del anillo, el desvío y el tamaño. Tú la ves antes de confirmar.
           </p>
+          <Button asChild className="mt-8">
+            <Link to="/enviar">Crear un envío</Link>
+          </Button>
         </div>
 
         <section className="rounded-2xl border border-border bg-card px-6 py-7 sm:px-8" aria-labelledby="tarifa-titulo">

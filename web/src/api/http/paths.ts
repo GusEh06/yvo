@@ -18,4 +18,10 @@ export const apiPaths = {
   business: `${root}/business/summary`,
   tickets: `${root}/tickets`,
   socket: (code: string) => `${root}/tracking?code=${encodeURIComponent(code)}`,
+  cotizaciones: `${root}/cotizaciones`,
+  enviosContrato: `${root}/envios`,
+  envioContrato: (id: string) => `${root}/envios/${id}`,
+  confirmarEnvio: (id: string) => `${root}/envios/${id}/confirmar`,
+  rastreo: (token: string) => `${root}/rastreo/${encodeURIComponent(token)}`,
+  ws: (token: string) => `${root}/ws?token_rastreo=${encodeURIComponent(token)}`,
 }

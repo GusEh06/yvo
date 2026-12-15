@@ -1,3 +1,5 @@
+import type { Confirmacion, Cotizacion, CrearEnvio, Envio, MarcoWs, PedirCotizacion, RastreoPublico } from '@/contrato/tipos'
+
 /**
  * Formas provisionales del cliente.
  * Cuando exista specs/api.md, este archivo es el que hay que reconciliar.
@@ -180,4 +182,10 @@ export type YvoApi = {
   watchTickets(listener: (items: Ticket[]) => void): () => void
   createTicket(input: { subject: string; message: string }): Promise<Ticket>
   subscribeTracking(code: string, listener: (event: TrackingEvent) => void): () => void
+  cotizar(pedido: PedirCotizacion): Promise<Cotizacion>
+  crearEnvio(pedido: CrearEnvio): Promise<Envio>
+  confirmarEnvio(envioId: string): Promise<Confirmacion>
+  obtenerEnvio(envioId: string): Promise<Envio>
+  rastrear(token: string): Promise<RastreoPublico>
+  suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void): () => void
 }

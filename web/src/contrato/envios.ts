@@ -1,0 +1,416 @@
+import { ApiError } from '@/api/errors'
+import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, MarcoWs, PedirCotizacion, RastreoPublico } from '@/contrato/tipos'
+import { buildRoute, pointAlong } from '@/domain/geo'
+import { nextTrackingCode } from '@/lib/format'
+import { digitsOnly, isPanamaMobile } from '@/lib/format'
+
+const DEMO_TOKEN = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
+
+const CLAVE = 'yvo.contrato.v1'
+
+type Punto = { lat: number; lng: number }
+
+type Base = {
+  cotizaciones: Cotizacion[]
+  envios: Envio[]
+  pines: Record<string, string>
+  rutas: Record<string, Punto[]>
+}
+
+let base: Base | null = null
+
+function vacia(): Base {
+  return { cotizaciones: [], envios: [], pines: {}, rutas: {} }
+}
+
+function cargar(): Base {
+  try {
+    if (typeof localStorage === 'undefined') return vacia()
+    const crudo = localStorage.getItem(CLAVE)
+    if (!crudo) return vacia()
+    const parsed = JSON.parse(crudo) as Base
+    if (!parsed.cotizaciones || !parsed.envios) return vacia()
+    if (!parsed.rutas) parsed.rutas = {}
+    return parsed
+  } catch {
+    return vacia()
+  }
+}
+
+function guardar() {
+  if (!base || typeof localStorage === 'undefined') return
+  base.rutas = Object.fromEntries(rutas)
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(base))
+  } catch {
+    /* seguimos en memoria */
+  }
+}
+
+function sincronizarRutas(data: Base) {
+  rutas.clear()
+  for (const [idRuta, puntos] of Object.entries(data.rutas)) {
+    if (puntos.length > 0) rutas.set(idRuta, puntos)
+  }
+  for (const envio of data.envios) {
+    if (rutas.has(envio.id) || !envio.cotizacion_id) continue
+    const cotizacion = data.cotizaciones.find((item) => item.id === envio.cotizacion_id)
+    if (cotizacion && cotizacion.ruta.length > 0) rutas.set(envio.id, cotizacion.ruta)
+  }
+}
+
+const recorridos = new Map<string, { progress: number }>()
+const rutas = new Map<string, { lat: number; lng: number }[]>()
+
+function rutaDe(envio: Envio) {
+  return rutas.get(envio.id) ?? buildRoute(envio.origen, envio.destino)
+}
+const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
+
+function sembrarDemo(data: Base) {
+  const ya = data.envios.find((item) => item.token_rastreo === DEMO_TOKEN)
+  if (ya) {
+    reiniciarDemo(ya, ya.creado_en)
+    return
+  }
+  const origen: Direccion = {
+    barrio: 'Obarrio',
+    direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+    referencia: null,
+    lat: 8.9824,
+    lng: -79.5196,
+  }
+  const destino: Direccion = {
+    barrio: 'Casco Antiguo',
+    direccion: 'Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá',
+    referencia: null,
+    lat: 8.9521,
+    lng: -79.5347,
+  }
+  const momento = new Date().toISOString()
+  const envio: Envio = {
+    id: 'env_demo_jose',
+    codigo: 'YVO-4K7M',
+    token_rastreo: DEMO_TOKEN,
+    cotizacion_id: null,
+    estado: 'en_camino',
+    estado_texto: 'José va en camino a Casco Antiguo.',
+    repartidor: { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' },
+    origen,
+    destino,
+    destinatario_nombre: 'Luis Gómez',
+    destinatario_telefono: '+50760003333',
+    contenido: 'Caja con tornillos',
+    notas: null,
+    tamano: 'mediano',
+    valor_declarado: '80.00',
+    quiere_seguro: true,
+    monto_total: '8.25',
+    moneda: 'PAB',
+    enlace: `http://localhost:5173/r/${DEMO_TOKEN}`,
+    creado_en: momento,
+    actualizado_en: momento,
+  }
+  data.envios.unshift(envio)
+  rutas.set(envio.id, buildRoute(origen, destino))
+  reiniciarDemo(envio, momento)
+}
+
+/** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
+function minutosAntes(momento: string, minutos: number) {
+  return new Date(Date.parse(momento) - minutos * 60_000).toISOString()
+}
+
+function reiniciarDemo(envio: Envio, momento: string) {
+  envio.estado = 'en_camino'
+  envio.estado_texto = 'José va en camino a Casco Antiguo.'
+  envio.repartidor = { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' }
+  if (!rutas.has(envio.id)) rutas.set(envio.id, buildRoute(envio.origen, envio.destino))
+  recorridos.set(envio.id, { progress: 0.42 })
+  const linea = [
+    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: minutosAntes(momento, 4) },
+    { id: 'tl_2', tipo: 'asignado', mensaje: 'Le ofrecimos el envío a José.', publico: true, actor_rol: 'soporte', metadatos: {}, ocurrido_en: minutosAntes(momento, 3) },
+    { id: 'tl_3', tipo: 'aceptado', mensaje: 'José aceptó el envío.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 2) },
+    { id: 'tl_4', tipo: 'recogido', mensaje: 'José ya tiene el paquete.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 1) },
+    { id: 'tl_5', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
+  ]
+  lineasPublicas.set(envio.id, linea)
+}
+
+function db() {
+  if (!base) {
+    base = cargar()
+    sincronizarRutas(base)
+    sembrarDemo(base)
+    guardar()
+  }
+  return base
+}
+
+function ahoraIso() {
+  return new Date().toISOString()
+}
+
+function dinero(valor: number, decimales = 2) {
+  return valor.toFixed(decimales)
+}
+
+function id(prefijo: string) {
+  return `${prefijo}_${Math.random().toString(36).slice(2, 10)}`
+}
+
+function tokenRastreo() {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  let cuerpo = ''
+  for (let index = 0; index < 22; index += 1) {
+    cuerpo += alfabeto[Math.floor(Math.random() * alfabeto.length)]
+  }
+  return `trk_${cuerpo}`
+}
+
+function textoEstado(envio: Envio) {
+  const barrio = envio.destino.barrio
+  const quien = envio.repartidor?.nombre
+  switch (envio.estado) {
+    case 'borrador':
+      return 'Todavía es un borrador.'
+    case 'cotizado':
+      return 'La tarifa ya está lista.'
+    case 'confirmado':
+      return 'Quedó confirmado. Falta un repartidor.'
+    case 'asignado':
+      return quien ? `${quien} ya lo tomó.` : 'Ya tiene repartidor.'
+    case 'aceptado':
+      return quien ? `${quien} aceptó el envío.` : 'El repartidor aceptó.'
+    case 'recogido':
+      return quien ? `${quien} ya tiene el paquete.` : 'El paquete ya se recogió.'
+    case 'en_camino':
+      return quien ? `${quien} va en camino a ${barrio}.` : `Va en camino a ${barrio}.`
+    case 'entregado':
+      return `Ya llegó a ${barrio}.`
+    case 'cancelado':
+      return 'Este envío se canceló.'
+  }
+}
+
+export function pedirCotizacion(pedido: PedirCotizacion): Cotizacion {
+  let distancia: ReturnType<typeof kilometrosDeRuta>
+  try {
+    distancia = kilometrosDeRuta(pedido.origen, pedido.destino)
+  } catch (error) {
+    if (error instanceof FueraDeCobertura) throw new ApiError(error.message)
+    throw error
+  }
+  const valor = Number(pedido.valor_declarado)
+  if (!Number.isFinite(valor) || valor < 0) {
+    throw new ApiError('El valor declarado tiene que ser un número de cero para arriba.')
+  }
+  let montos: ReturnType<typeof calcularMontos>
+  try {
+    montos = calcularMontos({
+      kmRecta: distancia.kmRecta,
+      kmRuta: distancia.kmRuta,
+      tamano: pedido.tamano,
+      valorDeclarado: valor,
+      quiereSeguro: pedido.quiere_seguro,
+    })
+  } catch (error) {
+    if (error instanceof FueraDeCobertura || error instanceof SeguroInvalido) throw new ApiError(error.message)
+    throw error
+  }
+  const creada = ahoraIso()
+  const vence = new Date(Date.now() + 30 * 60_000).toISOString()
+  const cotizacion: Cotizacion = {
+    id: id('cot'),
+    tarifa_version: 1,
+    estado: 'vigente',
+    vence_en: vence,
+    moneda: 'PAB',
+    tamano: pedido.tamano,
+    multiplicador: dinero(montos.multiplicador, 2),
+    valor_declarado: dinero(valor),
+    quiere_seguro: pedido.quiere_seguro,
+    km_recta: distancia.kmRecta.toFixed(3),
+    km_ruta: distancia.kmRuta.toFixed(3),
+    km_umbral: montos.kmUmbral.toFixed(3),
+    km_exceso: montos.kmExceso.toFixed(3),
+    monto_anillo: dinero(montos.anillo),
+    monto_recargo: montos.recargo.toFixed(4),
+    monto_tamano: montos.montoTamano.toFixed(4),
+    monto_seguro: dinero(montos.seguro),
+    monto_crudo: montos.crudo.toFixed(4),
+    monto_total: dinero(montos.total),
+    dentro_de_cobertura: true,
+    origen: pedido.origen,
+    destino: pedido.destino,
+    ruta: distancia.ruta,
+    creado_en: creada,
+  }
+  db().cotizaciones.unshift(cotizacion)
+  guardar()
+  return structuredClone(cotizacion)
+}
+
+export function crearEnvio(pedido: CrearEnvio): Envio {
+  const cotizacion = db().cotizaciones.find((item) => item.id === pedido.cotizacion_id)
+  if (!cotizacion) throw new ApiError('Esa cotización no está.')
+  if (new Date(cotizacion.vence_en).getTime() < Date.now()) {
+    throw new ApiError('Esa cotización ya venció. Pide otra.')
+  }
+  const contenido = pedido.contenido.trim()
+  if (contenido.length < 2) throw new ApiError('Cuéntanos qué va dentro.')
+  const nombre = pedido.destinatario_nombre.trim()
+  if (nombre.length < 2) throw new ApiError('Escribe el nombre de quien recibe.')
+  let telefono = digitsOnly(pedido.destinatario_telefono)
+  if (telefono.startsWith('507') && telefono.length === 11) telefono = telefono.slice(3)
+  if (!isPanamaMobile(telefono)) {
+    throw new ApiError('El celular de quien recibe tiene que ser de Panamá: 8 dígitos y empieza con 6.')
+  }
+  const momento = ahoraIso()
+  const envio: Envio = {
+    id: id('env'),
+    codigo: nextTrackingCode(db().envios.map((item) => item.codigo)),
+    token_rastreo: null,
+    cotizacion_id: cotizacion.id,
+    estado: 'cotizado',
+    estado_texto: '',
+    repartidor: null,
+    origen: cotizacion.origen,
+    destino: cotizacion.destino,
+    destinatario_nombre: nombre,
+    destinatario_telefono: `+507${telefono}`,
+    contenido,
+    notas: pedido.notas?.trim() ? pedido.notas.trim() : null,
+    tamano: cotizacion.tamano,
+    valor_declarado: cotizacion.valor_declarado,
+    quiere_seguro: cotizacion.quiere_seguro,
+    monto_total: cotizacion.monto_total,
+    moneda: 'PAB',
+    enlace: null,
+    creado_en: momento,
+    actualizado_en: momento,
+  }
+  envio.estado_texto = textoEstado(envio)
+  rutas.set(envio.id, cotizacion.ruta)
+  db().envios.unshift(envio)
+  guardar()
+  return structuredClone(envio)
+}
+
+export function confirmarEnvio(envioId: string): Confirmacion {
+  const envio = db().envios.find((item) => item.id === envioId)
+  if (!envio) throw new ApiError('Ese envío no está.')
+  if (envio.estado !== 'cotizado') throw new ApiError('Ese envío ya no se puede confirmar.')
+  const token = tokenRastreo()
+  const pin = String(1000 + Math.floor(Math.random() * 9000))
+  envio.estado = 'confirmado'
+  envio.token_rastreo = token
+  envio.enlace = `${typeof location !== 'undefined' ? location.origin : 'http://localhost:5173'}/r/${token}`
+  envio.actualizado_en = ahoraIso()
+  envio.estado_texto = textoEstado(envio)
+  db().pines[envio.id] = pin
+  guardar()
+  return {
+    envio: structuredClone(envio),
+    pin,
+    pin_aviso: 'Díselo solo a quien recibe. No vuelve a mostrarse.',
+  }
+}
+
+export function obtenerEnvio(envioId: string): Envio {
+  const envio = db().envios.find((item) => item.id === envioId)
+  if (!envio) throw new ApiError('Ese envío no está.')
+  return structuredClone(envio)
+}
+
+function recortePublico(envio: Envio): RastreoPublico {
+  const recorrido = recorridos.get(envio.id)
+  const punto = recorrido ? pointAlong(rutaDe(envio), recorrido.progress) : null
+  return {
+    codigo: envio.codigo,
+    estado: envio.estado,
+    fase_mapa: envio.estado,
+    estado_texto: envio.estado_texto,
+    origen: { barrio: envio.origen.barrio, lat: envio.origen.lat, lng: envio.origen.lng },
+    destino: { barrio: envio.destino.barrio, lat: envio.destino.lat, lng: envio.destino.lng },
+    repartidor: envio.repartidor ? { nombre: envio.repartidor.nombre, vehiculo: envio.repartidor.vehiculo } : null,
+    ubicacion_actual: punto
+      ? {
+          lat: punto.lat,
+          lng: punto.lng,
+          rumbo: 200,
+          velocidad_kmh: 28,
+          registrado_en: new Date().toISOString(),
+        }
+      : null,
+    ruta: rutaDe(envio),
+    linea_de_tiempo: lineasPublicas.get(envio.id) ?? [],
+    actualizado_en: envio.actualizado_en,
+  }
+}
+
+export function obtenerRastreo(token: string): RastreoPublico {
+  const envio = db().envios.find((item) => item.token_rastreo === token)
+  if (!envio) throw new ApiError('No encontramos ese seguimiento.')
+  return recortePublico(envio)
+}
+
+export function suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void) {
+  const envio = db().envios.find((item) => item.token_rastreo === token)
+  const ocurrido = () => new Date().toISOString()
+  const canal = `rastreo.${token}`
+  if (!envio) {
+    oyente({
+      tipo: 'suscripcion.rechazada',
+      canal,
+      ocurrido_en: ocurrido(),
+      datos: { canal, codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos ese seguimiento.' },
+    })
+    return () => {}
+  }
+  oyente({ tipo: 'conexion.lista', ocurrido_en: ocurrido(), datos: { servicio: 'yvo-api' } })
+  oyente({ tipo: 'suscripcion.ok', canal, ocurrido_en: ocurrido(), datos: { canal } })
+  oyente({ tipo: 'envio.estado', canal, ocurrido_en: ocurrido(), datos: recortePublico(envio) })
+
+  if (envio.estado !== 'en_camino' && envio.estado !== 'recogido') return () => {}
+  if (!envio.repartidor) return () => {}
+
+  const timer = setInterval(() => {
+    const recorrido = recorridos.get(envio.id) ?? { progress: 0.2 }
+    recorrido.progress = recorrido.progress >= 0.92 ? 0.2 : recorrido.progress + 0.02
+    recorridos.set(envio.id, recorrido)
+    const punto = pointAlong(rutaDe(envio), recorrido.progress)
+    const marca = ocurrido()
+    oyente({
+      tipo: 'envio.ubicacion',
+      canal,
+      ocurrido_en: marca,
+      datos: { lat: punto.lat, lng: punto.lng, rumbo: 200, velocidad_kmh: 28, registrado_en: marca },
+    })
+  }, 1200)
+
+  return () => clearInterval(timer)
+}
+
+export function resetContratoForTests() {
+  base = null
+  recorridos.clear()
+  rutas.clear()
+  lineasPublicas.clear()
+}
+
+export function direccionDesde(lugar: {
+  label: string
+  address: string
+  lat: number
+  lng: number
+}): Direccion {
+  return {
+    barrio: lugar.label,
+    direccion: lugar.address,
+    referencia: null,
+    lat: lugar.lat,
+    lng: lugar.lng,
+  }
+}
