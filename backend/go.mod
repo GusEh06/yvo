@@ -9,6 +9,7 @@ require (
 	github.com/goravel/gin v1.18.1
 	github.com/goravel/openai v1.18.0
 	github.com/goravel/postgres v1.18.0
+	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/spf13/cast v1.10.0
 	github.com/stretchr/testify v1.11.1

@@ -85,6 +85,8 @@ func Api() {
 
 	// Rastreo público (#12): sin JWT, solo el recorte público.
 	api.Get("/rastreo/{token}", rastreo.Show)
+	// WebSocket (#12): JWT o token_rastreo en el query.
+	api.Get("/ws", rastreo.Socket)
 
 	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
 	api.Get("/archivos/fotos/{nombre}", reparto.Photo)
