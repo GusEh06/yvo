@@ -428,6 +428,58 @@ func (s *AuthTestSuite) TestRestablecerSuspendidoNoEmiteSesion() {
 	s.Len(sesiones, 1)
 }
 
+func (s *AuthTestSuite) TestRestablecerConcurrenteUnSoloUso() {
+	correo := "reset-carrera-" + uuid.NewString()[:8] + "@ejemplo.pa"
+	s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))
+	s.last.AssertCreated()
+	s.post("/api/v1/auth/olvide-contrasena", "", map[string]any{"correo": correo})
+	s.last.AssertOk()
+	token := auth.TestingResetToken(correo)
+	s.NotEmpty(token)
+
+	const n = 8
+	svc := auth.NewService()
+	var wg sync.WaitGroup
+	listo := make(chan struct{})
+	type resultado struct {
+		sesion auth.SesionVista
+		err    error
+	}
+	salidas := make([]resultado, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-listo
+			sesion, err := svc.Restablecer(auth.RestablecerInput{
+				Token:      token,
+				Contrasena: "otra-clave-123",
+			})
+			salidas[i] = resultado{sesion: sesion, err: err}
+		}(i)
+	}
+	close(listo)
+	wg.Wait()
+
+	exitos := 0
+	for _, salida := range salidas {
+		if salida.err == nil {
+			exitos++
+			s.NotEmpty(salida.sesion.TokenAcceso)
+			s.NotEmpty(salida.sesion.TokenActualizacion)
+			continue
+		}
+		var failure *auth.Failure
+		s.ErrorAs(salida.err, &failure)
+		s.Equal(http.StatusUnprocessableEntity, failure.Status)
+		s.Equal("VALIDACION", failure.Codigo)
+	}
+	s.Equal(1, exitos)
+
+	s.post("/api/v1/auth/login", "", map[string]any{"correo": correo, "contrasena": "otra-clave-123"})
+	s.last.AssertOk()
+}
+
 func (s *AuthTestSuite) TestRefreshRotacionAtomica() {
 	correo := "carrera-" + uuid.NewString()[:8] + "@ejemplo.pa"
 	creado := s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))

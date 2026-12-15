@@ -254,26 +254,6 @@ func (s *Service) Restablecer(in RestablecerInput) (SesionVista, error) {
 		return SesionVista{}, validacion(campos)
 	}
 
-	row, err := buscarRestablecimiento(db(), in.Token)
-	if err != nil {
-		if isNotFound(err) {
-			return SesionVista{}, validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
-		}
-		return SesionVista{}, err
-	}
-	if row.UsadoEn != nil || !time.Now().Before(row.VenceEn) {
-		return SesionVista{}, validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
-	}
-	cuenta, err := findUserByID(db(), row.UsuarioID)
-	if err != nil {
-		if isNotFound(err) {
-			return SesionVista{}, validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
-		}
-		return SesionVista{}, err
-	}
-	if cuenta.Estado != domain.EstadoActivo && cuenta.Estado != domain.EstadoPendiente {
-		return SesionVista{}, fallo(http.StatusForbidden, "PROHIBIDO", mensajeSuspendida)
-	}
 	hashed, err := hashPassword(in.Contrasena)
 	if err != nil {
 		return SesionVista{}, err
@@ -281,28 +261,56 @@ func (s *Service) Restablecer(in RestablecerInput) (SesionVista, error) {
 
 	var sesion SesionVista
 	err = facades.Orm().Transaction(func(tx contractsorm.Query) error {
+		row, err := bloquearRestablecimiento(tx, in.Token)
+		if err != nil {
+			if isNotFound(err) {
+				return enlaceInservible()
+			}
+			return err
+		}
 		now := time.Now()
+		if row.UsadoEn != nil || !now.Before(row.VenceEn) {
+			return enlaceInservible()
+		}
+		cuenta, err := findUserByID(tx, row.UsuarioID)
+		if err != nil {
+			if isNotFound(err) {
+				return enlaceInservible()
+			}
+			return err
+		}
+		if cuenta.Estado != domain.EstadoActivo && cuenta.Estado != domain.EstadoPendiente {
+			return fallo(http.StatusForbidden, "PROHIBIDO", mensajeSuspendida)
+		}
+		res, err := tx.Model(&models.TokenRestablecimiento{}).
+			Where("id = ?", row.ID).
+			Where("usado_en IS NULL").
+			Where("vence_en > ?", now).
+			Update("usado_en", now)
+		if err != nil {
+			return err
+		}
+		if res == nil || res.RowsAffected != 1 {
+			return enlaceInservible()
+		}
 		if _, err := tx.Model(&models.Usuario{}).Where("id = ?", row.UsuarioID).Update(map[string]any{
 			"hash_contrasena": hashed,
 			"actualizado_en":  now,
 		}); err != nil {
 			return err
 		}
-		if _, err := tx.Model(&models.TokenRestablecimiento{}).Where("id = ?", row.ID).Update("usado_en", now); err != nil {
-			return err
-		}
 		if _, err := tx.Model(&models.SesionActualizacion{}).Where("usuario_id = ?", row.UsuarioID).Where("revocado_en IS NULL").Update("revocado_en", now); err != nil {
 			return err
 		}
-		user, err := findUserByID(tx, row.UsuarioID)
-		if err != nil {
-			return err
-		}
-		user.HashContrasena = hashed
-		sesion, err = emitir(tx, user)
+		cuenta.HashContrasena = hashed
+		sesion, err = emitir(tx, cuenta)
 		return err
 	})
 	return sesion, err
+}
+
+func enlaceInservible() *Failure {
+	return validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
 }
 
 func (s *Service) Usuario(id uuid.UUID) (models.Usuario, error) {
@@ -477,9 +485,9 @@ func bloquearActualizacion(q contractsorm.Query, token string) (models.SesionAct
 	return row, found(row.ID, err)
 }
 
-func buscarRestablecimiento(q contractsorm.Query, token string) (models.TokenRestablecimiento, error) {
+func bloquearRestablecimiento(q contractsorm.Query, token string) (models.TokenRestablecimiento, error) {
 	var row models.TokenRestablecimiento
-	err := q.Where("token_hash = ?", hashToken(token)).First(&row)
+	err := q.Where("token_hash = ?", hashToken(token)).LockForUpdate().First(&row)
 	return row, found(row.ID, err)
 }
 
