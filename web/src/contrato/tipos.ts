@@ -111,6 +111,20 @@ export type MarcoWs = {
   datos: unknown
 }
 
+export type RepartidorMesa = {
+  id: string
+  nombre: string
+  vehiculo: string
+  zona: string
+  disponible: boolean
+}
+
+export type FiltroMesa = {
+  estado?: EstadoEnvio | ''
+  desde?: string
+  hasta?: string
+}
+
 export type CrearEnvio = {
   cotizacion_id: string
   destinatario_nombre: string

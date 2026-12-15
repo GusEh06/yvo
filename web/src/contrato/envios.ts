@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
-import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, MarcoWs, PedirCotizacion, RastreoPublico } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa } from '@/contrato/tipos'
 import { buildRoute, pointAlong } from '@/domain/geo'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
@@ -91,8 +91,32 @@ function sembrarDemo(data: Base) {
     creado_en: momento,
     actualizado_en: momento,
   }
-  data.envios.unshift(envio)
+  const espera: Envio = {
+    id: 'env_demo_espera',
+    codigo: 'YVO-2219',
+    token_rastreo: 'trk_esperaYvo2219demo0001',
+    cotizacion_id: null,
+    estado: 'confirmado',
+    estado_texto: 'Quedó confirmado. Falta un repartidor.',
+    repartidor: null,
+    origen: destino,
+    destino: origen,
+    destinatario_nombre: 'Lucía Wong',
+    destinatario_telefono: '+50769883310',
+    contenido: 'Sobre con documentos',
+    notas: null,
+    tamano: 'sobre',
+    valor_declarado: '0.00',
+    quiere_seguro: false,
+    monto_total: '3.50',
+    moneda: 'PAB',
+    enlace: 'http://localhost:5173/r/trk_esperaYvo2219demo0001',
+    creado_en: momento,
+    actualizado_en: momento,
+  }
+  data.envios.unshift(espera, envio)
   rutas.set(envio.id, buildRoute(origen, destino))
+  rutas.set(espera.id, buildRoute(destino, origen))
   recorridos.set(envio.id, { progress: 0.42 })
   lineasPublicas.set(envio.id, [
     { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', ocurrido_en: momento },
@@ -366,6 +390,74 @@ export function suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void
   }, 1200)
 
   return () => window.clearInterval(timer)
+}
+
+const mesa: RepartidorMesa[] = [
+  { id: 'rep_jose', nombre: 'José', vehiculo: 'moto', zona: 'Obarrio', disponible: false },
+  { id: 'rep_maria', nombre: 'María', vehiculo: 'moto', zona: 'El Cangrejo', disponible: true },
+  { id: 'rep_luis', nombre: 'Luis', vehiculo: 'moto', zona: 'Bethania', disponible: true },
+]
+
+function diaPanama(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Panama',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso))
+}
+
+export function listarParaMesa(filtro: FiltroMesa = {}): Envio[] {
+  return db()
+    .envios.filter((envio) => {
+      if (filtro.estado && envio.estado !== filtro.estado) return false
+      const dia = diaPanama(envio.creado_en)
+      if (filtro.desde && dia < filtro.desde) return false
+      if (filtro.hasta && dia > filtro.hasta) return false
+      return true
+    })
+    .map((envio) => structuredClone(envio))
+}
+
+export function listarRepartidores(): RepartidorMesa[] {
+  return mesa.map((item) => ({ ...item }))
+}
+
+export function asignarRepartidor(envioId: string, repartidorId: string): Envio {
+  const envio = db().envios.find((item) => item.id === envioId)
+  if (!envio) throw new ApiError('Ese envío no está.')
+  if (envio.estado === 'entregado' || envio.estado === 'cancelado') {
+    throw new ApiError('Ese envío ya terminó.')
+  }
+  const repartidor = mesa.find((item) => item.id === repartidorId)
+  if (!repartidor) throw new ApiError('Ese repartidor no está.')
+  if (!repartidor.disponible && envio.repartidor?.id !== repartidor.id) {
+    throw new ApiError(`${repartidor.nombre} ya va en otro envío.`)
+  }
+  if (envio.repartidor && envio.repartidor.id !== repartidor.id) {
+    const anterior = mesa.find((item) => item.id === envio.repartidor?.id)
+    if (anterior) anterior.disponible = true
+  }
+  repartidor.disponible = false
+  envio.repartidor = { id: repartidor.id, nombre: repartidor.nombre, vehiculo: repartidor.vehiculo }
+  if (envio.estado === 'confirmado' || envio.estado === 'cotizado') envio.estado = 'asignado'
+  envio.estado_texto =
+    envio.estado === 'asignado'
+      ? `${repartidor.nombre} ya lo tomó.`
+      : `${repartidor.nombre} va en camino a ${envio.destino.barrio}.`
+  envio.actualizado_en = new Date().toISOString()
+  const previas = lineasPublicas.get(envio.id) ?? []
+  lineasPublicas.set(envio.id, [
+    ...previas,
+    {
+      id: `tl_${Date.now()}`,
+      tipo: 'asignado',
+      mensaje: `Ahora lo lleva ${repartidor.nombre}.`,
+      ocurrido_en: envio.actualizado_en,
+    },
+  ])
+  guardar()
+  return structuredClone(envio)
 }
 
 export function direccionDesde(lugar: {
