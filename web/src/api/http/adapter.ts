@@ -2,7 +2,7 @@ import { ApiError } from '@/api/errors'
 import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { apiPaths } from '@/api/http/paths'
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
-import type { MarcoWs, RepartidorMesa, Sesion } from '@/contrato/tipos'
+import type { Envio, MarcoWs, Negocio, RepartidorMesa, ResumenMensual, Sesion } from '@/contrato/tipos'
 import { sesionVencida, tokenAcceso } from '@/session/sesion'
 
 function baseUrl() {
@@ -170,6 +170,21 @@ export function createHttpApi(): YvoApi {
     listarRepartidores(lat, lng) {
       return datos<RepartidorMesa[]>(apiPaths.repartidores(lat, lng))
     },
+    obtenerNegocio() {
+      return datos<Negocio>(apiPaths.negocioMio)
+    },
+    resumenMes(mes) {
+      return datos<ResumenMensual>(apiPaths.resumenNegocio(mes))
+    },
+    listarEnvios(filtro) {
+      const params = new URLSearchParams()
+      if (filtro?.estado) params.set('estado', filtro.estado)
+      if (filtro?.desde) params.set('desde', filtro.desde)
+      if (filtro?.hasta) params.set('hasta', filtro.hasta)
+      if (filtro?.q) params.set('q', filtro.q)
+      const query = params.toString()
+      return datos<Envio[]>(`${apiPaths.enviosContrato}${query ? `?${query}` : ''}`)
+    },
     iniciarSesion(correo, contrasena) {
       return datos<Sesion>(apiPaths.login, {
         method: 'POST',
@@ -211,9 +226,12 @@ export function createHttpApi(): YvoApi {
             datos: {},
           })
         }
+        let rechazado = false
         socket.onmessage = (event) => {
           try {
-            oyente(JSON.parse(String(event.data)) as MarcoWs)
+            const marco = JSON.parse(String(event.data)) as MarcoWs
+            if (marco.tipo === 'suscripcion.rechazada') rechazado = true
+            oyente(marco)
           } catch {
             oyente({
               tipo: 'suscripcion.rechazada',
@@ -222,8 +240,13 @@ export function createHttpApi(): YvoApi {
             })
           }
         }
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (ping) clearInterval(ping)
+          const codigo = event?.code ?? 0
+          if (rechazado || (codigo >= 4000 && codigo < 5000)) {
+            cerrado = true
+            return
+          }
           if (cerrado || reabriendo) return
           reabriendo = true
           intento += 1

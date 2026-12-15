@@ -68,10 +68,57 @@ function rutaDe(envio: Envio) {
 }
 const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
 
+function historial(codigo: string, estado: Envio['estado'], monto: string, creado: string, texto: string): Envio {
+  return {
+    id: `env_${codigo}`,
+    codigo,
+    token_rastreo: null,
+    cotizacion_id: null,
+    estado,
+    estado_texto: texto,
+    repartidor: null,
+    origen: {
+      barrio: 'Obarrio',
+      direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+      referencia: null,
+      lat: 8.9824,
+      lng: -79.5196,
+    },
+    destino: {
+      barrio: 'San Francisco',
+      direccion: 'Vía España, San Francisco, Ciudad de Panamá',
+      referencia: null,
+      lat: 8.9925,
+      lng: -79.5078,
+    },
+    destinatario_nombre: 'Ana Pérez',
+    destinatario_telefono: '+50760002222',
+    contenido: 'Pedido del local',
+    notas: null,
+    tamano: 'sobre',
+    valor_declarado: '0.00',
+    quiere_seguro: false,
+    monto_total: monto,
+    moneda: 'PAB',
+    enlace: null,
+    creado_en: creado,
+    actualizado_en: creado,
+  }
+}
+
+function asegurarHistorial(data: Base) {
+  if (data.envios.some((item) => item.codigo === 'YVO-8D4C')) return
+  data.envios.push(
+    historial('YVO-8D4C', 'entregado', '4.75', '2026-12-02T15:00:00.000Z', 'Ya llegó a San Francisco.'),
+    historial('YVO-3N1A', 'entregado', '8.50', '2026-11-20T15:00:00.000Z', 'Ya llegó a San Francisco.'),
+  )
+}
+
 function sembrarDemo(data: Base) {
   const ya = data.envios.find((item) => item.token_rastreo === DEMO_TOKEN)
   if (ya) {
     reiniciarDemo(ya, ya.creado_en)
+    asegurarHistorial(data)
     return
   }
   const origen: Direccion = {
@@ -139,6 +186,7 @@ function sembrarDemo(data: Base) {
   rutas.set(envio.id, buildRoute(origen, destino))
   rutas.set(espera.id, buildRoute(espera.origen, espera.destino))
   reiniciarDemo(envio, momento)
+  asegurarHistorial(data)
 }
 
 /** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
@@ -486,6 +534,7 @@ export function listarRepartidores(lat: number, lng: number): RepartidorMesa[] {
       ...item,
       distancia_km: (haversineMeters({ lat, lng }, { lat: plat, lng: plng }) / 1000).toFixed(3),
     }))
+    .filter((item) => item.estado_operativo === 'disponible')
     .sort((a, b) => Number(a.distancia_km) - Number(b.distancia_km) || a.usuario_id.localeCompare(b.usuario_id))
 }
 

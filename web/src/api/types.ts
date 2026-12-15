@@ -1,4 +1,4 @@
-import type { Confirmacion, Cotizacion, CrearEnvio, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Sesion } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Envio, FiltroMesa, MarcoWs, Negocio, PedirCotizacion, RastreoPublico, RepartidorMesa, ResumenMensual, Sesion } from '@/contrato/tipos'
 
 /**
  * Formas provisionales del cliente.
@@ -192,4 +192,7 @@ export type YvoApi = {
   listarRepartidores(lat: number, lng: number): Promise<RepartidorMesa[]>
   asignarEnvio(envioId: string, repartidorId: string): Promise<Envio>
   iniciarSesion(correo: string, contrasena: string): Promise<Sesion>
+  obtenerNegocio(): Promise<Negocio>
+  resumenMes(mes: string): Promise<ResumenMensual>
+  listarEnvios(filtro?: FiltroMesa & { q?: string }): Promise<Envio[]>
 }
