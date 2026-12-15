@@ -156,6 +156,8 @@ export type CodigoError =
 
 export class ErrorYvo extends Error {
   codigo: CodigoError;
+  bloqueado = false;
+  intentosRestantes?: number;
 
   constructor(codigo: CodigoError, mensaje: string) {
     super(mensaje);

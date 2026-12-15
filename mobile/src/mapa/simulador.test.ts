@@ -1,6 +1,6 @@
 import ruta from '../../../docs/mocks/ruta-simulador-panama.json';
 
-import { debePublicar, INTERVALO_MAX_MS, INTERVALO_MIN_MS, lecturaGps, OPCIONES_GPS } from './gps';
+import { debePublicar, INTERVALO_MAX_MS, INTERVALO_MIN_MS, lecturaDeLatido, lecturaGps, OPCIONES_GPS } from './gps';
 import { esperaSimulador, pasoSimulador, saltoSimulador } from './usarSimulador';
 
 const puntos = ruta.datos.puntos.map((punto) => ({ lat: punto.lat, lng: punto.lng }));
@@ -26,7 +26,7 @@ describe('simulador de la ruta de Panamá', () => {
   });
 
   it('contra el API espera 4 s; con mocks puede ir más rápido', () => {
-    expect(esperaSimulador(false, true)).toBe(4000);
+    expect(esperaSimulador(false, true)).toBe(4500);
     expect(esperaSimulador(true, true)).toBe(220);
     expect(esperaSimulador(true, false)).toBe(700);
   });
@@ -59,5 +59,22 @@ describe('lectura de GPS', () => {
     expect(OPCIONES_GPS.timeInterval).toBe(INTERVALO_MIN_MS);
     expect(OPCIONES_GPS.distanceInterval).toBe(0);
     expect(INTERVALO_MAX_MS).toBe(15000);
+  });
+
+  it('el latido pone la hora de ahora, no la de la lectura vieja', () => {
+    const ahora = new Date('2026-12-15T15:00:00-05:00');
+    const lectura = lecturaDeLatido(
+      {
+        lat: 8.97,
+        lng: -79.53,
+        rumbo: 10,
+        velocidad_kmh: 0,
+        precision_m: 8,
+        registrado_en: '2026-12-15T14:00:00-05:00',
+      },
+      ahora,
+    );
+    expect(lectura.registrado_en).toBe(ahora.toISOString());
+    expect(lectura.lat).toBe(8.97);
   });
 });

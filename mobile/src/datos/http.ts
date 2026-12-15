@@ -10,7 +10,9 @@ import {
   type Ubicacion,
 } from './tipos';
 
-type CuerpoError = { error?: { codigo?: string; mensaje?: string } };
+type CuerpoError = {
+  error?: { codigo?: string; mensaje?: string; detalles?: { intentos_restantes?: number } };
+};
 
 const CODIGOS: Record<string, CodigoError> = {
   NO_AUTENTICADO: 'sesion',
@@ -27,13 +29,22 @@ const CODIGOS: Record<string, CodigoError> = {
 export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
   const error = (cuerpo as CuerpoError | null)?.error;
   const mensaje = error?.mensaje ?? 'El servidor no pudo completar eso.';
-  if (error?.codigo && CODIGOS[error.codigo]) return new ErrorYvo(CODIGOS[error.codigo], mensaje);
-  if (status === 404) return new ErrorYvo('no_encontrado', mensaje);
-  if (status === 401 || status === 403) return new ErrorYvo('sesion', mensaje);
-  if (status === 409) return new ErrorYvo('estado_invalido', mensaje);
-  if (status === 422 || status === 423) return new ErrorYvo('datos', mensaje);
-  if (status >= 500) return new ErrorYvo('servidor', mensaje);
-  return new ErrorYvo('datos', mensaje);
+  let codigo: CodigoError = 'datos';
+  if (error?.codigo && CODIGOS[error.codigo]) codigo = CODIGOS[error.codigo];
+  else if (status === 404) codigo = 'no_encontrado';
+  else if (status === 401 || status === 403) codigo = 'sesion';
+  else if (status === 409) codigo = 'estado_invalido';
+  else if (status >= 500) codigo = 'servidor';
+  const fallo = new ErrorYvo(codigo, mensaje);
+  if (error?.codigo === 'PIN_BLOQUEADO') fallo.bloqueado = true;
+  const restantes = error?.detalles?.intentos_restantes;
+  if (typeof restantes === 'number') {
+    fallo.intentosRestantes = restantes;
+    if (!mensaje.toLowerCase().includes('intento')) {
+      fallo.message = `${mensaje} Te quedan ${restantes} intentos.`;
+    }
+  }
+  return fallo;
 }
 
 function desempaquetar<T>(cuerpo: unknown): T {

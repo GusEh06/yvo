@@ -4,10 +4,12 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Boton } from './Boton';
+import { Marca } from './Marca';
 
 export function EstadoCargando({ mensaje }: { mensaje: string }) {
   return (
     <View style={estilos.bloque}>
+      <Marca tamano={40} />
       <ActivityIndicator color={colores.magenta} size="small" />
       <Text style={[tipo.cuerpo, estilos.mensaje]}>{mensaje}</Text>
     </View>
@@ -17,6 +19,7 @@ export function EstadoCargando({ mensaje }: { mensaje: string }) {
 export function EstadoVacio({ titulo, detalle }: { titulo: string; detalle: string }) {
   return (
     <View style={estilos.bloque}>
+      <Marca tamano={40} />
       <Text style={tipo.seccion}>{titulo}</Text>
       <Text style={[tipo.secundario, estilos.detalle]}>{detalle}</Text>
     </View>
@@ -34,6 +37,7 @@ export function EstadoError({
 }) {
   return (
     <View style={estilos.bloque}>
+      <Marca tamano={40} />
       <Text style={tipo.seccion}>{titulo}</Text>
       <Text style={[tipo.secundario, estilos.detalle]}>{detalle}</Text>
       {onReintentar ? <Boton etiqueta="Intentar de nuevo" onPress={onReintentar} variante="secundario" /> : null}
