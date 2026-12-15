@@ -1,21 +1,27 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
-import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, PedirCotizacion } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, MarcoWs, PedirCotizacion, RastreoPublico } from '@/contrato/tipos'
+import { buildRoute, pointAlong } from '@/domain/geo'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
 
+const DEMO_TOKEN = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
+
 const CLAVE = 'yvo.contrato.v1'
+
+type Punto = { lat: number; lng: number }
 
 type Base = {
   cotizaciones: Cotizacion[]
   envios: Envio[]
   pines: Record<string, string>
+  rutas: Record<string, Punto[]>
 }
 
 let base: Base | null = null
 
 function vacia(): Base {
-  return { cotizaciones: [], envios: [], pines: {} }
+  return { cotizaciones: [], envios: [], pines: {}, rutas: {} }
 }
 
 function cargar(): Base {
@@ -25,6 +31,7 @@ function cargar(): Base {
     if (!crudo) return vacia()
     const parsed = JSON.parse(crudo) as Base
     if (!parsed.cotizaciones || !parsed.envios) return vacia()
+    if (!parsed.rutas) parsed.rutas = {}
     return parsed
   } catch {
     return vacia()
@@ -33,6 +40,7 @@ function cargar(): Base {
 
 function guardar() {
   if (!base || typeof localStorage === 'undefined') return
+  base.rutas = Object.fromEntries(rutas)
   try {
     localStorage.setItem(CLAVE, JSON.stringify(base))
   } catch {
@@ -40,8 +48,103 @@ function guardar() {
   }
 }
 
+function sincronizarRutas(data: Base) {
+  rutas.clear()
+  for (const [idRuta, puntos] of Object.entries(data.rutas)) {
+    if (puntos.length > 0) rutas.set(idRuta, puntos)
+  }
+  for (const envio of data.envios) {
+    if (rutas.has(envio.id) || !envio.cotizacion_id) continue
+    const cotizacion = data.cotizaciones.find((item) => item.id === envio.cotizacion_id)
+    if (cotizacion && cotizacion.ruta.length > 0) rutas.set(envio.id, cotizacion.ruta)
+  }
+}
+
+const recorridos = new Map<string, { progress: number }>()
+const rutas = new Map<string, { lat: number; lng: number }[]>()
+
+function rutaDe(envio: Envio) {
+  return rutas.get(envio.id) ?? buildRoute(envio.origen, envio.destino)
+}
+const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
+
+function sembrarDemo(data: Base) {
+  const ya = data.envios.find((item) => item.token_rastreo === DEMO_TOKEN)
+  if (ya) {
+    reiniciarDemo(ya, ya.creado_en)
+    return
+  }
+  const origen: Direccion = {
+    barrio: 'Obarrio',
+    direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+    referencia: null,
+    lat: 8.9824,
+    lng: -79.5196,
+  }
+  const destino: Direccion = {
+    barrio: 'Casco Antiguo',
+    direccion: 'Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá',
+    referencia: null,
+    lat: 8.9521,
+    lng: -79.5347,
+  }
+  const momento = new Date().toISOString()
+  const envio: Envio = {
+    id: 'env_demo_jose',
+    codigo: 'YVO-4K7M',
+    token_rastreo: DEMO_TOKEN,
+    cotizacion_id: null,
+    estado: 'en_camino',
+    estado_texto: 'José va en camino a Casco Antiguo.',
+    repartidor: { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' },
+    origen,
+    destino,
+    destinatario_nombre: 'Luis Gómez',
+    destinatario_telefono: '+50760003333',
+    contenido: 'Caja con tornillos',
+    notas: null,
+    tamano: 'mediano',
+    valor_declarado: '80.00',
+    quiere_seguro: true,
+    monto_total: '8.25',
+    moneda: 'PAB',
+    enlace: `http://localhost:5173/r/${DEMO_TOKEN}`,
+    creado_en: momento,
+    actualizado_en: momento,
+  }
+  data.envios.unshift(envio)
+  rutas.set(envio.id, buildRoute(origen, destino))
+  reiniciarDemo(envio, momento)
+}
+
+/** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
+function minutosAntes(momento: string, minutos: number) {
+  return new Date(Date.parse(momento) - minutos * 60_000).toISOString()
+}
+
+function reiniciarDemo(envio: Envio, momento: string) {
+  envio.estado = 'en_camino'
+  envio.estado_texto = 'José va en camino a Casco Antiguo.'
+  envio.repartidor = { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' }
+  if (!rutas.has(envio.id)) rutas.set(envio.id, buildRoute(envio.origen, envio.destino))
+  recorridos.set(envio.id, { progress: 0.42 })
+  const linea = [
+    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: minutosAntes(momento, 4) },
+    { id: 'tl_2', tipo: 'asignado', mensaje: 'Le ofrecimos el envío a José.', publico: true, actor_rol: 'soporte', metadatos: {}, ocurrido_en: minutosAntes(momento, 3) },
+    { id: 'tl_3', tipo: 'aceptado', mensaje: 'José aceptó el envío.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 2) },
+    { id: 'tl_4', tipo: 'recogido', mensaje: 'José ya tiene el paquete.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 1) },
+    { id: 'tl_5', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
+  ]
+  lineasPublicas.set(envio.id, linea)
+}
+
 function db() {
-  if (!base) base = cargar()
+  if (!base) {
+    base = cargar()
+    sincronizarRutas(base)
+    sembrarDemo(base)
+    guardar()
+  }
   return base
 }
 
@@ -189,6 +292,7 @@ export function crearEnvio(pedido: CrearEnvio): Envio {
     actualizado_en: momento,
   }
   envio.estado_texto = textoEstado(envio)
+  rutas.set(envio.id, cotizacion.ruta)
   db().envios.unshift(envio)
   guardar()
   return structuredClone(envio)
@@ -218,6 +322,82 @@ export function obtenerEnvio(envioId: string): Envio {
   const envio = db().envios.find((item) => item.id === envioId)
   if (!envio) throw new ApiError('Ese envío no está.')
   return structuredClone(envio)
+}
+
+function recortePublico(envio: Envio): RastreoPublico {
+  const recorrido = recorridos.get(envio.id)
+  const punto = recorrido ? pointAlong(rutaDe(envio), recorrido.progress) : null
+  return {
+    codigo: envio.codigo,
+    estado: envio.estado,
+    fase_mapa: envio.estado,
+    estado_texto: envio.estado_texto,
+    origen: { barrio: envio.origen.barrio, lat: envio.origen.lat, lng: envio.origen.lng },
+    destino: { barrio: envio.destino.barrio, lat: envio.destino.lat, lng: envio.destino.lng },
+    repartidor: envio.repartidor ? { nombre: envio.repartidor.nombre, vehiculo: envio.repartidor.vehiculo } : null,
+    ubicacion_actual: punto
+      ? {
+          lat: punto.lat,
+          lng: punto.lng,
+          rumbo: 200,
+          velocidad_kmh: 28,
+          registrado_en: new Date().toISOString(),
+        }
+      : null,
+    ruta: rutaDe(envio),
+    linea_de_tiempo: lineasPublicas.get(envio.id) ?? [],
+    actualizado_en: envio.actualizado_en,
+  }
+}
+
+export function obtenerRastreo(token: string): RastreoPublico {
+  const envio = db().envios.find((item) => item.token_rastreo === token)
+  if (!envio) throw new ApiError('No encontramos ese seguimiento.')
+  return recortePublico(envio)
+}
+
+export function suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void) {
+  const envio = db().envios.find((item) => item.token_rastreo === token)
+  const ocurrido = () => new Date().toISOString()
+  const canal = `rastreo.${token}`
+  if (!envio) {
+    oyente({
+      tipo: 'suscripcion.rechazada',
+      canal,
+      ocurrido_en: ocurrido(),
+      datos: { canal, codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos ese seguimiento.' },
+    })
+    return () => {}
+  }
+  oyente({ tipo: 'conexion.lista', ocurrido_en: ocurrido(), datos: { servicio: 'yvo-api' } })
+  oyente({ tipo: 'suscripcion.ok', canal, ocurrido_en: ocurrido(), datos: { canal } })
+  oyente({ tipo: 'envio.estado', canal, ocurrido_en: ocurrido(), datos: recortePublico(envio) })
+
+  if (envio.estado !== 'en_camino' && envio.estado !== 'recogido') return () => {}
+  if (!envio.repartidor) return () => {}
+
+  const timer = setInterval(() => {
+    const recorrido = recorridos.get(envio.id) ?? { progress: 0.2 }
+    recorrido.progress = recorrido.progress >= 0.92 ? 0.2 : recorrido.progress + 0.02
+    recorridos.set(envio.id, recorrido)
+    const punto = pointAlong(rutaDe(envio), recorrido.progress)
+    const marca = ocurrido()
+    oyente({
+      tipo: 'envio.ubicacion',
+      canal,
+      ocurrido_en: marca,
+      datos: { lat: punto.lat, lng: punto.lng, rumbo: 200, velocidad_kmh: 28, registrado_en: marca },
+    })
+  }, 1200)
+
+  return () => clearInterval(timer)
+}
+
+export function resetContratoForTests() {
+  base = null
+  recorridos.clear()
+  rutas.clear()
+  lineasPublicas.clear()
 }
 
 export function direccionDesde(lugar: {

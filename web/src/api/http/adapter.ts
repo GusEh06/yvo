@@ -2,6 +2,7 @@ import { ApiError } from '@/api/errors'
 import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { apiPaths } from '@/api/http/paths'
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
+import type { MarcoWs } from '@/contrato/tipos'
 
 function baseUrl() {
   try {
@@ -149,6 +150,55 @@ export function createHttpApi(): YvoApi {
     },
     obtenerEnvio(envioId) {
       return datos(apiPaths.envioContrato(envioId))
+    },
+    rastrear(token) {
+      return datos(apiPaths.rastreo(token))
+    },
+    suscribirRastreo(token, oyente) {
+      let socketBase: string
+      try {
+        socketBase = websocketOrigin()
+      } catch {
+        oyente({
+          tipo: 'suscripcion.rechazada',
+          ocurrido_en: new Date().toISOString(),
+          datos: { mensaje: 'Falta VITE_API_URL para el seguimiento en vivo.' },
+        })
+        return () => {}
+      }
+      const socket = new WebSocket(`${socketBase}${apiPaths.ws(token)}`)
+      let cerrado = false
+      let avisado = false
+      const avisarCorte = () => {
+        if (cerrado || avisado) return
+        avisado = true
+        oyente({
+          tipo: 'suscripcion.rechazada',
+          ocurrido_en: new Date().toISOString(),
+          datos: { mensaje: 'Se cortó el seguimiento. Recarga la página.' },
+        })
+      }
+      socket.onmessage = (event) => {
+        try {
+          oyente(JSON.parse(String(event.data)) as MarcoWs)
+        } catch {
+          oyente({
+            tipo: 'suscripcion.rechazada',
+            ocurrido_en: new Date().toISOString(),
+            datos: { mensaje: 'Llegó un mensaje que no pudimos leer.' },
+          })
+        }
+      }
+      socket.onerror = () => avisarCorte()
+      socket.onclose = () => avisarCorte()
+      const ping = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
+      }, 30_000)
+      return () => {
+        cerrado = true
+        clearInterval(ping)
+        socket.close()
+      }
     },
   }
 }

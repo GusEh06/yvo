@@ -84,6 +84,41 @@ export type PedirCotizacion = {
   quiere_seguro: boolean
 }
 
+export type RastreoPublico = {
+  codigo: string
+  estado: EstadoEnvio
+  fase_mapa: EstadoEnvio
+  estado_texto: string
+  origen: { barrio: string; lat: number; lng: number }
+  destino: { barrio: string; lat: number; lng: number }
+  repartidor: { nombre: string; vehiculo: string } | null
+  ubicacion_actual: {
+    lat: number
+    lng: number
+    rumbo: number
+    velocidad_kmh: number
+    registrado_en: string
+  } | null
+  ruta: { lat: number; lng: number }[]
+  linea_de_tiempo: {
+    id: string
+    tipo: string
+    mensaje: string
+    publico?: boolean
+    actor_rol?: string
+    metadatos?: Record<string, unknown>
+    ocurrido_en: string
+  }[]
+  actualizado_en: string
+}
+
+export type MarcoWs = {
+  tipo: string
+  canal?: string
+  ocurrido_en: string
+  datos: unknown
+}
+
 export type CrearEnvio = {
   cotizacion_id: string
   destinatario_nombre: string
