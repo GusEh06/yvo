@@ -1,5 +1,4 @@
 import { EstadoVacio } from '@/components/brand/EstadoVacio'
-import { Button } from '@/components/ui/button'
 import type { EstadoCuenta, FiltroUsuarios } from '@/contrato/admin'
 import type { RolUsuario, Usuario } from '@/contrato/tipos'
 import { filtrarCuentas, fraseDeCuenta, nombreCompleto, textoCuentas } from '@/admin/equipo'
@@ -11,7 +10,6 @@ const ESTADOS: { valor: EstadoCuenta | ''; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
   { valor: 'activo', etiqueta: 'Activos' },
   { valor: 'pendiente', etiqueta: 'Pendientes' },
-  { valor: 'suspendido', etiqueta: 'Suspendidos' },
 ]
 
 type Props = {
@@ -19,13 +17,9 @@ type Props = {
   usuarios: Usuario[] | null
   filtro: FiltroUsuarios
   alCambiarFiltro: (filtro: FiltroUsuarios) => void
-  enCurso: ReadonlySet<string>
-  errores: Readonly<Record<string, string>>
-  alSuspender: (usuario: Usuario) => void
-  alReactivar: (usuario: Usuario) => void
 }
 
-export function Cuentas({ usuarios, filtro, alCambiarFiltro, enCurso, errores, alSuspender, alReactivar }: Props) {
+export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
   const visibles = usuarios ? filtrarCuentas(usuarios, filtro) : null
   return (
     <section className="mt-16 border-t border-border pt-10" aria-labelledby="cuentas" aria-busy={usuarios === null}>
@@ -77,32 +71,13 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro, enCurso, errores, a
         <ul className="mt-2 border-t border-border">
           {visibles.map((usuario) => {
             const nombre = nombreCompleto(usuario)
-            const ocupado = enCurso.has(usuario.id)
-            const esRepartidor = usuario.rol === 'repartidor'
             return (
-              <li key={usuario.id} className="grid gap-x-6 gap-y-2 border-b border-border py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <div className="min-w-0">
-                  <p className="text-xl font-medium">
-                    {nombre} <span className="font-normal text-muted-foreground">· {NOMBRE_ROL[usuario.rol]}</span>
-                  </p>
-                  <p className="break-all text-lg">{usuario.correo}</p>
-                  <p className="text-muted-foreground">{fraseDeCuenta(usuario)}</p>
-                  {errores[usuario.id] ? (
-                    <p role="alert" className="mt-1 text-danger">
-                      {errores[usuario.id]}
-                    </p>
-                  ) : null}
-                </div>
-                {esRepartidor && usuario.estado === 'activo' ? (
-                  <Button type="button" variant="surface" disabled={ocupado} aria-label={'Suspender a ' + nombre} onClick={() => alSuspender(usuario)}>
-                    {ocupado ? 'Un momento…' : 'Suspender'}
-                  </Button>
-                ) : null}
-                {esRepartidor && usuario.estado === 'suspendido' ? (
-                  <Button type="button" variant="surface" disabled={ocupado} aria-label={'Reactivar a ' + nombre} onClick={() => alReactivar(usuario)}>
-                    {ocupado ? 'Un momento…' : 'Reactivar'}
-                  </Button>
-                ) : null}
+              <li key={usuario.id} className="border-b border-border py-5">
+                <p className="text-xl font-medium">
+                  {nombre} <span className="font-normal text-muted-foreground">· {NOMBRE_ROL[usuario.rol]}</span>
+                </p>
+                <p className="break-all text-lg">{usuario.correo}</p>
+                <p className="text-muted-foreground">{fraseDeCuenta(usuario)}</p>
               </li>
             )
           })}
@@ -111,3 +86,4 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro, enCurso, errores, a
     </section>
   )
 }
+

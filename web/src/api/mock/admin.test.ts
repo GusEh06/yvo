@@ -98,7 +98,7 @@ describe('crear soporte o admin', () => {
   })
 })
 
-describe('aprobar y suspender repartidores', () => {
+describe('aprobar repartidores', () => {
   const DIEGO = 'a1000010-0000-4000-8000-000000000010'
   beforeEach(() => entrarComo('admin@yvo.pa'))
 
@@ -107,14 +107,6 @@ describe('aprobar y suspender repartidores', () => {
     expect(perfil).toMatchObject({ usuario_id: DIEGO, nombre: 'Diego', vehiculo: 'moto', estado_operativo: 'disponible' })
     expect(listarUsuariosMock({ rol: 'repartidor', estado: 'activo' }).map((u) => u.nombre)).toEqual(['José', 'Diego'])
     expect(listarUsuariosMock({ estado: 'pendiente' }).map((u) => u.nombre)).toEqual(['Marisol'])
-  })
-
-  it('suspender y reactivar', () => {
-    actualizarRepartidorMock(DIEGO, { estado: 'activo' })
-    expect(actualizarRepartidorMock(DIEGO, { estado: 'suspendido', estado_operativo: 'fuera_de_turno' }).estado_operativo).toBe('fuera_de_turno')
-    expect(listarUsuariosMock({ estado: 'suspendido' }).map((u) => u.nombre)).toEqual(['Diego'])
-    actualizarRepartidorMock(DIEGO, { estado: 'activo', estado_operativo: 'disponible' })
-    expect(listarUsuariosMock({ estado: 'suspendido' })).toEqual([])
   })
 
   it('un id que no es de un repartidor es 404', () => {
@@ -143,3 +135,4 @@ describe('el adaptador del mock expone las tres', () => {
     }
   })
 })
+

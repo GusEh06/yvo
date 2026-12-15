@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
-import { ConfirmarAccion } from '@/components/admin/ConfirmarAccion'
 import { Cuentas } from '@/components/admin/Cuentas'
 import { EquipoYvo } from '@/components/admin/EquipoYvo'
 import { PorAprobar } from '@/components/admin/PorAprobar'
@@ -15,7 +14,6 @@ import type { Usuario } from '@/contrato/tipos'
 import {
   AVISO_ACTIVADO,
   AVISO_CREADO,
-  AVISO_SUSPENDIDO,
   fraseDeLaPagina,
   nombreCompleto,
   separarCuentas,
@@ -33,7 +31,6 @@ export function AdminPage() {
   const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(new Set())
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [aviso, setAviso] = useState<string | null>(null)
-  const [porSuspender, setPorSuspender] = useState<Usuario | null>(null)
 
   useEffect(() => {
     let live = true
@@ -67,8 +64,8 @@ export function AdminPage() {
     })
   }
 
-  /** Aprobar, suspender o reactivar: un PATCH y la lista se acomoda sin volver a pedirla. */
-  async function cambiarRepartidor(objetivo: Usuario, estado: 'activo' | 'suspendido', resultado: string) {
+  /** Aprobar a un repartidor pendiente: un PATCH y la lista se acomoda sin volver a pedirla. */
+  async function activar(objetivo: Usuario) {
     marcar(objetivo.id, true)
     setErrores((actual) => {
       const siguiente = { ...actual }
@@ -77,11 +74,11 @@ export function AdminPage() {
     })
     setAviso(null)
     try {
-      await api.actualizarRepartidor(objetivo.id, estado === 'activo' ? { estado, estado_operativo: 'disponible' } : { estado, estado_operativo: 'fuera_de_turno' })
-      setUsuarios((lista) => lista?.map((item) => (item.id === objetivo.id ? { ...item, estado } : item)) ?? lista)
-      setAviso(resultado)
+      await api.actualizarRepartidor(objetivo.id, { estado: 'activo', estado_operativo: 'disponible' })
+      setUsuarios((lista) => lista?.map((item) => (item.id === objetivo.id ? { ...item, estado: 'activo' } : item)) ?? lista)
+      setAviso(AVISO_ACTIVADO(objetivo.nombre))
     } catch (reason) {
-      setErrores((actual) => ({ ...actual, [objetivo.id]: textoDeError(reason, 'No pudimos cambiar a ' + nombreCompleto(objetivo) + '. Inténtalo otra vez.') }))
+      setErrores((actual) => ({ ...actual, [objetivo.id]: textoDeError(reason, 'No pudimos activar a ' + nombreCompleto(objetivo) + '. Inténtalo otra vez.') }))
     } finally {
       marcar(objetivo.id, false)
     }
@@ -129,35 +126,13 @@ export function AdminPage() {
       </header>
 
       <div className="mt-6">
-        <PorAprobar usuarios={partes?.porAprobar ?? null} enCurso={enCurso} errores={errores} alActivar={(item) => void cambiarRepartidor(item, 'activo', AVISO_ACTIVADO(item.nombre))} />
+        <PorAprobar usuarios={partes?.porAprobar ?? null} enCurso={enCurso} errores={errores} alActivar={(item) => void activar(item)} />
       </div>
 
       <EquipoYvo equipo={partes?.equipo ?? null} yoId={yo?.id ?? null} alCrear={crear} />
 
-      <Cuentas
-        usuarios={usuarios}
-        filtro={filtro}
-        alCambiarFiltro={setFiltro}
-        enCurso={enCurso}
-        errores={errores}
-        alSuspender={setPorSuspender}
-        alReactivar={(item) => void cambiarRepartidor(item, 'activo', AVISO_ACTIVADO(item.nombre))}
-      />
-
-      <ConfirmarAccion
-        abierto={porSuspender !== null}
-        titulo={porSuspender ? '¿Suspender a ' + porSuspender.nombre + '?' : '¿Suspender?'}
-        verbo="Suspender"
-        peligro
-        alCancelar={() => setPorSuspender(null)}
-        alConfirmar={() => {
-          const objetivo = porSuspender
-          setPorSuspender(null)
-          if (objetivo) void cambiarRepartidor(objetivo, 'suspendido', AVISO_SUSPENDIDO(objetivo.nombre))
-        }}
-      >
-        <p>Deja de recibir ofertas al momento. Si tiene un envío en curso, ese sigue su camino. Lo puedes reactivar cuando quieras.</p>
-      </ConfirmarAccion>
+      <Cuentas usuarios={usuarios} filtro={filtro} alCambiarFiltro={setFiltro} />
     </div>
   )
 }
+

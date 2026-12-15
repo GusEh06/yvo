@@ -7,7 +7,7 @@ type Props = {
   abierto: boolean
   titulo: string
   children: ReactNode
-  /** El verbo exacto de lo que va a pasar: «Suspender», «Crear admin». */
+  /** El verbo exacto de lo que va a pasar: «Crear admin». */
   verbo: string
   peligro?: boolean
   pendiente?: boolean
@@ -56,3 +56,4 @@ export function ConfirmarAccion({ abierto, titulo, children, verbo, peligro = fa
     </dialog>
   )
 }
+
