@@ -1,6 +1,6 @@
 # Yvo API
 
-Backend de Yvo (Goravel 1.18, Go 1.25, PostgreSQL). Esta rama cubre la salud y la autenticación del contrato en `specs/api.md`.
+Backend de Yvo (Goravel 1.18, Go 1.25, PostgreSQL 16). Implementa el contrato de `specs/api.md`: salud, auth, tarifa, envíos, asignación, flujo del repartidor, rastreo, WebSocket, tickets, simulador y negocio. El mapa del código está en [ARCHITECTURE.md](../ARCHITECTURE.md) y las variables de entorno en el [README de la raíz](../README.md#variables-de-entorno).
 
 ## Requisitos
 
@@ -42,7 +42,7 @@ Si el chequeo falla responde `503` y `"database":"down"`. El cuerpo de salud no 
 
 ## Auth
 
-El contrato vive en `specs/api.md` (PR #34, todavía no fusionado). Estas rutas usan el sobre `{"datos": ...}` o `{"error": {"codigo", "mensaje", "detalles"}}`.
+El contrato vive en `specs/api.md`. Estas rutas usan el sobre `{"datos": ...}` o `{"error": {"codigo", "mensaje", "detalles"}}`.
 
 | Método | Ruta |
 | --- | --- |
@@ -92,13 +92,13 @@ Contrato en `specs/api.md`, estados y permisos en `specs/business-rules.md`. Tod
 | POST | `/api/v1/envios/{envio_id}/confirmar` | creador, dueño del negocio, sucursal del envío, admin. Devuelve el PIN una vez |
 | POST | `/api/v1/envios/{envio_id}/cancelar` | según la matriz |
 | GET | `/api/v1/envios/{envio_id}/linea-de-tiempo` | participantes, soporte, admin |
-| POST | `/api/v1/envios/{envio_id}/asignar` | soporte, admin. Solo `modo: manual` (el automático es #10) |
+| POST | `/api/v1/envios/{envio_id}/asignar` | soporte, admin. `manual` o `automatico` (ver más abajo) |
 | GET | `/api/v1/admin/envios` | soporte, admin |
 | POST | `/api/v1/geo/geocodificar` | persona, negocio, sucursal, soporte, admin. Con `MAPS_PROVIDER=mock` (el defecto) solo resuelve las cuatro direcciones de la demo y el resto es `503`. Con `google` llama a Geocoding con `GOOGLE_MAPS_SERVER_KEY` |
 | GET | `/api/v1/negocios/mio` | negocio, sucursal |
 | GET | `/api/v1/negocios/mio/resumen?mes=AAAA-MM` | negocio (todo el negocio), sucursal (solo las suyas), soporte y admin (no tienen negocio: `404`). Suma `monto_total` de `confirmado_en` del mes en hora de Panamá, sin cancelados |
 
-Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDATE ... WHERE estado = ?`, así dos solicitudes no pueden mover el mismo envío dos veces. `shipments.Escuchar` recibe cada cambio ya confirmado: ahí se conectan #11 y #12.
+Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDATE ... WHERE estado = ?`, así dos solicitudes no pueden mover el mismo envío dos veces. `shipments.Escuchar` recibe cada cambio ya confirmado: ahí se conectan el WebSocket y el rastreo.
 
 `make seed` corre `UserSeeder`, `RepartoSeeder` y `ShipmentSeeder`, en ese orden. Se puede repetir sin duplicar y se niega con `APP_ENV=production`. Deja:
 
@@ -114,6 +114,64 @@ Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDAT
 José, el repartidor simulado, queda `disponible` y sin envío activo en Obarrio, para el simulador de ruta (`POST /api/v1/demo/simulador/iniciar` sobre `YVO-7R3D`). `YVO-4K7M` va con Ricardo, que no es simulado; Pedro Castillo queda `disponible` para asignar a mano. Los tres últimos son del mes y no cambian el resumen mensual (B/. 13.00, 2 envíos). Las cotizaciones de los envíos que siguen cotizados se reabren 24 horas en cada corrida, para poder confirmarlos en la demo. Una base sembrada antes de #55 se corrige sola al correr `make seed`.
 
 
+## Asignación y repartidor (#10, #11)
+
+Contrato en `specs/api.md`. El estado cambia solo en las transiciones que permite `business-rules.md`.
+
+| Método | Ruta | Quién |
+| --- | --- | --- |
+| POST | `/api/v1/envios/{envio_id}/asignar` | soporte, admin. `modo`: `manual` (con `repartidor_id`) o `automatico`; `409` `SIN_REPARTIDOR` si no hay nadie |
+| GET | `/api/v1/admin/repartidores/disponibles` | soporte, admin. `lat` y `lng` ordenan por cercanía |
+| POST | `/api/v1/envios/{envio_id}/pin/regenerar` | soporte, admin |
+| POST | `/api/v1/envios/{envio_id}/incidencia` | repartidor, soporte, admin |
+| POST | `/api/v1/envios/{envio_id}/incidencia/resolver` | soporte, admin |
+| GET | `/api/v1/repartidor/yo` | repartidor |
+| PATCH | `/api/v1/repartidor/disponibilidad` | repartidor activo |
+| GET | `/api/v1/repartidor/ofertas` | repartidor activo |
+| POST | `/api/v1/repartidor/ofertas/{envio_id}/aceptar` y `/rechazar` | repartidor activo |
+| GET | `/api/v1/repartidor/envio-activo` | repartidor activo |
+| POST | `/api/v1/envios/{envio_id}/recogida` | repartidor asignado. `multipart` con `foto`, `lat` y `lng` |
+| POST | `/api/v1/envios/{envio_id}/en-camino` | repartidor asignado |
+| POST | `/api/v1/envios/{envio_id}/ubicacion` | repartidor asignado. Guarda cada 4 s como mínimo |
+| POST | `/api/v1/envios/{envio_id}/entrega` | repartidor asignado. `multipart` con `foto`, `lat`, `lng` y `pin`; `422` `PIN_INVALIDO` y `423` `PIN_BLOQUEADO` al quinto fallo |
+| GET | `/api/v1/archivos/fotos/{nombre}` | público. Sirve las fotos de `ARCHIVOS_DIR` |
+
+Una oferta dura `OFERTA_SEGUNDOS` (180) y un barrido cada `OFERTAS_BARRIDO_SEGUNDOS` (5) la vence y devuelve el envío a `confirmado`.
+
+## Rastreo público y WebSocket (#12)
+
+| Método | Ruta | Quién |
+| --- | --- | --- |
+| GET | `/api/v1/rastreo/{token}` | público, sin JWT. Recorte sin monto, PIN ni teléfonos; `404` si el token no existe |
+| GET | `/api/v1/ws` | `?access_token=<jwt>` o `?token_rastreo=<token>`. Canales, mensajes y eventos en `specs/api.md` |
+
+El hub vive en el proceso de la API: hay que correr una sola instancia. Sin `{"accion":"ping"}` durante `WS_PING_SEGUNDOS` (60) el socket se cierra con `4001`.
+
+## Tickets de ayuda (#19)
+
+Todas montan `Authenticate` y `RequireActive`.
+
+| Método | Ruta | Quién |
+| --- | --- | --- |
+| POST | `/api/v1/envios/{envio_id}/ayuda` | quien participa del envío (creador, negocio, sucursal, repartidor asignado). Soporte y admin no abren tickets: los atienden |
+| GET | `/api/v1/tickets` y `/api/v1/tickets/{ticket_id}` | cada rol ve los de sus envíos; soporte y admin ven todos |
+| POST | `/api/v1/tickets/{ticket_id}/mensajes` | participantes del ticket, soporte, admin |
+| PATCH | `/api/v1/tickets/{ticket_id}` | soporte, admin: mover el ticket (estado, prioridad, asignación) |
+
+## Tarifa y demo
+
+| Método | Ruta | Quién |
+| --- | --- | --- |
+| GET | `/api/v1/config/publica` | público |
+| POST | `/api/v1/geo/ruta` | persona, negocio, sucursal, soporte, admin |
+| POST | `/api/v1/cotizaciones` y GET `/cotizaciones/{cotizacion_id}` | quien cotiza |
+| GET | `/api/v1/admin/tarifas` y `/admin/tarifas/vigente` | soporte, admin |
+| POST | `/api/v1/admin/tarifas` | solo admin: publica una versión nueva |
+| GET | `/api/v1/demo/ruta-ciudad-de-panama` | cuenta activa |
+| POST | `/api/v1/demo/simulador/iniciar` y `/detener`, GET `/demo/simulador/{envio_id}` | admin |
+
+El simulador mueve al repartidor simulado (José) por la ruta de la demo; ver `specs/api.md`, sección Demo. Lo que el contrato describe y todavía no está en el backend: pagos con Stripe (#20), facturas y correo con Resend (#21), sucursales y miembros por API (#18) y usuarios del admin (#54).
+
 ## Pruebas y migraciones
 
 ```bash
@@ -122,7 +180,7 @@ make build
 make migrate
 ```
 
-`make test` ejecuta `go test ./...`. Sin Postgres el test de salud acepta `database: down`; los de auth necesitan la base. En GitHub Actions hay Postgres y el de salud exige `200`.
+`make test` ejecuta `go test ./...`. Las pruebas de `tests/feature/` necesitan Postgres (receta abajo). En GitHub Actions hay Postgres y `CI=true` hace que fallen si falta.
 
 ### Cómo correr las pruebas
 
@@ -161,17 +219,18 @@ Qué suite prueba qué criterio de `specs/acceptance-criteria.md`:
 | HU-10 Tiempo real | AC-40 a AC-42 | `tracking_ws_test.go` |
 | HU-15 Permisos | AC-54 a AC-56 | `shipment_test.go`, `tariff_test.go`, `permisos_test.go`. La matriz de `business-rules.md` está en `permisos_test.go` |
 
-`make migrate` aplica las migraciones. Además de `jobs` crea `usuarios` y las tablas que el registro necesita (`negocios`, `sucursales`, `miembros_sucursal`, `repartidores`, `sesiones_actualizacion`).
+Otras suites: `auth_test.go`, `health_test.go`, `tariff_test.go`, `ticket_test.go` (#19), `demo_test.go` (simulador, #52), `negocio_geo_test.go` (#77) y `seeder_test.go` (datos de demo). La prueba de punta a punta contra la demo no está aquí: es `tests/e2e/` y se corre con `./scripts/e2e.sh` (ver [docs/ci.md](../docs/ci.md#prueba-e2e-del-flujo-completo)).
 
-## Lo que sigue en F1
+`make migrate` aplica todas las migraciones de `database/migrations/` (auth, tarifa, envíos, repartidor, simulador y tickets).
 
-Auth ya está montado. El resto no.
+## Pendiente
 
-| Paquete | Issue |
+Lo que el contrato describe y todavía no está en el backend:
+
+| Qué | Issue |
 | --- | --- |
-| `app/domain` | Roles (#7) y estados del envío (#9) |
-| `app/services/tariff` | Celdas H3 res 9 y anillos (#8). Los montos no van hardcodeados |
-| `app/services/shipments` | Cotización, envío y línea de tiempo (#9) |
-| `app/services/assignment` | Asignación (#10) |
-| `app/services/courier` | Flujo del repartidor (#11) |
-| `app/services/tracking` | WebSocket y tracking público (#12) |
+| Sucursales y miembros por API (`/negocios/mio/sucursales`, `/miembros`) | #18 |
+| Pagos con Stripe en modo prueba y seguro ficticio (`/pagos/*`, `/webhooks/stripe`; hoy con `PAYMENTS_PROVIDER=mock` el pago nace pagado) | #20 |
+| Facturas mensuales y correo con Resend (`/facturas/generar`; hoy `EMAIL_PROVIDER=log` es una bandeja simulada) | #21 |
+| Usuarios del admin: alta de soporte y activación de repartidores (`/admin/usuarios`, `/admin/repartidores/{usuario_id}`) | #54 |
+| Prueba de Routes y Geocoding con clave real | #53 |

@@ -19,13 +19,14 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ### Added
 
+- Documentación final (#26): diagrama de arquitectura final en `docs/architecture/arquitectura-yvo-final.png` y `.drawio`, `ARCHITECTURE.md` con el mapa real de `backend/`, `web/` y `mobile/`, README de la raíz con el estado, las variables de entorno, la demo, las pruebas y la tabla de entregables, y `backend/README.md` con las rutas de asignación, repartidor, rastreo, tickets y demo.
+- Backend en `main`: envíos (#9, PR #66), asignación y flujo del repartidor con foto y PIN (#10 y #11, PR #67), WebSocket `/api/v1/ws` y rastreo público por token (#12, PR #69), simulador de ruta y rutas `/demo` (#52, PR #72) y tickets de ayuda con bandeja de soporte (#19, PR #81).
+- Web en `main`: iniciar sesión, registro y sesión por rol (#56, PR #89), conectada a la API real (#57, PR #75), panel del negocio (#22, PR #49) y su rediseño (#61, PR #90), tickets y bandeja de soporte (#23, PR #70), pulido de UI (#24, PR #73), errores del registro por campo (PR #92) y el área de admin para aprobar repartidores y crear soporte (PR #93).
 - `PRODUCT.md`: outcome, roles, flujos, tarifa, alcance, orden de recortes y guion de la demo.
 - `DESIGN.md`: marca y reglas de UI (paleta, tipografía, logo D, avatar, componentes, mapas y lo que no se hace).
 - `ARCHITECTURE.md`: mapa del código de `backend/`, `web/` y `mobile/`.
 - `WORKFLOW.md`: ramas, commits con trailer, PRs, CI, tests y changelog.
 - Ya en `main` desde F0: CI (#31), scaffold y auth del backend (#28, #41), motor de tarifa H3 (#42), web: scaffold, crear envío, seguimiento y mesa de soporte (#43, #44, #45, #47), móvil: scaffold, repartidor con simulador, cotizar y pulido (#46, #48, #50, #51).
-
-### Added
 
 - Specs de la fase F0: outcome, arquitectura, reglas de negocio, contrato con prefijo explícito `/api/v1` (REST y `GET /api/v1/ws`), criterios de aceptación, modelo de datos y AI Development Log.
 - `GET /api/v1/health` queda en el contrato con el cuerpo plano del PR #28: `200` si Postgres responde y `503` si no.
