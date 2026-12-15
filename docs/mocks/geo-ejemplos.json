@@ -1,0 +1,56 @@
+{
+  "datos": [
+    {
+      "consulta": "Calle 50, Obarrio, Ciudad de Panamá",
+      "direccion": {
+        "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+        "referencia": "Frente al local 2",
+        "barrio": "Obarrio",
+        "lat": 8.9824,
+        "lng": -79.5196,
+        "h3": "8966a50684bffff",
+        "contacto_nombre": "Ana Pérez",
+        "contacto_telefono": "+50760002222"
+      }
+    },
+    {
+      "consulta": "Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá",
+      "direccion": {
+        "direccion": "Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá",
+        "referencia": null,
+        "barrio": "Casco Antiguo",
+        "lat": 8.9521,
+        "lng": -79.5347,
+        "h3": "8966a504c47ffff",
+        "contacto_nombre": "Luis Gómez",
+        "contacto_telefono": "+50760003333"
+      }
+    },
+    {
+      "consulta": "Vía España, San Francisco, Ciudad de Panamá",
+      "direccion": {
+        "direccion": "Vía España, San Francisco, Ciudad de Panamá",
+        "referencia": "Casa 12",
+        "barrio": "San Francisco",
+        "lat": 8.9925,
+        "lng": -79.5078,
+        "h3": "8966a5068d7ffff",
+        "contacto_nombre": "María Delgado",
+        "contacto_telefono": "+50760001111"
+      }
+    },
+    {
+      "consulta": "Aeropuerto Internacional de Tocumen, Panamá",
+      "direccion": {
+        "direccion": "Aeropuerto Internacional de Tocumen, Panamá",
+        "referencia": null,
+        "barrio": "Tocumen",
+        "lat": 9.0645,
+        "lng": -79.3833,
+        "h3": "8966a5aaed3ffff",
+        "contacto_nombre": null,
+        "contacto_telefono": null
+      }
+    }
+  ]
+}
