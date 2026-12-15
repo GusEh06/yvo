@@ -6,6 +6,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/domain"
 	"github.com/GusEh06/yvo/backend/app/facades"
 	authhttp "github.com/GusEh06/yvo/backend/app/http/controllers/auth"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/demo"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/health"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
@@ -17,7 +18,7 @@ import (
 // Api registers the versioned HTTP API.
 //
 // Health stays public and unwrapped. Auth, tariff, shipment, assignment,
-// courier and tracking routes follow specs/api.md.
+// courier, tracking and demo routes follow specs/api.md.
 func Api() {
 	healthCtrl := health.NewController()
 	quotes := quote.NewController()
@@ -25,6 +26,7 @@ func Api() {
 	envios := shipment.NewController()
 	reparto := repartidor.NewController()
 	rastreo := trackinghttp.NewController()
+	demoCtrl := demo.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -87,6 +89,13 @@ func Api() {
 	api.Get("/rastreo/{token}", rastreo.Show)
 	// WebSocket (#12): JWT o token_rastreo en el query.
 	api.Get("/ws", rastreo.Socket)
+
+	// Demo (#52): the published route for any account, the simulator for admin.
+	cuenta.Get("/demo/ruta-ciudad-de-panama", demoCtrl.Route)
+	admin := api.Middleware(middleware.Authenticate(), middleware.RequireActive(), middleware.RequireRoles(domain.RoleAdmin))
+	admin.Post("/demo/simulador/iniciar", demoCtrl.Start)
+	admin.Post("/demo/simulador/detener", demoCtrl.Stop)
+	admin.Get("/demo/simulador/{envio_id}", demoCtrl.Show)
 
 	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
 	api.Get("/archivos/fotos/{nombre}", reparto.Photo)
