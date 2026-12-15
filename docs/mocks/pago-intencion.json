@@ -1,0 +1,16 @@
+{
+  "error": {
+    "codigo": "PAGO_REQUERIDO",
+    "mensaje": "Para confirmar este envío falta el pago.",
+    "detalles": {
+      "pago": {
+        "id": "88000001-0000-4000-8000-000000000001",
+        "estado": "requiere_accion",
+        "monto": "3.50",
+        "moneda": "PAB",
+        "proveedor": "stripe",
+        "client_secret": "pi_test_secret_yvo2b9q"
+      }
+    }
+  }
+}

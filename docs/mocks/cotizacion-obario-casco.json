@@ -1,0 +1,203 @@
+{
+  "datos": {
+    "id": "e5000001-0000-4000-8000-000000000001",
+    "tarifa_id": "d4000001-0000-4000-8000-000000000001",
+    "tarifa_version": 1,
+    "par_celda_id": "d4000002-0000-4000-8000-000000000002",
+    "estado": "usada",
+    "vence_en": "2026-12-15T14:32:00-05:00",
+    "moneda": "PAB",
+    "tamano": "mediano",
+    "multiplicador": "1.50",
+    "valor_declarado": "80.00",
+    "quiere_seguro": true,
+    "km_recta": "3.892",
+    "km_ruta": "6.076",
+    "km_umbral": "5.449",
+    "km_exceso": "0.627",
+    "monto_anillo": "4.50",
+    "monto_recargo": "0.2195",
+    "monto_tamano": "7.0793",
+    "monto_seguro": "1.20",
+    "monto_crudo": "8.2793",
+    "monto_total": "8.25",
+    "h3_origen": "8966a50684bffff",
+    "h3_destino": "8966a504c47ffff",
+    "dentro_de_cobertura": true,
+    "origen": {
+      "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+      "referencia": "Frente al local 2",
+      "barrio": "Obarrio",
+      "lat": 8.9824,
+      "lng": -79.5196,
+      "h3": "8966a50684bffff",
+      "contacto_nombre": null,
+      "contacto_telefono": null
+    },
+    "destino": {
+      "direccion": "Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá",
+      "referencia": null,
+      "barrio": "Casco Antiguo",
+      "lat": 8.9521,
+      "lng": -79.5347,
+      "h3": "8966a504c47ffff",
+      "contacto_nombre": null,
+      "contacto_telefono": null
+    },
+    "ruta": [
+      {
+        "lat": 8.9824,
+        "lng": -79.5196
+      },
+      {
+        "lat": 8.9835,
+        "lng": -79.52075
+      },
+      {
+        "lat": 8.9846,
+        "lng": -79.5219
+      },
+      {
+        "lat": 8.9857,
+        "lng": -79.52305
+      },
+      {
+        "lat": 8.9868,
+        "lng": -79.5242
+      },
+      {
+        "lat": 8.98728,
+        "lng": -79.52552
+      },
+      {
+        "lat": 8.98776,
+        "lng": -79.52684
+      },
+      {
+        "lat": 8.98824,
+        "lng": -79.52816
+      },
+      {
+        "lat": 8.98872,
+        "lng": -79.52948
+      },
+      {
+        "lat": 8.9892,
+        "lng": -79.5308
+      },
+      {
+        "lat": 8.98806,
+        "lng": -79.53174
+      },
+      {
+        "lat": 8.98692,
+        "lng": -79.53268
+      },
+      {
+        "lat": 8.98578,
+        "lng": -79.53362
+      },
+      {
+        "lat": 8.98464,
+        "lng": -79.53456
+      },
+      {
+        "lat": 8.9835,
+        "lng": -79.5355
+      },
+      {
+        "lat": 8.98205,
+        "lng": -79.53595
+      },
+      {
+        "lat": 8.9806,
+        "lng": -79.5364
+      },
+      {
+        "lat": 8.97915,
+        "lng": -79.53685
+      },
+      {
+        "lat": 8.9777,
+        "lng": -79.5373
+      },
+      {
+        "lat": 8.97625,
+        "lng": -79.53775
+      },
+      {
+        "lat": 8.9748,
+        "lng": -79.5382
+      },
+      {
+        "lat": 8.973367,
+        "lng": -79.538633
+      },
+      {
+        "lat": 8.971933,
+        "lng": -79.539067
+      },
+      {
+        "lat": 8.9705,
+        "lng": -79.5395
+      },
+      {
+        "lat": 8.969067,
+        "lng": -79.539933
+      },
+      {
+        "lat": 8.967633,
+        "lng": -79.540367
+      },
+      {
+        "lat": 8.9662,
+        "lng": -79.5408
+      },
+      {
+        "lat": 8.96472,
+        "lng": -79.54056
+      },
+      {
+        "lat": 8.96324,
+        "lng": -79.54032
+      },
+      {
+        "lat": 8.96176,
+        "lng": -79.54008
+      },
+      {
+        "lat": 8.96028,
+        "lng": -79.53984
+      },
+      {
+        "lat": 8.9588,
+        "lng": -79.5396
+      },
+      {
+        "lat": 8.9575,
+        "lng": -79.5389
+      },
+      {
+        "lat": 8.9562,
+        "lng": -79.5382
+      },
+      {
+        "lat": 8.9549,
+        "lng": -79.5375
+      },
+      {
+        "lat": 8.9536,
+        "lng": -79.5368
+      },
+      {
+        "lat": 8.95285,
+        "lng": -79.53575
+      },
+      {
+        "lat": 8.9521,
+        "lng": -79.5347
+      }
+    ],
+    "creado_en": "2026-12-15T14:02:00-05:00"
+  }
+}

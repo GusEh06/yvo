@@ -1,0 +1,20 @@
+{
+  "datos": {
+    "token_acceso": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo",
+    "token_actualizacion": "demo-actualizacion-ana",
+    "expira_en": 3600,
+    "tipo_token": "Bearer",
+    "usuario": {
+      "id": "a1000002-0000-4000-8000-000000000002",
+      "nombre": "Ana",
+      "apellido": "Pérez",
+      "correo": "ana@ferreteriaelpuente.pa",
+      "telefono": "+50760002222",
+      "rol": "negocio",
+      "estado": "activo",
+      "negocio_id": "b2000001-0000-4000-8000-000000000001",
+      "sucursal_ids": [],
+      "creado_en": "2026-12-01T09:00:00-05:00"
+    }
+  }
+}

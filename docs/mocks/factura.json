@@ -1,0 +1,27 @@
+{
+  "datos": {
+    "id": "99000001-0000-4000-8000-000000000001",
+    "periodo": "2026-12",
+    "monto_total": "13.00",
+    "moneda": "PAB",
+    "estado": "emitida",
+    "correo_destino": "facturas@ferreteriaelpuente.pa",
+    "correo": {
+      "estado": "omitido",
+      "resend_id": null,
+      "asunto": "Tu factura Yvo de diciembre 2026"
+    },
+    "lineas": [
+      {
+        "envio_id": "f6000001-0000-4000-8000-000000000001",
+        "descripcion": "YVO-4K7M · Obarrio a Casco Antiguo",
+        "monto": "8.25"
+      },
+      {
+        "envio_id": "f6000003-0000-4000-8000-000000000003",
+        "descripcion": "YVO-8H2C · Obarrio a Casco Antiguo",
+        "monto": "4.75"
+      }
+    ]
+  }
+}
