@@ -44,8 +44,7 @@ if [[ "${FILTER_MOBILE:-}" == "true" ]]; then
 fi
 
 if [[ -f .github/workflows/backend.yml ]]; then
-  echo "::error::.github/workflows/backend.yml duplica el job backend de ci.yml. El CI del monorepo es la única fuente; hay que borrar ese archivo."
-  exit 1
+  echo "::warning::.github/workflows/backend.yml duplica ci.yml y hay que borrarlo. El job sigue: el orden de fusión con ese workflow no debe poner otros PR en rojo."
 fi
 
 {

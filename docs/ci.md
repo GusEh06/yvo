@@ -2,6 +2,8 @@
 
 GitHub Actions corre [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) en cada pull request hacia `main` y en cada push a `main`. Es el único workflow de CI del monorepo: no agregues otro para `backend/`, `web/` o `mobile/`.
 
+Si todavía existe `.github/workflows/backend.yml`, el job `Cambios` emite un `::warning::` pidiendo borrarlo y sigue. No falla el workflow, así el orden en que se fusionen este CI y el scaffold del backend no pone en rojo los demás pull requests.
+
 ## Cuándo corre cada paquete
 
 Un job mira los archivos del push o del PR. El paquete entra en la corrida si cambió su carpeta o si cambió `.github/workflows/**` o `.github/scripts/**` (un cambio de CI vuelve a evaluar los tres).
