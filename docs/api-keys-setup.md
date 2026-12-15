@@ -21,7 +21,7 @@ Esta guía te lleva, paso a paso, a conseguir el acceso a cada servicio externo 
 
 | Archivo | Se sube al repo | Para qué |
 | --- | --- | --- |
-| `.env.example` (raíz) | Sí, con valores vacíos | Variables de terceros del **backend**. Se copian a `backend/.env`. Cuando el PR del scaffold del backend (#28) esté en main, estas líneas se anexan a `backend/.env.example` |
+| `backend/.env.example` | Sí, con valores vacíos | Plantilla del backend: `APP_KEY`, `JWT_SECRET`, `DB_*`, `MAIL_*` y las claves de terceros. Se copia a `backend/.env` |
 | `backend/.env` | **No** | Valores reales del backend |
 | `web/.env.example` → `web/.env.local` | El ejemplo sí, el real no | Variables públicas de la web (prefijo `VITE_`) |
 | `mobile/.env.example` → `mobile/.env` | El ejemplo sí, el real no | Variables públicas de la app (prefijo `EXPO_PUBLIC_`) |
@@ -278,4 +278,4 @@ https://wa.me/?text=<mensaje codificado con el enlace de seguimiento>
 
 ## Nota para quienes implementan
 
-Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
+Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía, y viven en `backend/.env.example`. El scaffold de Goravel en `main` (`backend/config/*.go`) ya lee `APP_KEY`, `JWT_SECRET`, `DB_*` y `MAIL_*` (SMTP: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`). No define otros nombres para Maps, Stripe ni Resend, así que `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `GOOGLE_MAPS_SERVER_KEY`, `MAPS_MOCK_DETOUR_FACTOR`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY` y `RESEND_FROM_EMAIL` se quedan como están. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
