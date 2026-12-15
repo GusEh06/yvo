@@ -3,6 +3,7 @@ package health
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/goravel/framework/contracts/http"
@@ -25,12 +26,11 @@ func NewController() *Controller {
 }
 
 func (c *Controller) Show(ctx http.Context) http.Response {
-	err := c.pinger.Ping()
-	if err != nil {
-		facades.Log().Error("healthcheck database ping failed: " + err.Error())
+	report := c.Report()
+	if report.Database == DatabaseDown {
+		logPingFailure(report.Err)
 	}
 
-	report := Evaluate(err)
 	return ctx.Response().Json(report.HTTPStatus, http.Json{
 		"status":   report.Status,
 		"service":  ServiceName,
@@ -38,14 +38,63 @@ func (c *Controller) Show(ctx http.Context) http.Response {
 	})
 }
 
+// Report runs the database check. A nil checker or a panic inside the pinger
+// becomes a failed check so the handler can answer 503 instead of 500.
+func (c *Controller) Report() Report {
+	return Evaluate(c.ping())
+}
+
+func (c *Controller) ping() (err error) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("database is unavailable: %v", rec)
+		}
+	}()
+
+	if c == nil || c.pinger == nil {
+		return errors.New("database checker is not configured")
+	}
+
+	return c.pinger.Ping()
+}
+
+func logPingFailure(err error) {
+	defer func() { _ = recover() }()
+
+	logger := facades.Log()
+	if logger == nil || err == nil {
+		return
+	}
+	logger.Error("healthcheck database ping failed: " + err.Error())
+}
+
 type ormPinger struct{}
 
-func (ormPinger) Ping() error {
-	if facades.Config().GetString("database.connections.postgres.host") == "" {
+func (ormPinger) Ping() (err error) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("database is unavailable: %v", rec)
+		}
+	}()
+
+	cfg := facades.Config()
+	if cfg == nil {
+		return errors.New("config is not available")
+	}
+	if cfg.GetString("database.connections.postgres.host") == "" {
 		return errors.New("database host is not configured")
 	}
 
-	db, err := facades.Orm().Query().DB()
+	orm := facades.Orm()
+	if orm == nil {
+		return errors.New("database is not available")
+	}
+	query := orm.Query()
+	if query == nil {
+		return errors.New("database query is not available")
+	}
+
+	db, err := query.DB()
 	if err != nil {
 		return err
 	}
