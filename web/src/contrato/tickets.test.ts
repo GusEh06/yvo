@@ -14,7 +14,8 @@ import {
   resetTicketsForTests,
   type Actor,
 } from '@/contrato/tickets'
-import { entrarMesa } from '@/session/mesa'
+import { CLAVE_DEMO, sesionDemo } from '@/session/demo'
+import { guardarSesion } from '@/session/sesion'
 
 const CLAVE = 'yvo.contrato.tickets.v3'
 const memory = new Map<string, string>()
@@ -210,9 +211,11 @@ describe('tickets del mock', () => {
   it('el actor del mock sale del rol de la mesa: sin rol es Ana', () => {
     installStorage()
     expect(actorDeMock().nombre).toBe('Ana')
-    entrarMesa('soporte')
-    expect(actorDeMock().nombre).toBe('Carla')
-    entrarMesa('admin')
-    expect(actorDeMock().nombre).toBe('Admin')
+    guardarSesion(sesionDemo('carla@yvo.pa', CLAVE_DEMO))
+    expect(actorDeMock()).toMatchObject({ nombre: 'Carla', rol: 'soporte' })
+    guardarSesion(sesionDemo('admin@yvo.pa', CLAVE_DEMO))
+    expect(actorDeMock()).toMatchObject({ nombre: 'Admin', rol: 'admin' })
+    guardarSesion(sesionDemo('ana@ferreteriaelpuente.pa', CLAVE_DEMO))
+    expect(actorDeMock()).toMatchObject({ nombre: 'Ana', rol: 'negocio' })
   })
 })

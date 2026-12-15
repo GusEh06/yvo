@@ -13,8 +13,6 @@ import type { Envio, EstadoEnvio, RepartidorMesa } from '@/contrato/tipos'
 import { buildRoute } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
-import { entrarMesa, rolMesa, type RolMesa } from '@/session/mesa'
-import { cerrarSesion, guardarToken, guardarUsuario, tomarAvisoSesion } from '@/session/sesion'
 import { sinAtender as contarSinAtender } from '@/tickets/reglas'
 
 const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
@@ -32,7 +30,6 @@ export function SoportePage() {
   const [params, setParams] = useSearchParams()
   const vista: VistaMesa = params.get('vista') === 'tickets' ? 'tickets' : 'envios'
   const [sinAtender, setSinAtender] = useState(0)
-  const [rol, setRol] = useState<RolMesa | null>(() => rolMesa())
   const [estado, setEstado] = useState<'' | EstadoEnvio>('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
@@ -43,13 +40,10 @@ export function SoportePage() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [pendiente, setPendiente] = useState(false)
-  const [entrando, setEntrando] = useState(false)
-  const [avisoEntrada, setAvisoEntrada] = useState<string | null>(() => tomarAvisoSesion())
 
   const envio = envios.find((item) => item.id === elegido) ?? null
 
   useEffect(() => {
-    if (!rol) return
     let live = true
     api
       .listarMesa({ estado, desde, hasta })
@@ -65,14 +59,14 @@ export function SoportePage() {
     return () => {
       live = false
     }
-  }, [api, rol, estado, desde, hasta])
+  }, [api, estado, desde, hasta])
 
   useEffect(() => {
     setRepartidorId('')
   }, [elegido])
 
   useEffect(() => {
-    if (!rol || !envio) return
+    if (!envio) return
     let live = true
     api
       .listarRepartidores(envio.origen.lat, envio.origen.lng)
@@ -85,10 +79,9 @@ export function SoportePage() {
     return () => {
       live = false
     }
-  }, [api, rol, envio])
+  }, [api, envio])
 
   useEffect(() => {
-    if (!rol) return
     let live = true
     api
       .listarTickets({ estado: 'abierto' })
@@ -101,7 +94,7 @@ export function SoportePage() {
     return () => {
       live = false
     }
-  }, [api, rol, vista])
+  }, [api, vista])
 
   function cambiarVista(siguiente: VistaMesa) {
     setParams(siguiente === 'tickets' ? { vista: 'tickets' } : {})
@@ -131,54 +124,6 @@ export function SoportePage() {
     }
   }
 
-  async function entrar(siguiente: RolMesa) {
-    setEntrando(true)
-    setError(null)
-    try {
-      const sesion = await api.iniciarSesion(
-        siguiente === 'admin' ? 'admin@yvo.pa' : 'carla@yvo.pa',
-        'clave-demo-123',
-      )
-      guardarToken(sesion.token_acceso)
-      guardarUsuario({ id: sesion.usuario.id, nombre: sesion.usuario.nombre })
-      entrarMesa(siguiente)
-      setRol(siguiente)
-    } catch (reason) {
-      setError(textoDeError(reason, 'No pudimos entrar.'))
-    } finally {
-      setEntrando(false)
-    }
-  }
-
-  if (!rol) {
-    return (
-      <div className="mx-auto max-w-3xl px-5 py-16">
-        <h1 className="display mt-5 text-5xl md:text-6xl">Esta mesa es de soporte y de admin.</h1>
-        <p className="mt-4 max-w-xl text-xl">
-          Entras como Carla Ruiz o como el admin de la demo. El cliente guarda el JWT y lo manda en cada pedido.
-        </p>
-        {avisoEntrada ? (
-          <p className="mt-4 text-xl" role="status">
-            {avisoEntrada}
-          </p>
-        ) : null}
-        {error ? (
-          <p className="mt-4 text-danger" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="mt-8 flex flex-col items-start gap-4">
-          <Button type="button" disabled={entrando} onClick={() => void entrar('soporte')}>
-            Entro como soporte
-          </Button>
-          <Button type="button" variant="surface" disabled={entrando} onClick={() => void entrar('admin')}>
-            Entro como admin
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
   if (vista === 'tickets') {
     return (
       <div className="mx-auto max-w-6xl px-5 py-12">
@@ -186,17 +131,6 @@ export function SoportePage() {
           <div>
             <h1 className="display mt-4 text-5xl">Lo que te escribe la gente.</h1>
           </div>
-          <button
-            type="button"
-            className="underline underline-offset-4"
-            onClick={() => {
-              cerrarSesion()
-              setAvisoEntrada(null)
-              setRol(null)
-            }}
-          >
-            Salir
-          </button>
         </div>
         <div className="mt-8">
           <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
@@ -221,17 +155,6 @@ export function SoportePage() {
           <div>
             <h1 className="display mt-4 text-5xl">Los envíos de ahora.</h1>
           </div>
-          <button
-            type="button"
-            className="underline underline-offset-4"
-            onClick={() => {
-              cerrarSesion()
-              setAvisoEntrada(null)
-              setRol(null)
-            }}
-          >
-            Salir
-          </button>
         </div>
 
         <form className="mt-8 grid gap-4 sm:grid-cols-3" onSubmit={(event) => event.preventDefault()}>

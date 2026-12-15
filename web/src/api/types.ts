@@ -14,8 +14,10 @@ import type {
   RastreoPublico,
   RepartidorMesa,
   ResumenMensual,
+  Registro,
   Sesion,
   Ticket,
+  Usuario,
 } from '@/contrato/tipos'
 
 /** Lo que el cliente necesita para dibujar y elegir lugares. Todo lo demás es el contrato de specs/api.md (contrato/tipos.ts). */
@@ -60,6 +62,12 @@ export type YvoApi = {
   escribirEnTicket(ticketId: string, cuerpo: string): Promise<Ticket>
   cambiarTicket(ticketId: string, cambio: CambiarTicket): Promise<Ticket>
   iniciarSesion(correo: string, contrasena: string): Promise<Sesion>
+  /** POST /auth/registro: persona o negocio con su primera sucursal. Devuelve la sesión ya iniciada. */
+  registrar(datos: Registro): Promise<Sesion>
+  /** GET /auth/yo: quién es el dueño del token. */
+  obtenerYo(): Promise<Usuario>
+  /** POST /auth/logout: revoca el token de actualización. Nunca falla: el cierre local no espera a la red. */
+  salir(): Promise<void>
   obtenerNegocio(): Promise<Negocio>
   resumenMes(mes: string): Promise<ResumenMensual>
   listarEnvios(filtro?: FiltroMesa & { q?: string }): Promise<Envio[]>

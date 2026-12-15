@@ -7,9 +7,10 @@ import type {
   PedirAyuda,
   AutorTicket,
   PersonaTicket,
+  RolAutor,
   Ticket,
 } from '@/contrato/tipos'
-import { rolMesa } from '@/session/mesa'
+import { usuarioActual } from '@/session/sesion'
 import {
   categoriaValida,
   MENSAJE_YA_HAY_ABIERTO,
@@ -26,9 +27,9 @@ import {
  * un solo ticket abierto por envío, soporte mueve el estado y quien lo abrió puede reabrirlo.
  */
 
-export type Actor = PersonaTicket & { rol: 'persona' | 'soporte' | 'admin' }
+export type Actor = PersonaTicket & { rol: RolAutor }
 
-export const ANA: Actor = { id: 'a1000002-0000-4000-8000-000000000002', nombre: 'Ana', rol: 'persona' }
+export const ANA: Actor = { id: 'a1000002-0000-4000-8000-000000000002', nombre: 'Ana', rol: 'negocio' }
 export const CARLA: Actor = { id: 'a1000005-0000-4000-8000-000000000005', nombre: 'Carla', rol: 'soporte' }
 export const ADMIN: Actor = { id: 'a1000006-0000-4000-8000-000000000006', nombre: 'Admin', rol: 'admin' }
 
@@ -43,12 +44,14 @@ type Base = { tickets: Ticket[] }
 
 let base: Base | null = null
 
-/** Con rol de mesa en la sesión, soporte o admin. Sin él, Ana, la persona de la demo. */
+/** Quien está en la sesión. Sin sesión, Ana, la de la demo. */
 export function actorDeMock(): Actor {
-  const rol = rolMesa()
-  if (rol === 'admin') return ADMIN
-  if (rol === 'soporte') return CARLA
-  return ANA
+  const yo = usuarioActual()
+  return yo ? { id: yo.id, nombre: yo.nombre, rol: yo.rol } : ANA
+}
+
+function esEquipo(actor: Actor) {
+  return actor.rol === 'soporte' || actor.rol === 'admin'
 }
 
 function ahoraIso() {
@@ -178,7 +181,7 @@ function copia(ticket: Ticket): Ticket {
  * la sucursal y el repartidor asignado. Soporte y admin no preguntan.
  */
 function participa(actor: Actor, envioId: string) {
-  if (actor.rol !== 'persona') return true
+  if (esEquipo(actor) || actor.rol === 'sucursal') return true
   return actor.id === ANA.id || db().tickets.some((item) => item.envio_id === envioId && item.abierto_por.id === actor.id)
 }
 
@@ -210,7 +213,7 @@ export function obtenerTicket(actor: Actor, ticketId: string): Ticket {
  * Quien no participa en el envío recibe NO_ENCONTRADO, como si el envío no existiera.
  */
 export function pedirAyuda(actor: Actor, envioId: string, ayuda: PedirAyuda): Ticket {
-  if (actor.rol !== 'persona') {
+  if (esEquipo(actor)) {
     throw new ApiError('PROHIBIDO: pide ayuda quien participa en el envío, no soporte.')
   }
   if (!categoriaValida(ayuda.categoria)) throw new ApiError('Elige qué pasa.')
@@ -244,7 +247,7 @@ export function escribirEnTicket(actor: Actor, ticketId: string, cuerpo: string)
   const ticket = buscar(actor, ticketId)
   const texto = validarMensaje(cuerpo)
   if (!texto.ok) throw new ApiError(texto.error)
-  const esSoporte = actor.rol !== 'persona'
+  const esSoporte = esEquipo(actor)
   const reabre = !esSoporte && ticket.abierto_por.id === actor.id && (ticket.estado === 'resuelto' || ticket.estado === 'cerrado')
   if (reabre && otroAbiertoDelEnvio(db().tickets, ticket)) {
     throw new ApiError('CONFLICTO: ' + MENSAJE_YA_HAY_ABIERTO)
@@ -265,7 +268,7 @@ export function escribirEnTicket(actor: Actor, ticketId: string, cuerpo: string)
 }
 
 export function cambiarTicket(actor: Actor, ticketId: string, cambio: CambiarTicket): Ticket {
-  if (actor.rol === 'persona') {
+  if (!esEquipo(actor)) {
     throw new ApiError('PROHIBIDO: solo soporte y admin mueven un ticket.')
   }
   const ticket = buscar(actor, ticketId)

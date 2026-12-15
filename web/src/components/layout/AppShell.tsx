@@ -1,9 +1,10 @@
 import { NavLink, Outlet, Link } from 'react-router-dom'
 
 import { YvoAvatar } from '@/brand/avatar/YvoAvatar'
-import { primaryNav } from '@/components/layout/nav'
+import { useSesion } from '@/components/session/SesionProvider'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
+import { enlacesDe, NOMBRE_ROL } from '@/session/roles'
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme()
@@ -19,15 +20,17 @@ function ThemeToggle() {
   )
 }
 
+/** Solo lo que el rol de la sesión puede usar. Sin sesión no hay secciones: está Entrar. */
 function SectionLinks({ className }: { className?: string }) {
-  if (primaryNav.length === 0) return null
+  const { usuario } = useSesion()
+  const enlaces = enlacesDe(usuario?.rol ?? null)
+  if (enlaces.length === 0) return null
   return (
     <nav aria-label="Secciones" className={className}>
-      {primaryNav.map((item) => (
+      {enlaces.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
-          end={item.end}
           className={({ isActive }) =>
             cn(
               'text-lg text-foreground underline-offset-8',
@@ -42,6 +45,33 @@ function SectionLinks({ className }: { className?: string }) {
   )
 }
 
+function Cuenta() {
+  const { usuario, salir } = useSesion()
+  const enlace = 'text-lg font-medium underline-offset-4 hover:underline'
+  if (!usuario) {
+    return (
+      <div className="flex items-center gap-4">
+        <Link to="/entrar" className={enlace}>
+          Entrar
+        </Link>
+        <Link to="/registro" className={enlace}>
+          Crear cuenta
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-center gap-4">
+      <span className="hidden text-lg md:inline">
+        {usuario.nombre} <span className="text-muted-foreground">· {NOMBRE_ROL[usuario.rol]}</span>
+      </span>
+      <button type="button" onClick={() => void salir()} className={enlace}>
+        Salir
+      </button>
+    </div>
+  )
+}
+
 export function AppShell() {
   const { theme } = useTheme()
   return (
@@ -50,7 +80,7 @@ export function AppShell() {
         Saltar al contenido
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4">
           <Link
             to="/"
             className="flex items-center gap-3 rounded-lg"
@@ -61,6 +91,7 @@ export function AppShell() {
           </Link>
           <div className="flex items-center gap-6">
             <SectionLinks className="hidden items-center gap-5 sm:flex" />
+            <Cuenta />
             <ThemeToggle />
           </div>
         </div>

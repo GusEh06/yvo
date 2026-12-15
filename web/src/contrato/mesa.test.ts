@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiPaths } from '@/api/http/paths'
 import { asignarRepartidor, listarParaMesa, listarRepartidores, resetContratoForTests } from '@/contrato/envios'
 import type { Envio } from '@/contrato/tipos'
-import { sesionDemo } from '@/session/sesion'
+import { sesionDemo } from '@/session/demo'
 
 const CLAVE = 'yvo.contrato.v2'
 const memory = new Map<string, string>()

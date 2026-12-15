@@ -14,7 +14,8 @@ import {
 } from '@/contrato/envios'
 import { searchPlaceList, stopEnPunto } from '@/domain/places'
 import { armarResumen, filtrarEnvios, NEGOCIO_DEMO } from '@/negocio/gasto'
-import { sesionDemo } from '@/session/sesion'
+import { registroDemo, sesionDemo } from '@/session/demo'
+import { usuarioActual } from '@/session/sesion'
 
 const wait = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -90,6 +91,19 @@ export function createMockApi(): YvoApi {
     async iniciarSesion(correo, contrasena) {
       await wait(120)
       return sesionDemo(correo, contrasena)
+    },
+    async registrar(datos) {
+      await wait(160)
+      return registroDemo(datos)
+    },
+    async obtenerYo() {
+      await wait(60)
+      const yo = usuarioActual()
+      if (!yo) throw new Error('Entra para seguir.')
+      return yo
+    },
+    async salir() {
+      await wait(20)
     },
     async obtenerNegocio() {
       await wait()

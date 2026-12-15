@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { CategoriaTicket, Ticket } from '@/contrato/tipos'
 import { useSondeo } from '@/hooks/useSondeo'
+import { usuarioActual } from '@/session/sesion'
 import {
   CATEGORIAS,
   estaAbierto,
@@ -137,7 +138,7 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
             <Conversacion
               ticket={ticket}
               soporte={false}
-              yoId={null}
+              yoId={usuarioActual()?.id ?? null}
               etiqueta={estaAbierto(ticket.estado) ? 'Escríbele a soporte' : '¿Sigue igual? Cuéntanos y lo reabrimos'}
               pista="Cuéntanos lo que haya cambiado."
               puedeEscribir
