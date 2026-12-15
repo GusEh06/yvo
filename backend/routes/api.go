@@ -7,7 +7,9 @@ import (
 	"github.com/GusEh06/yvo/backend/app/facades"
 	authhttp "github.com/GusEh06/yvo/backend/app/http/controllers/auth"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/demo"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/geo"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/health"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/negocio"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/shipment"
@@ -27,6 +29,8 @@ func Api() {
 	reparto := repartidor.NewController()
 	rastreo := trackinghttp.NewController()
 	demoCtrl := demo.NewController()
+	geoCtrl := geo.NewController()
+	negocioCtrl := negocio.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -96,6 +100,18 @@ func Api() {
 	admin.Post("/demo/simulador/iniciar", demoCtrl.Start)
 	admin.Post("/demo/simulador/detener", demoCtrl.Stop)
 	admin.Get("/demo/simulador/{envio_id}", demoCtrl.Show)
+
+	// Geocodificación y negocio (#77). geocodificar: todos menos repartidor.
+	// /negocios/mio: negocio y sucursal. El resumen también lo piden soporte y admin.
+	geocoding := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
+		middleware.RequireRoles(domain.RolePersona, domain.RoleNegocio, domain.RoleSucursal, domain.RoleSoporte, domain.RoleAdmin))
+	geocoding.Post("/geo/geocodificar", geoCtrl.Geocode)
+	negocios := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
+		middleware.RequireRoles(domain.RoleNegocio, domain.RoleSucursal))
+	negocios.Get("/negocios/mio", negocioCtrl.Show)
+	resumen := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
+		middleware.RequireRoles(domain.RoleNegocio, domain.RoleSucursal, domain.RoleSoporte, domain.RoleAdmin))
+	resumen.Get("/negocios/mio/resumen", negocioCtrl.Summary)
 
 	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
 	api.Get("/archivos/fotos/{nombre}", reparto.Photo)
