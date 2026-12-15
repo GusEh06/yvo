@@ -22,6 +22,10 @@ export const apiPaths = {
   enviosContrato: `${root}/envios`,
   envioContrato: (id: string) => `${root}/envios/${id}`,
   confirmarEnvio: (id: string) => `${root}/envios/${id}/confirmar`,
+  adminEnvios: `${root}/admin/envios`,
+  login: `${root}/auth/login`,
+  repartidores: (lat: number, lng: number) =>
+    `${root}/admin/repartidores/disponibles?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`,
   rastreo: (token: string) => `${root}/rastreo/${encodeURIComponent(token)}`,
   ws: (token: string) => `${root}/ws?token_rastreo=${encodeURIComponent(token)}`,
 }

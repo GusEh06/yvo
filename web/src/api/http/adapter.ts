@@ -2,7 +2,8 @@ import { ApiError } from '@/api/errors'
 import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { apiPaths } from '@/api/http/paths'
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
-import type { MarcoWs } from '@/contrato/tipos'
+import type { MarcoWs, RepartidorMesa, Sesion } from '@/contrato/tipos'
+import { sesionVencida, tokenAcceso } from '@/session/sesion'
 
 function baseUrl() {
   try {
@@ -18,10 +19,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       Accept: 'application/json',
+      ...(tokenAcceso() ? { Authorization: `Bearer ${tokenAcceso()}` } : {}),
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...init?.headers,
     },
   })
+  if (response.status === 401 && !path.includes('/auth/login')) {
+    sesionVencida()
+  }
   if (!response.ok) {
     let message = `El servidor respondió ${response.status}.`
     try {
@@ -154,6 +159,29 @@ export function createHttpApi(): YvoApi {
     rastrear(token) {
       return datos(apiPaths.rastreo(token))
     },
+    listarMesa(filtro) {
+      const params = new URLSearchParams()
+      if (filtro?.estado) params.set('estado', filtro.estado)
+      if (filtro?.desde) params.set('desde', filtro.desde)
+      if (filtro?.hasta) params.set('hasta', filtro.hasta)
+      const query = params.toString()
+      return datos(`${apiPaths.adminEnvios}${query ? `?${query}` : ''}`)
+    },
+    listarRepartidores(lat, lng) {
+      return datos<RepartidorMesa[]>(apiPaths.repartidores(lat, lng))
+    },
+    iniciarSesion(correo, contrasena) {
+      return datos<Sesion>(apiPaths.login, {
+        method: 'POST',
+        body: JSON.stringify({ correo, contrasena }),
+      })
+    },
+    asignarEnvio(envioId, repartidorId) {
+      return datos(`${apiPaths.envioContrato(envioId)}/asignar`, {
+        method: 'POST',
+        body: JSON.stringify({ modo: 'manual', repartidor_id: repartidorId }),
+      })
+    },
     suscribirRastreo(token, oyente) {
       let socketBase: string
       try {
@@ -166,38 +194,59 @@ export function createHttpApi(): YvoApi {
         })
         return () => {}
       }
-      const socket = new WebSocket(`${socketBase}${apiPaths.ws(token)}`)
       let cerrado = false
-      let avisado = false
-      const avisarCorte = () => {
-        if (cerrado || avisado) return
-        avisado = true
-        oyente({
-          tipo: 'suscripcion.rechazada',
-          ocurrido_en: new Date().toISOString(),
-          datos: { mensaje: 'Se cortó el seguimiento. Recarga la página.' },
-        })
-      }
-      socket.onmessage = (event) => {
-        try {
-          oyente(JSON.parse(String(event.data)) as MarcoWs)
-        } catch {
+      let reabriendo = false
+      let intento = 0
+      let espera: ReturnType<typeof setTimeout> | undefined
+      let ping: ReturnType<typeof setInterval> | undefined
+      let socket: WebSocket | undefined
+      const abrir = () => {
+        if (cerrado) return
+        socket = new WebSocket(`${socketBase}${apiPaths.ws(token)}`)
+        socket.onopen = () => {
+          intento = 0
           oyente({
-            tipo: 'suscripcion.rechazada',
+            tipo: 'seguimiento.listo',
             ocurrido_en: new Date().toISOString(),
-            datos: { mensaje: 'Llegó un mensaje que no pudimos leer.' },
+            datos: {},
           })
         }
+        socket.onmessage = (event) => {
+          try {
+            oyente(JSON.parse(String(event.data)) as MarcoWs)
+          } catch {
+            oyente({
+              tipo: 'suscripcion.rechazada',
+              ocurrido_en: new Date().toISOString(),
+              datos: { mensaje: 'Llegó un mensaje que no pudimos leer.' },
+            })
+          }
+        }
+        socket.onclose = () => {
+          if (ping) clearInterval(ping)
+          if (cerrado || reabriendo) return
+          reabriendo = true
+          intento += 1
+          oyente({
+            tipo: 'seguimiento.reconectando',
+            ocurrido_en: new Date().toISOString(),
+            datos: { mensaje: 'Se cortó el seguimiento. Reconectando…' },
+          })
+          espera = setTimeout(() => {
+            reabriendo = false
+            abrir()
+          }, Math.min(15_000, 1000 * intento))
+        }
+        ping = setInterval(() => {
+          if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
+        }, 30_000)
       }
-      socket.onerror = () => avisarCorte()
-      socket.onclose = () => avisarCorte()
-      const ping = setInterval(() => {
-        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
-      }, 30_000)
+      abrir()
       return () => {
         cerrado = true
-        clearInterval(ping)
-        socket.close()
+        if (espera) clearTimeout(espera)
+        if (ping) clearInterval(ping)
+        socket?.close()
       }
     },
   }

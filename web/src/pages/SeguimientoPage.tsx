@@ -4,18 +4,21 @@ import { useParams } from 'react-router-dom'
 import { useApi } from '@/components/api/ApiProvider'
 import { CityMap } from '@/components/map/CityMap'
 import type { MapMarker } from '@/components/map/types'
-import type { RastreoPublico } from '@/contrato/tipos'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatWhen } from '@/lib/format'
+import { aplicarMarco, enlaceApp, enlacePublico, titularSeguimiento, type VistaSeguimiento } from '@/pages/seguimiento'
+
+const vacia: VistaSeguimiento = { rastreo: null, error: null, aviso: null }
 
 export function SeguimientoPage() {
   const { token = '' } = useParams()
   const api = useApi()
-  const [rastreo, setRastreo] = useState<RastreoPublico | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [vista, setVista] = useState<VistaSeguimiento>(vacia)
   const [copiado, setCopiado] = useState(false)
+  const rastreo = vista.rastreo
+  const error = vista.error
 
-  const titulo = rastreo ? `${rastreo.codigo} — ${rastreo.estado_texto}` : 'Seguimiento'
+  const titulo = rastreo ? `${rastreo.codigo} — ${titularSeguimiento(vista)}` : 'Seguimiento'
   const descripcion = rastreo
     ? `Tu envío ${rastreo.codigo} va de ${rastreo.origen.barrio} a ${rastreo.destino.barrio}. ${rastreo.estado_texto}`
     : 'Sigue un envío de Yvo en el mapa.'
@@ -23,36 +26,20 @@ export function SeguimientoPage() {
 
   useEffect(() => {
     let live = true
-    setRastreo(null)
-    setError(null)
+    setVista(vacia)
     api
       .rastrear(token)
       .then((next) => {
-        if (live) setRastreo(next)
+        if (live) setVista((actual) => ({ ...actual, rastreo: next, error: null }))
       })
       .catch((reason: unknown) => {
-        if (live) setError(reason instanceof Error ? reason.message : 'No encontramos ese seguimiento.')
+        if (!live) return
+        const mensaje = reason instanceof Error ? reason.message : 'No encontramos ese seguimiento.'
+        setVista((actual) => (actual.rastreo ? actual : { ...actual, error: mensaje }))
       })
     const stop = api.suscribirRastreo(token, (marco) => {
       if (!live) return
-      if (marco.tipo === 'suscripcion.rechazada') {
-        const datos = marco.datos as { mensaje?: string }
-        if (datos.mensaje) setError(datos.mensaje)
-        return
-      }
-      if (marco.tipo === 'envio.estado') {
-        setRastreo(marco.datos as RastreoPublico)
-      }
-      if (marco.tipo === 'envio.ubicacion') {
-        const punto = marco.datos as RastreoPublico['ubicacion_actual']
-        setRastreo((actual) => (actual && punto ? { ...actual, ubicacion_actual: punto, actualizado_en: marco.ocurrido_en } : actual))
-      }
-      if (marco.tipo === 'envio.timeline') {
-        const evento = marco.datos as RastreoPublico['linea_de_tiempo'][number]
-        setRastreo((actual) =>
-          actual ? { ...actual, linea_de_tiempo: [...actual.linea_de_tiempo, evento] } : actual,
-        )
-      }
+      setVista((actual) => aplicarMarco(actual, marco))
     })
     return () => {
       live = false
@@ -86,8 +73,8 @@ export function SeguimientoPage() {
     }
   }
 
-  const enlace = `${window.location.origin}/r/${token}`
-  const deepLink = `yvo://rastreo/${token}`
+  const enlace = enlacePublico(window.location.origin, token)
+  const deepLink = enlaceApp(token)
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(
     rastreo ? `Tu envío ${rastreo.codigo}. ${rastreo.estado_texto} Síguelo aquí: ${enlace}` : `Sigue el envío aquí: ${enlace}`,
   )}`
@@ -108,10 +95,9 @@ export function SeguimientoPage() {
           <span className="section-kicker-rule" aria-hidden="true" />
           {rastreo ? rastreo.codigo : 'Seguimiento'}
         </p>
-        <h1 className="display mt-5 text-5xl md:text-6xl">
-          {error ? 'No encontramos ese enlace.' : rastreo ? rastreo.estado_texto : 'Buscando el envío.'}
-        </h1>
-        {error ? (
+        <h1 className="display mt-5 text-5xl md:text-6xl">{titularSeguimiento(vista)}</h1>
+        {vista.aviso ? <p className="mt-4 text-xl">{vista.aviso}</p> : null}
+        {error && !rastreo ? (
           <p className="mt-4 text-danger" role="alert">
             {error}
           </p>
