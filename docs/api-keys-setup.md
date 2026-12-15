@@ -161,7 +161,7 @@ Debe responder `distanceMeters`. Si recibes `REQUEST_DENIED` o `PERMISSION_DENIE
 
 1. Instala el Stripe CLI: <https://docs.stripe.com/stripe-cli> (en Linux/Mac con Homebrew: `brew install stripe/stripe-cli/stripe`).
 2. Inicia sesión: `stripe login` y confirma en el navegador.
-3. Con el backend corriendo, ejecuta (ajusta la ruta al endpoint del webhook definido en `specs/api.md`):
+3. Con el backend corriendo, reenvía al webhook de `specs/api.md` (`POST /api/v1/webhooks/stripe`):
    `stripe listen --forward-to localhost:3000/api/v1/webhooks/stripe`
 4. El comando imprime `Your webhook signing secret is whsec_...`. Cópialo en `backend/.env`:
    `STRIPE_WEBHOOK_SECRET=whsec_...`
@@ -278,4 +278,4 @@ https://wa.me/?text=<mensaje codificado con el enlace de seguimiento>
 
 ## Nota para quienes implementan
 
-Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía, y viven en `backend/.env.example`. El scaffold de Goravel en `main` (`backend/config/*.go`) ya lee `APP_KEY`, `JWT_SECRET`, `DB_*` y `MAIL_*` (SMTP: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`). No define otros nombres para Maps, Stripe ni Resend, así que `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `GOOGLE_MAPS_SERVER_KEY`, `MAPS_MOCK_DETOUR_FACTOR`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY` y `RESEND_FROM_EMAIL` se quedan como están. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
+Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía, y viven en `backend/.env.example`. El scaffold de Goravel en `main` (`backend/config/*.go`) ya lee `APP_KEY`, `JWT_SECRET`, `DB_*` y `MAIL_*` (SMTP: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`). No define otros nombres para Maps, Stripe ni Resend. `specs/api.md` usa los mismos: `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `GOOGLE_MAPS_SERVER_KEY`, `MAPS_MOCK_DETOUR_FACTOR`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `VITE_USE_MOCKS` y `EXPO_PUBLIC_USE_MOCKS`, y el webhook `POST /api/v1/webhooks/stripe`. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
