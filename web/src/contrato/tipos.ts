@@ -83,6 +83,8 @@ export type PedirCotizacion = {
   tamano: Tamano
   valor_declarado: string
   quiere_seguro: boolean
+  /** Solo negocio y sucursal. Con rol sucursal debe ser una de las suyas; si no, se usa la primera. */
+  sucursal_id?: string
 }
 
 /** Un renglón de GET /envios/{id}/linea-de-tiempo. En el rastreo público solo vienen los que tienen publico: true. */
@@ -270,3 +272,4 @@ export type CambiarTicket = {
 export type FiltroTickets = {
   estado?: EstadoTicket | ''
 }
+

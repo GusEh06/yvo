@@ -19,6 +19,7 @@ import type {
 import { lugarDeDireccion, searchPlaceList, stopEnPunto } from '@/domain/places'
 import { uuidV4 } from '@/lib/uuid'
 import { guardarSesion, MENSAJE_SESION, sesionVencida, tokenAcceso, tokenActualizacion, usuarioActual } from '@/session/sesion'
+import { sucursalParaCotizar } from '@/session/sucursal'
 
 export const MENSAJE_SIN_RED = 'No pudimos hablar con Yvo. Revisa tu conexión e inténtalo otra vez.'
 export const MENSAJE_ENTRAR = 'Entra para seguir.'
@@ -144,11 +145,11 @@ async function request<T>(path: string, opciones: Opciones = {}, reintento = fal
   return (await response.json()) as T
 }
 
-/** Quien entra con rol sucursal cotiza siempre desde su sucursal (specs/api.md); el negocio puede elegir, la persona no manda nada. */
-function conSucursal<T extends object>(pedido: T) {
-  const usuario = usuarioActual()
-  const sucursal = usuario?.rol === 'sucursal' ? usuario.sucursal_ids[0] : undefined
-  return sucursal ? { ...pedido, sucursal_id: sucursal } : pedido
+/** La sucursal sale de la sesión (specs/api.md): la sucursal respeta la que pida el pedido si es suya, el negocio puede elegir, la persona no manda nada. */
+function conSucursal<T extends { sucursal_id?: string }>(pedido: T) {
+  const { sucursal_id: pedida, ...resto } = pedido
+  const sucursal = sucursalParaCotizar(usuarioActual(), pedida)
+  return sucursal ? { ...resto, sucursal_id: sucursal } : resto
 }
 
 function datos<T>(path: string, init?: Opciones) {

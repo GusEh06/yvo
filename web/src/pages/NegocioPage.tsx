@@ -12,6 +12,7 @@ import { useSesion } from '@/components/session/SesionProvider'
 import { Button } from '@/components/ui/button'
 import type { Envio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { conRetraso } from '@/lib/retraso'
 import { diaPanama, mesAnterior, mesPanama, nombreMes, textoComparacion, ultimoDiaDelMes } from '@/negocio/gasto'
 import { enMarcha, enviosPorDia, fraseDelGasto, masRecientesPrimero, textoEnviosContados, textoFacturacion } from '@/negocio/panel'
 
@@ -37,6 +38,8 @@ export function NegocioPage() {
     hasta: ultimoDiaDelMes(mes),
     consulta: '',
   })
+  // El campo del código se ve al instante en filtro.consulta; la búsqueda usa este valor, que llega ~300 ms después de la última tecla.
+  const [consultaAplicada, setConsultaAplicada] = useState('')
   const [historial, setHistorial] = useState<Envio[] | null>(null)
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null)
 
@@ -77,9 +80,15 @@ export function NegocioPage() {
   }, [api, intento])
 
   useEffect(() => {
+    const aplicar = conRetraso(setConsultaAplicada)
+    aplicar(filtro.consulta)
+    return aplicar.cancelar
+  }, [filtro.consulta])
+
+  useEffect(() => {
     let live = true
     api
-      .listarEnvios({ estado: filtro.estado, desde: filtro.desde, hasta: filtro.hasta, q: filtro.consulta })
+      .listarEnvios({ estado: filtro.estado, desde: filtro.desde, hasta: filtro.hasta, q: consultaAplicada })
       .then((lista) => {
         if (!live) return
         setHistorial(masRecientesPrimero(lista))
@@ -91,7 +100,7 @@ export function NegocioPage() {
     return () => {
       live = false
     }
-  }, [api, filtro, intento])
+  }, [api, filtro.estado, filtro.desde, filtro.hasta, consultaAplicada, intento])
 
   const reintentar = () => {
     setError(null)
@@ -164,3 +173,4 @@ export function NegocioPage() {
     </div>
   )
 }
+
