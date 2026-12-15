@@ -86,7 +86,11 @@ Las cuentas de demo (una por rol, contraseña `clave-demo-123`) y el envío `YVO
 | `-Abajo` / `--abajo` | Apaga todo y conserva los datos |
 | `-Reset` / `--reset` | Apaga todo y borra la base |
 
-La demo usa su propio proyecto de Compose (`yvo-demo`) y no publica el puerto 5432, así que no choca con el Postgres de `backend/docker-compose.yml`. Las variables opcionales (`DEMO_API_URL`, `DEMO_WEB_MOCKS`, `DEMO_POSTGRES_PORT`) se pasan como variables de entorno al comando.
+La demo usa su propio proyecto de Compose (`yvo-demo`) y no publica el puerto 5432, así que no choca con el Postgres de `backend/docker-compose.yml`. Las variables opcionales (`DEMO_API_URL`, `DEMO_API_PORT`, `DEMO_WEB_PORT`, `DEMO_WEB_MOCKS`, `DEMO_POSTGRES_PORT`) se pasan como variables de entorno al comando.
+
+### Prueba e2e
+
+`./scripts/e2e.sh` (o `./scripts/e2e.ps1` en Windows) levanta la demo en un proyecto aparte, recorre el flujo completo (Ana cotiza y confirma, soporte asigna a José, el simulador mueve al repartidor, el rastreo público lo ve y José entrega con el PIN) y apaga todo. Todo en mock, sin claves. Qué prueba y sus opciones: [docs/ci.md](docs/ci.md#prueba-e2e-del-flujo-completo).
 
 ## Cómo correr cada parte
 

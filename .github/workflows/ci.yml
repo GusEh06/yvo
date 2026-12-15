@@ -24,6 +24,7 @@ jobs:
       backend: ${{ steps.packages.outputs.backend }}
       web: ${{ steps.packages.outputs.web }}
       mobile: ${{ steps.packages.outputs.mobile }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,6 +44,15 @@ jobs:
               - '.github/scripts/**'
             mobile:
               - 'mobile/**'
+              - '.github/workflows/**'
+              - '.github/scripts/**'
+            e2e:
+              - 'backend/**'
+              - 'web/**'
+              - 'docker-compose.yml'
+              - 'scripts/demo.*'
+              - 'scripts/e2e.*'
+              - 'tests/e2e/**'
               - '.github/workflows/**'
               - '.github/scripts/**'
 
@@ -129,6 +139,23 @@ jobs:
       - name: go test
         working-directory: backend
         run: go test ./...
+
+  # Prueba e2e del flujo completo contra la demo en mock (#62). Detalle en docs/ci.md.
+  e2e:
+    name: e2e
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Prueba e2e
+        run: bash scripts/e2e.sh
 
   web:
     name: web
