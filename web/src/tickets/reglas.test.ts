@@ -4,6 +4,8 @@ import type { Ticket } from '@/contrato/tipos'
 import {
   cuando,
   esDeSoporte,
+  MENSAJE_YA_ESTABA_ABIERTA,
+  yaEstabaAbierta,
   MENSAJE_YA_HAY_ABIERTO,
   otroAbiertoDelEnvio,
   estadoTrasMensaje,
@@ -122,6 +124,16 @@ describe('bandeja', () => {
     expect(ticketDelEnvio(lista, 'env_1')?.id).toBe('reciente')
     expect(ticketDelEnvio([...lista, ticket({ id: 'activo', estado: 'en_atencion' })], 'env_1')?.id).toBe('activo')
     expect(ticketDelEnvio(lista, 'env_9')).toBeNull()
+  })
+})
+
+describe('pedir ayuda cuando ya había una abierta', () => {
+  it('detecta que el ticket devuelto es el de antes porque no trae el mensaje enviado', () => {
+    const mensaje = (cuerpo: string) => ({ id: cuerpo, autor: { id: 'ana', nombre: 'Ana' }, cuerpo, creado_en: '2026-12-15T14:00:00.000Z' })
+    const previo = ticket({ id: 'a', estado: 'abierto', mensajes: [mensaje('No se mueve.')] })
+    expect(yaEstabaAbierta(previo, 'Otra cosa.')).toBe(true)
+    expect(yaEstabaAbierta(previo, 'No se mueve.')).toBe(false)
+    expect(MENSAJE_YA_ESTABA_ABIERTA).toMatch(/Ya había una ayuda abierta/)
   })
 })
 

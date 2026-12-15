@@ -186,9 +186,25 @@ describe('tickets del mock', () => {
     expect(escribirEnTicket(CARLA, ticket.id, 'Sigo con esto.').estado).toBe('en_atencion')
   })
 
-  it('otra persona no recibe el ticket abierto de un envío que no ve', () => {
+  it('si el envío ya tiene un ticket abierto, pedir ayuda devuelve ese con éxito y no crea otro', () => {
     installStorage()
-    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow('CONFLICTO')
+    const total = listarTickets(CARLA).length
+    const existente = pedirAyuda(ANA, 'env_demo_jose', { categoria: 'dano', mensaje: 'Otra cosa distinta que contar.' })
+    expect(existente.id).toBe('tk_demo_donde')
+    expect(existente.categoria).toBe('donde_esta')
+    expect(existente.mensajes.map((item) => item.cuerpo)).toEqual(['Lleva un rato sin moverse en el mapa.'])
+    expect(listarTickets(CARLA)).toHaveLength(total)
+  })
+
+  it('quien no participa en el envío recibe NO_ENCONTRADO, haya o no un ticket abierto, y no se crea nada', () => {
+    installStorage()
+    const total = listarTickets(CARLA).length
+    // env_demo_jose tiene un ticket abierto; env_YVO-3N1A no tiene ninguno.
+    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow(/NO_ENCONTRADO.*Ese envío no está/)
+    expect(() => pedirAyuda(OTRA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow('NO_ENCONTRADO')
+    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).not.toThrow(/CONFLICTO/)
+    expect(listarTickets(CARLA)).toHaveLength(total)
+    expect(listarTickets(OTRA)).toHaveLength(0)
   })
 
   it('el actor del mock sale del rol de la mesa: sin rol es Ana', () => {

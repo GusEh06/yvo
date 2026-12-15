@@ -127,6 +127,14 @@ export function ordenarBandeja(tickets: Ticket[]) {
   })
 }
 
+export const MENSAJE_YA_ESTABA_ABIERTA =
+  'Ya había una ayuda abierta de este envío. Te la mostramos: escribe ahí lo que quieras añadir.'
+
+/** Pedir ayuda devuelve el ticket que ya estaba abierto si el envío lo tenía; ahí no quedó el mensaje que se mandó. */
+export function yaEstabaAbierta(ticket: Pick<Ticket, 'mensajes'>, enviado: string) {
+  return !ticket.mensajes.some((mensaje) => mensaje.cuerpo === enviado)
+}
+
 export const MENSAJE_YA_HAY_ABIERTO =
   'Ya tienes otra ayuda abierta de este envío. Te la mostramos: envía tu mensaje ahí y no hace falta reabrir la anterior.'
 

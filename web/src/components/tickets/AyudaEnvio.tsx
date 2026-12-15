@@ -12,10 +12,12 @@ import {
   estaAbierto,
   etiquetaCategoria,
   MENSAJE_YA_HAY_ABIERTO,
+  MENSAJE_YA_ESTABA_ABIERTA,
   otroAbiertoDelEnvio,
   textoParaPersona,
   ticketDelEnvio,
   validarMensaje,
+  yaEstabaAbierta,
 } from '@/tickets/reglas'
 
 /** «Pedir ayuda» del detalle de un envío. Solo para quien participa: la página pública de seguimiento no lo usa. */
@@ -85,7 +87,7 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
       setFormulario(false)
       setCategoria('')
       setMensaje('')
-      setAviso('Listo. Soporte ya recibió tu mensaje y te responde aquí mismo.')
+      setAviso(yaEstabaAbierta(nuevo, valido.valor) ? MENSAJE_YA_ESTABA_ABIERTA : 'Listo. Soporte ya recibió tu mensaje y te responde aquí mismo.')
     } catch (reason) {
       setError(textoDeError(reason, 'No pudimos pedir la ayuda. Inténtalo otra vez.'))
     } finally {

@@ -161,11 +161,18 @@ function copia(ticket: Ticket): Ticket {
 }
 
 /**
- * Una persona ve los tickets que abrió. Según business-rules.md también debería ver los de sus envíos
- * aunque los haya abierto otro participante. En la demo solo hay una persona, así que no se nota.
+ * Quién participa en un envío del mock. Los envíos de la demo son de Ana, así que ella participa en todos.
+ * Otra persona solo si ya abrió un ticket de ese envío. El API real lo decide por el creador, el negocio,
+ * la sucursal y el repartidor asignado. Soporte y admin no preguntan.
  */
+function participa(actor: Actor, envioId: string) {
+  if (actor.rol !== 'persona') return true
+  return actor.id === ANA.id || db().tickets.some((item) => item.envio_id === envioId && item.abierto_por.id === actor.id)
+}
+
+/** Una persona ve los tickets de los envíos en los que participa, aunque los haya abierto otra. Lo que no ve, no existe. */
 function visible(actor: Actor, ticket: Ticket) {
-  return actor.rol !== 'persona' || ticket.abierto_por.id === actor.id
+  return participa(actor, ticket.envio_id)
 }
 
 function buscar(actor: Actor, ticketId: string) {
@@ -186,7 +193,10 @@ export function obtenerTicket(actor: Actor, ticketId: string): Ticket {
   return copia(buscar(actor, ticketId))
 }
 
-/** Si el envío ya tiene un ticket abierto o en atención, devuelve ese y no crea otro. */
+/**
+ * Si el envío ya tiene un ticket abierto o en atención, devuelve ese y no crea otro (200 en el API real, 201 si es nuevo).
+ * Quien no participa en el envío recibe NO_ENCONTRADO, como si el envío no existiera.
+ */
 export function pedirAyuda(actor: Actor, envioId: string, ayuda: PedirAyuda): Ticket {
   if (actor.rol !== 'persona') {
     throw new ApiError('PROHIBIDO: pide ayuda quien participa en el envío, no soporte.')
@@ -195,13 +205,9 @@ export function pedirAyuda(actor: Actor, envioId: string, ayuda: PedirAyuda): Ti
   const texto = validarMensaje(ayuda.mensaje)
   if (!texto.ok) throw new ApiError(texto.error)
   const envio = obtenerEnvio(envioId)
+  if (!participa(actor, envio.id)) throw new ApiError('NO_ENCONTRADO: Ese envío no está.')
   const existente = db().tickets.find((item) => item.envio_id === envio.id && estaAbierto(item.estado))
-  if (existente) {
-    if (!visible(actor, existente)) {
-      throw new ApiError('CONFLICTO: Ya hay una ayuda abierta de este envío. Pídele a quien la abrió que te la muestre.')
-    }
-    return copia(existente)
-  }
+  if (existente) return copia(existente)
   const momento = ahoraIso()
   const ticket: Ticket = {
     id: id('tk'),
