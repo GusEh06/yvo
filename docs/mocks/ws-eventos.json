@@ -55,8 +55,46 @@
     "datos": {
       "id": "77000001-0000-4000-8000-000000000001",
       "envio_id": "f6000001-0000-4000-8000-000000000001",
+      "codigo_envio": "YVO-4K7M",
+      "asunto": "Ayuda con YVO-4K7M",
+      "categoria": "donde_esta",
       "estado": "abierto",
-      "categoria": "donde_esta"
+      "prioridad": "normal",
+      "abierto_por": {
+        "id": "a1000002-0000-4000-8000-000000000002",
+        "nombre": "Ana"
+      },
+      "asignado_a": null,
+      "mensajes": [
+        {
+          "id": "77000002-0000-4000-8000-000000000002",
+          "autor": {
+            "id": "a1000002-0000-4000-8000-000000000002",
+            "nombre": "Ana",
+            "rol": "persona"
+          },
+          "cuerpo": "Lleva un rato sin moverse en el mapa.",
+          "creado_en": "2026-12-15T14:30:00-05:00"
+        }
+      ],
+      "creado_en": "2026-12-15T14:30:00-05:00",
+      "actualizado_en": "2026-12-15T14:30:00-05:00"
+    }
+  },
+  {
+    "tipo": "ticket.mensaje",
+    "canal": "ticket.77000001-0000-4000-8000-000000000001",
+    "ocurrido_en": "2026-12-15T14:32:00-05:00",
+    "datos": {
+      "id": "77000003-0000-4000-8000-000000000003",
+      "ticket_id": "77000001-0000-4000-8000-000000000001",
+      "autor": {
+        "id": "a1000005-0000-4000-8000-000000000005",
+        "nombre": "Carla",
+        "rol": "soporte"
+      },
+      "cuerpo": "Ya lo estoy viendo.",
+      "creado_en": "2026-12-15T14:32:00-05:00"
     }
   }
 ]
