@@ -104,12 +104,6 @@ type ParcheInput struct {
 	NotasEnviada         bool
 }
 
-// AsignarInput is POST /api/v1/envios/{id}/asignar.
-type AsignarInput struct {
-	Modo         string  `json:"modo"`
-	RepartidorID *string `json:"repartidor_id"`
-}
-
 var telefonoRe = regexp.MustCompile(`^\+?[0-9][0-9 -]{6,19}$`)
 
 var tamanos = map[string]bool{"sobre": true, "pequeno": true, "mediano": true, "grande": true}
@@ -363,7 +357,7 @@ func (s *Service) Parchar(ctx context.Context, actor Actor, id string, in Parche
 	if len(campos) > 0 {
 		return Envio{}, errCampos(campos)
 	}
-	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
+	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]Paso, error) {
 		if !Relacion(actor, cur).Creator {
 			return nil, errProhibido("Solo quien creó el envío lo puede editar.")
 		}
@@ -390,7 +384,7 @@ func (s *Service) Parchar(ctx context.Context, actor Actor, id string, in Parche
 		if err := actualizarEstado(ctx, tx, cur.ID, estado, estado, now, sets); err != nil {
 			return nil, err
 		}
-		return []paso{{desde: estado, hacia: estado}}, nil
+		return []Paso{{Desde: estado, Hacia: estado}}, nil
 	})
 }
 
@@ -400,7 +394,7 @@ func (s *Service) Cotizar(ctx context.Context, actor Actor, id, cotizacionID str
 	if strings.TrimSpace(cotizacionID) == "" {
 		return Envio{}, errCampo("cotizacion_id", "Elige una cotización.")
 	}
-	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
+	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]Paso, error) {
 		desde := domain.ShipmentStatus(cur.Estado)
 		if !domain.TransitionAllowed(desde, domain.ShipmentQuoted, Relacion(actor, cur), cur.FotoRecogidaURL != nil) {
 			return nil, ErrTransicion(desde, domain.ShipmentQuoted)
@@ -430,7 +424,7 @@ func (s *Service) Cotizar(ctx context.Context, actor Actor, id, cotizacionID str
 		if err := actualizarEstado(ctx, tx, cur.ID, desde, domain.ShipmentQuoted, now, sets); err != nil {
 			return nil, err
 		}
-		return []paso{{desde: desde, hacia: domain.ShipmentQuoted, tipo: domain.EventoCotizado}}, nil
+		return []Paso{{Desde: desde, Hacia: domain.ShipmentQuoted, Tipo: domain.EventoCotizado}}, nil
 	})
 }
 
@@ -439,7 +433,7 @@ func (s *Service) Cotizar(ctx context.Context, actor Actor, id, cotizacionID str
 // returns the PIN once.
 func (s *Service) Confirmar(ctx context.Context, actor Actor, id string) (Confirmacion, error) {
 	var pin string
-	envio, err := s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
+	envio, err := s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]Paso, error) {
 		desde := domain.ShipmentStatus(cur.Estado)
 		if !domain.TransitionAllowed(desde, domain.ShipmentConfirmed, Relacion(actor, cur), cur.FotoRecogidaURL != nil) {
 			return nil, ErrTransicion(desde, domain.ShipmentConfirmed)
@@ -474,7 +468,7 @@ func (s *Service) Confirmar(ctx context.Context, actor Actor, id string) (Confir
 			return nil, err
 		}
 		pin = nuevo
-		return []paso{{desde: desde, hacia: domain.ShipmentConfirmed, tipo: domain.EventoConfirmado}}, nil
+		return []Paso{{Desde: desde, Hacia: domain.ShipmentConfirmed, Tipo: domain.EventoConfirmado}}, nil
 	})
 	if err != nil {
 		return Confirmacion{}, err
@@ -489,7 +483,7 @@ func (s *Service) Cancelar(ctx context.Context, actor Actor, id, motivo string) 
 	if utf8.RuneCountInString(motivo) > 280 {
 		return Envio{}, errCampo("motivo", "El motivo va hasta 280 caracteres.")
 	}
-	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
+	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]Paso, error) {
 		desde := domain.ShipmentStatus(cur.Estado)
 		if !domain.TransitionAllowed(desde, domain.ShipmentCancelled, Relacion(actor, cur), cur.FotoRecogidaURL != nil) {
 			return nil, ErrTransicion(desde, domain.ShipmentCancelled)
@@ -511,56 +505,7 @@ func (s *Service) Cancelar(ctx context.Context, actor Actor, id, motivo string) 
 				return nil, err
 			}
 		}
-		return []paso{{desde: desde, hacia: domain.ShipmentCancelled, tipo: domain.EventoCancelado}}, nil
-	})
-}
-
-// Asignar is POST /api/v1/envios/{id}/asignar. Only the manual mode is
-// implemented: the automatic policy is issue #10.
-func (s *Service) Asignar(ctx context.Context, actor Actor, id string, in AsignarInput) (Envio, error) {
-	switch strings.TrimSpace(in.Modo) {
-	case "manual":
-	case "automatico":
-		return Envio{}, errCampo("modo", "La asignación automática todavía no está disponible. Elige un repartidor con modo manual.")
-	default:
-		return Envio{}, errCampo("modo", "El modo es manual o automatico.")
-	}
-	if in.RepartidorID == nil {
-		return Envio{}, errCampo("repartidor_id", "Elige un repartidor.")
-	}
-	repartidorID := strings.TrimSpace(*in.RepartidorID)
-	if _, err := uuid.Parse(repartidorID); err != nil {
-		return Envio{}, errCampo("repartidor_id", "No encontramos ese repartidor.")
-	}
-	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
-		desde := domain.ShipmentStatus(cur.Estado)
-		if !domain.TransitionAllowed(desde, domain.ShipmentAssigned, Relacion(actor, cur), cur.FotoRecogidaURL != nil) {
-			return nil, ErrTransicion(desde, domain.ShipmentAssigned)
-		}
-		var rol, estado, operativo string
-		err := tx.QueryRowContext(ctx, `
-			SELECT u.rol, u.estado, r.estado_operativo
-			FROM usuarios u JOIN repartidores r ON r.usuario_id = u.id
-			WHERE u.id = $1 FOR UPDATE OF r`, repartidorID).Scan(&rol, &estado, &operativo)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && rol != string(domain.RoleRepartidor)) {
-			return nil, errCampo("repartidor_id", "No encontramos ese repartidor.")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if estado != domain.EstadoActivo || operativo != domain.EstadoOperativoDisponible {
-			return nil, errCampo("repartidor_id", "Ese repartidor no está disponible.")
-		}
-		if err := actualizarEstado(ctx, tx, cur.ID, desde, domain.ShipmentAssigned, now, nil); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO asignaciones (id, envio_id, repartidor_id, modo, estado, ofrecida_en, expira_en)
-			VALUES ($1, $2, $3, 'manual', 'ofrecida', $4, $5)`,
-			uuid.NewString(), cur.ID, repartidorID, now, now.Add(ofertaDuracion())); err != nil {
-			return nil, err
-		}
-		return []paso{{desde: desde, hacia: domain.ShipmentAssigned, tipo: domain.EventoAsignado, metadatos: map[string]any{"modo": "manual"}}}, nil
+		return []Paso{{Desde: desde, Hacia: domain.ShipmentCancelled, Tipo: domain.EventoCancelado}}, nil
 	})
 }
 
@@ -568,7 +513,7 @@ func (s *Service) Asignar(ctx context.Context, actor Actor, id string, in Asigna
 // the role table of business-rules, extra columns written in the same
 // transaction, a timeline event of type tipo and the Listener fan-out.
 func (s *Service) Transicionar(ctx context.Context, actor Actor, system bool, id string, hacia domain.ShipmentStatus, tipo string, extra func(tx *sql.Tx, cur Envio, now time.Time) (map[string]any, error)) (Envio, error) {
-	return s.mover(ctx, actor, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error) {
+	return s.operar(ctx, actor, system, id, func(tx *sql.Tx, cur Envio, now time.Time) ([]Paso, error) {
 		desde := domain.ShipmentStatus(cur.Estado)
 		who := Relacion(actor, cur)
 		who.System = system
@@ -585,69 +530,8 @@ func (s *Service) Transicionar(ctx context.Context, actor Actor, system bool, id
 		if err := actualizarEstado(ctx, tx, cur.ID, desde, hacia, now, sets); err != nil {
 			return nil, err
 		}
-		return []paso{{desde: desde, hacia: hacia, tipo: tipo}}, nil
+		return []Paso{{Desde: desde, Hacia: hacia, Tipo: tipo}}, nil
 	})
-}
-
-// paso is one change to log after the row was updated.
-type paso struct {
-	desde, hacia domain.ShipmentStatus
-	tipo         string // empty: no timeline row (PATCH)
-	metadatos    map[string]any
-}
-
-// mover runs fn on a visible shipment locked with SELECT ... FOR UPDATE,
-// writes the timeline, commits and then notifies the listeners.
-func (s *Service) mover(ctx context.Context, actor Actor, id string, fn func(tx *sql.Tx, cur Envio, now time.Time) ([]paso, error)) (Envio, error) {
-	db, err := s.db(ctx)
-	if err != nil {
-		return Envio{}, err
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return Envio{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := visible(ctx, tx, actor, id); err != nil {
-		return Envio{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM envios WHERE id = $1 FOR UPDATE`, id); err != nil {
-		return Envio{}, err
-	}
-	cur, err := loadEnvio(ctx, tx, id)
-	if err != nil {
-		return Envio{}, err
-	}
-	now := s.now()
-	pasos, err := fn(tx, cur, now)
-	if err != nil {
-		return Envio{}, err
-	}
-	var cambios []Cambio
-	for _, p := range pasos {
-		if p.tipo == "" {
-			envio, err := loadEnvio(ctx, tx, id)
-			if err != nil {
-				return Envio{}, err
-			}
-			cambios = append(cambios, Cambio{Desde: p.desde, Hacia: p.hacia, Envio: envio, ActorID: actor.UsuarioID, ActorRol: actor.Rol})
-			continue
-		}
-		cambio, err := registrar(ctx, tx, id, p.desde, p.hacia, p.tipo, actor, p.metadatos, now)
-		if err != nil {
-			return Envio{}, err
-		}
-		cambios = append(cambios, cambio)
-	}
-	envio, err := loadEnvio(ctx, tx, id)
-	if err != nil {
-		return Envio{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Envio{}, err
-	}
-	publicar(ctx, cambios)
-	return envio, nil
 }
 
 // registrar writes the timeline row with the phrase shown at that moment.

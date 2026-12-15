@@ -18,6 +18,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/http/middleware"
 	"github.com/GusEh06/yvo/backend/app/http/respond"
 	"github.com/GusEh06/yvo/backend/app/repositories/tariffstore"
+	"github.com/GusEh06/yvo/backend/app/services/assignment"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
 )
@@ -29,6 +30,7 @@ type Controller struct {
 	svc         *shipments.Service
 	idempotency func() tariff.Store
 	now         func() time.Time
+	vencer      func(ctx context.Context)
 }
 
 // NewController wires PostgreSQL.
@@ -37,6 +39,14 @@ func NewController() *Controller {
 		svc:         shipments.New(),
 		idempotency: func() tariff.Store { return tariffstore.New() },
 		now:         time.Now,
+		vencer: func(ctx context.Context) {
+			// Expired offers are withdrawn before anyone reads a shipment (#10).
+			if _, err := assignment.New().VencerOfertas(ctx, ""); err != nil {
+				if log := facades.Log(); log != nil {
+					log.Error("ofertas: " + err.Error())
+				}
+			}
+		},
 	}
 }
 
@@ -110,6 +120,7 @@ func (c *Controller) AdminIndex(ctx contractshttp.Context) contractshttp.Respons
 }
 
 func (c *Controller) list(ctx contractshttp.Context, todos bool) contractshttp.Response {
+	c.vencer(ctx)
 	actor, err := c.actor(ctx)
 	if err != nil {
 		return writeErr(ctx, err)
@@ -131,6 +142,7 @@ func (c *Controller) list(ctx contractshttp.Context, todos bool) contractshttp.R
 
 // Show is GET /api/v1/envios/{envio_id}.
 func (c *Controller) Show(ctx contractshttp.Context) contractshttp.Response {
+	c.vencer(ctx)
 	actor, err := c.actor(ctx)
 	if err != nil {
 		return writeErr(ctx, err)
@@ -245,6 +257,7 @@ func (c *Controller) Cancel(ctx contractshttp.Context) contractshttp.Response {
 
 // Timeline is GET /api/v1/envios/{envio_id}/linea-de-tiempo.
 func (c *Controller) Timeline(ctx contractshttp.Context) contractshttp.Response {
+	c.vencer(ctx)
 	actor, err := c.actor(ctx)
 	if err != nil {
 		return writeErr(ctx, err)
@@ -254,23 +267,6 @@ func (c *Controller) Timeline(ctx contractshttp.Context) contractshttp.Response 
 		return writeErr(ctx, err)
 	}
 	return respond.Data(ctx, http.StatusOK, eventos)
-}
-
-// Assign is POST /api/v1/envios/{envio_id}/asignar (soporte, admin).
-func (c *Controller) Assign(ctx contractshttp.Context) contractshttp.Response {
-	actor, err := c.actor(ctx)
-	if err != nil {
-		return writeErr(ctx, err)
-	}
-	var body shipments.AsignarInput
-	if err := decode(ctx, &body); err != nil {
-		return writeErr(ctx, err)
-	}
-	envio, err := c.svc.Asignar(ctx, actor, ctx.Request().Route("envio_id"), body)
-	if err != nil {
-		return writeErr(ctx, err)
-	}
-	return respond.Data(ctx, http.StatusOK, envio)
 }
 
 func (c *Controller) actor(ctx contractshttp.Context) (shipments.Actor, error) {
@@ -331,4 +327,24 @@ func writeErr(ctx contractshttp.Context, err error) contractshttp.Response {
 		log.Error("envios: " + err.Error())
 	}
 	return respond.Error(ctx, http.StatusInternalServerError, respond.CodigoErrorInterno, "No pudimos completar la operación. Inténtalo de nuevo.", nil)
+}
+
+// ActorDe resolves the authenticated caller for other controllers.
+func ActorDe(ctx contractshttp.Context, svc *shipments.Service) (shipments.Actor, error) {
+	user, ok := middleware.CurrentUser(ctx)
+	if !ok {
+		return shipments.Actor{}, &respond.HTTPError{Status: http.StatusUnauthorized, Code: respond.CodigoNoAutenticado, Message: "Inicia sesión para continuar."}
+	}
+	return svc.ActorDe(context.Context(ctx), user)
+}
+
+// LeerJSON decodes the JSON body (an empty body is {}).
+func LeerJSON(ctx contractshttp.Context, out any) error { return decode(ctx, out) }
+
+// Campo is a 422 VALIDACION for one field.
+func Campo(name, message string) *shipments.Error { return campo(name, message) }
+
+// EscribirError writes a contract error, or 500 ERROR_INTERNO after logging.
+func EscribirError(ctx contractshttp.Context, err error) contractshttp.Response {
+	return writeErr(ctx, err)
 }

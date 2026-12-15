@@ -20,6 +20,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/facades"
 	"github.com/GusEh06/yvo/backend/app/models"
 	"github.com/GusEh06/yvo/backend/app/repositories/tariffstore"
+	"github.com/GusEh06/yvo/backend/app/services/assignment"
 	"github.com/GusEh06/yvo/backend/app/services/auth"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
@@ -415,7 +416,8 @@ func (s *ShipmentSuite) TestAsignarManual() {
 	s.Equal(http.StatusForbidden, status)
 	s.Equal("PROHIBIDO", envCodigo(body))
 
-	status, body = s.call(http.MethodPost, "/api/v1/envios/"+id+"/asignar", carla, map[string]any{"modo": "automatico"})
+	// The automatic mode is covered in the courier suite (#10).
+	status, body = s.call(http.MethodPost, "/api/v1/envios/"+id+"/asignar", carla, map[string]any{"modo": "otro"})
 	s.Equal(http.StatusUnprocessableEntity, status)
 	s.Contains(mustJSON(body), "modo")
 
@@ -695,7 +697,7 @@ func (s *ShipmentSuite) TestCancelarYAsignarEnCarrera() {
 	go func() {
 		defer wg.Done()
 		<-start
-		_, errAsignar = svc.Asignar(context.Background(), carla, id, shipments.AsignarInput{Modo: "manual", RepartidorID: &jose})
+		_, errAsignar = assignment.NewService(svc).Asignar(context.Background(), carla, id, assignment.AsignarInput{Modo: "manual", RepartidorID: &jose})
 	}()
 	close(start)
 	wg.Wait()

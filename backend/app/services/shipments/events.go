@@ -16,10 +16,15 @@ type Cambio struct {
 	Evento   Evento
 	ActorID  string
 	ActorRol string
+	// Asignacion is set when an offer was made, accepted, rejected,
+	// withdrawn or expired.
+	Asignacion *Asignacion
+	// Ubicacion is set when a GPS point was stored.
+	Ubicacion *Ubicacion
 }
 
 // Listener receives committed changes. #12 pushes them to the WebSocket
-// channels and #11 reacts to offers. It must not block for long: it runs
+// channels. It must not block for long: it runs
 // on the request goroutine after the transaction commits.
 type Listener interface {
 	EnvioCambio(ctx context.Context, cambio Cambio)

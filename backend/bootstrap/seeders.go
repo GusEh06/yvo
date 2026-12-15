@@ -10,5 +10,6 @@ func Seeders() []contractsseeder.Seeder {
 	return []contractsseeder.Seeder{
 		&seeders.UserSeeder{},
 		&seeders.ShipmentSeeder{},
+		&seeders.RepartoSeeder{},
 	}
 }

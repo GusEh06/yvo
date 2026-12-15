@@ -8,18 +8,21 @@ import (
 	authhttp "github.com/GusEh06/yvo/backend/app/http/controllers/auth"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/health"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/shipment"
 	"github.com/GusEh06/yvo/backend/app/http/middleware"
 )
 
 // Api registers the versioned HTTP API.
 //
-// Health stays public and unwrapped. Auth, tariff and shipment routes follow specs/api.md.
+// Health stays public and unwrapped. Auth, tariff, shipment, assignment and
+// courier routes follow specs/api.md.
 func Api() {
 	healthCtrl := health.NewController()
 	quotes := quote.NewController()
 	authCtrl := authhttp.NewController()
 	envios := shipment.NewController()
+	reparto := repartidor.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -54,6 +57,30 @@ func Api() {
 	cuenta.Post("/envios/{envio_id}/cancelar", envios.Cancel)
 	cuenta.Get("/envios/{envio_id}/linea-de-tiempo", envios.Timeline)
 	mesa := api.Middleware(middleware.Authenticate(), middleware.RequireActive(), middleware.RequireRoles(domain.RoleSoporte, domain.RoleAdmin))
-	mesa.Post("/envios/{envio_id}/asignar", envios.Assign)
 	mesa.Get("/admin/envios", envios.AdminIndex)
+
+	// Asignación (#10) y flujo del repartidor (#11).
+	mesa.Post("/envios/{envio_id}/asignar", reparto.Assign)
+	mesa.Get("/admin/repartidores/disponibles", reparto.Available)
+	mesa.Post("/envios/{envio_id}/pin/regenerar", reparto.RegeneratePin)
+	mesa.Post("/envios/{envio_id}/incidencia/resolver", reparto.ResolveIncident)
+
+	// /repartidor/yo also answers a pendiente courier, so the app can say so.
+	api.Middleware(middleware.Authenticate(), middleware.RequireRoles(domain.RoleRepartidor)).Get("/repartidor/yo", reparto.Me)
+	courier := api.Middleware(middleware.Authenticate(), middleware.RequireActive(), middleware.RequireRoles(domain.RoleRepartidor))
+	courier.Patch("/repartidor/disponibilidad", reparto.Availability)
+	courier.Get("/repartidor/ofertas", reparto.Offers)
+	courier.Post("/repartidor/ofertas/{envio_id}/aceptar", reparto.Accept)
+	courier.Post("/repartidor/ofertas/{envio_id}/rechazar", reparto.Reject)
+	courier.Get("/repartidor/envio-activo", reparto.Active)
+	courier.Post("/envios/{envio_id}/recogida", reparto.Pickup)
+	courier.Post("/envios/{envio_id}/en-camino", reparto.InTransit)
+	courier.Post("/envios/{envio_id}/ubicacion", reparto.Location)
+	courier.Post("/envios/{envio_id}/entrega", reparto.Deliver)
+	incidencia := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
+		middleware.RequireRoles(domain.RoleRepartidor, domain.RoleSoporte, domain.RoleAdmin))
+	incidencia.Post("/envios/{envio_id}/incidencia", reparto.Incident)
+
+	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
+	api.Get("/archivos/fotos/{nombre}", reparto.Photo)
 }

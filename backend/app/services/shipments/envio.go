@@ -17,7 +17,8 @@ type Repartidor struct {
 	Vehiculo string `json:"vehiculo"`
 }
 
-// Ubicacion is the last stored GPS point. #12 fills it; #9 always returns null.
+// Ubicacion is a stored GPS point. ubicacion_actual is the newest one of the
+// shipment (#11); #12 broadcasts it.
 type Ubicacion struct {
 	Lat          float64  `json:"lat"`
 	Lng          float64  `json:"lng"`
