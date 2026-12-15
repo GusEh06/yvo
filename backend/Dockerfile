@@ -1,8 +1,10 @@
 FROM golang:1.25-alpine AS builder
 
 ENV GO111MODULE=on \
-    CGO_ENABLED=0
+    CGO_ENABLED=1
 
+# h3-go (geo) necesita cgo: sin compilador, go build falla con 'build constraints exclude all Go files'.
+RUN apk add --no-cache build-base
 WORKDIR /build
 
 COPY go.mod go.sum ./

@@ -1,0 +1,76 @@
+﻿<#
+.SYNOPSIS
+  Levanta toda la demo de Yvo con un comando: Postgres, API (migra y siembra) y web.
+.EXAMPLE
+  ./scripts/demo.ps1             # levanta todo y dice las URLs
+  ./scripts/demo.ps1 -Movil      # además abre Expo apuntando a la API local
+  ./scripts/demo.ps1 -WebMocks   # la web usa los mocks en vez de la API
+  ./scripts/demo.ps1 -Abajo      # apaga todo (conserva los datos)
+  ./scripts/demo.ps1 -Reset      # apaga todo y borra la base
+#>
+param(
+  [switch]$Movil,
+  [switch]$WebMocks,
+  [switch]$Abajo,
+  [switch]$Reset
+)
+
+# Con 'Stop', Windows PowerShell 5.1 trata el texto de progreso de docker (stderr) como error.
+$ErrorActionPreference = 'Continue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$raiz = Split-Path -Parent $PSScriptRoot
+Set-Location $raiz
+
+function Falla($texto) { Write-Host "x $texto" -ForegroundColor Red; exit 1 }
+
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Falla 'No encuentro Docker. Instala Docker Desktop y vuelve a correr este script.' }
+docker info 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { Falla 'Docker está instalado pero no responde. Abre Docker Desktop, espera a que arranque y vuelve a correr.' }
+
+if ($Abajo -or $Reset) {
+  if ($Reset) { docker compose down -v } else { docker compose down }
+  if ($LASTEXITCODE -ne 0) { Falla 'No se pudo apagar la demo.' }
+  Write-Host 'Demo apagada.' -ForegroundColor Green
+  exit 0
+}
+
+if ($WebMocks) { $env:DEMO_WEB_MOCKS = 'true' }
+
+Write-Host 'Levantando Postgres, la API y la web. La primera vez compila y tarda unos minutos...' -ForegroundColor Cyan
+docker compose up -d --build --wait --wait-timeout 600
+if ($LASTEXITCODE -ne 0) {
+  docker compose logs --tail 40 api
+  Falla 'La demo no levantó. Arriba están las últimas líneas de la API.'
+}
+
+$modoWeb = if ($WebMocks) { 'datos de ejemplo (mocks)' } else { 'API sembrada' }
+Write-Host ''
+Write-Host 'Demo lista' -ForegroundColor Green
+Write-Host '  API    http://localhost:3000/api/v1/health'
+Write-Host "  Web    http://localhost:5173  ($modoWeb)"
+Write-Host '  Seguimiento público: http://localhost:5173/r/<token>'
+Write-Host ''
+Write-Host 'Cuentas de demo (contraseña clave-demo-123):'
+Write-Host '  persona     maria@ejemplo.pa'
+Write-Host '  negocio     ana@ferreteriaelpuente.pa'
+Write-Host '  repartidor  jose.mendoza@yvo.pa'
+Write-Host '  soporte     carla@yvo.pa'
+Write-Host '  admin       admin@yvo.pa'
+Write-Host 'Envío de demo YVO-4K7M (en camino, PIN 4821).'
+
+if ($Movil) {
+  if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { Falla 'Para -Movil hace falta Node.js (npx).' }
+  $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.PrefixOrigin -ne 'WellKnown' } |
+    Select-Object -First 1 -ExpandProperty IPAddress)
+  if (-not $ip) { $ip = 'localhost' }
+  Write-Host ''
+  Write-Host "Abriendo Expo contra la API local (http://${ip}:3000). El celular y la PC deben estar en la misma red." -ForegroundColor Cyan
+  $cmd = "`$env:EXPO_PUBLIC_USE_MOCKS='false'; `$env:EXPO_PUBLIC_API_URL='http://${ip}:3000'; if (-not (Test-Path node_modules)) { npm install }; npx expo start"
+  Start-Process -FilePath (Get-Process -Id $PID).Path -WorkingDirectory (Join-Path $raiz 'mobile') -ArgumentList '-NoExit', '-Command', $cmd
+}
+else {
+  Write-Host ''
+  Write-Host 'Móvil (opcional): ./scripts/demo.ps1 -Movil abre Expo contra esta API.'
+}
+Write-Host 'Para apagar: ./scripts/demo.ps1 -Abajo'

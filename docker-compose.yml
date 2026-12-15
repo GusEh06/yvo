@@ -1,0 +1,90 @@
+# Demo de Yvo con un solo comando. Corre: scripts/demo.ps1 (Windows) o scripts/demo.sh.
+# Postgres, la API (migra y siembra al arrancar) y la web servida. Sin claves: Maps y pagos van en mock.
+name: yvo-demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: yvo
+      POSTGRES_USER: yvo
+      POSTGRES_PASSWORD: yvo
+    # No se publica el 5432 para no chocar con otro Postgres local. Si lo necesitas:
+    # DEMO_POSTGRES_PORT=5433 docker compose up -d
+    ports:
+      - "127.0.0.1:${DEMO_POSTGRES_PORT:-0}:5432"
+    volumes:
+      - yvo_demo_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yvo -d yvo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  api:
+    build:
+      context: ./backend
+    # Migra y siembra cada vez que arranca. Las dos cosas se pueden repetir sin duplicar filas.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - /www/main artisan migrate && /www/main artisan db:seed && exec /www/main
+    environment:
+      APP_NAME: Yvo
+      APP_ENV: local
+      # Claves de desarrollo del repo (no son secretos). Para algo público genera las tuyas.
+      APP_KEY: 0123456789abcdef0123456789abcdef
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:3000
+      APP_HOST: 0.0.0.0
+      APP_PORT: "3000"
+      URL_PUBLICA: http://localhost:5173
+      LOG_CHANNEL: stack
+      LOG_LEVEL: info
+      DB_CONNECTION: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: yvo
+      DB_USERNAME: yvo
+      DB_PASSWORD: yvo
+      DB_SSLMODE: disable
+      JWT_SECRET: fedcba9876543210fedcba9876543210
+      # Todo en mock: no hace falta ninguna clave. En correo, "log" es el mock (bandeja simulada).
+      MAPS_PROVIDER: mock
+      PAYMENTS_PROVIDER: mock
+      EMAIL_PROVIDER: log
+      SEED_USER_PASSWORD: clave-demo-123
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  web:
+    build:
+      context: ./web
+      args:
+        # La web corre en tu navegador: la API se llama desde ahí, no desde Docker.
+        VITE_API_URL: ${DEMO_API_URL:-http://localhost:3000}
+        # false = la web usa la API sembrada. true = datos de ejemplo de docs/mocks.
+        VITE_USE_MOCKS: ${DEMO_WEB_MOCKS:-false}
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  yvo_demo_postgres:

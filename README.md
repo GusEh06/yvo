@@ -56,6 +56,38 @@ No hace falta ninguna clave para desarrollar. Los interruptores y el paso a paso
 
 Con `VITE_USE_MOCKS` o `EXPO_PUBLIC_USE_MOCKS` en `true`, el cliente lee los JSON de `docs/mocks/` y no llama a la API.
 
+## Correr la demo
+
+Un comando levanta Postgres, la API (migra y siembra al arrancar) y la web. Hace falta Docker. No hace falta ninguna clave: Maps, pagos y correo van en mock (`MAPS_PROVIDER=mock`, `PAYMENTS_PROVIDER=mock`, `EMAIL_PROVIDER=log`, que es la bandeja simulada).
+
+```powershell
+# Windows
+./scripts/demo.ps1
+```
+
+```bash
+# macOS / Linux / Git Bash
+./scripts/demo.sh
+```
+
+Al terminar (la primera vez compila, unos minutos) quedan:
+
+| Qué | URL |
+| --- | --- |
+| API | http://localhost:3000/api/v1/health |
+| Web | http://localhost:5173 |
+
+Las cuentas de demo (una por rol, contraseña `clave-demo-123`) y el envío `YVO-4K7M` con PIN `4821` salen impresos al final y están en [backend/README.md](backend/README.md).
+
+| Opción (ps1 / sh) | Qué hace |
+| --- | --- |
+| `-Movil` / `--movil` | Abre Expo contra la API local, con `EXPO_PUBLIC_USE_MOCKS=false` y la IP de tu equipo (el celular debe estar en la misma red) |
+| `-WebMocks` / `--web-mocks` | La web usa los datos de `docs/mocks/` en vez de la API |
+| `-Abajo` / `--abajo` | Apaga todo y conserva los datos |
+| `-Reset` / `--reset` | Apaga todo y borra la base |
+
+La demo usa su propio proyecto de Compose (`yvo-demo`) y no publica el puerto 5432, así que no choca con el Postgres de `backend/docker-compose.yml`. Las variables opcionales están en [.env.example](.env.example).
+
 ## Cómo correr cada parte
 
 ### API
