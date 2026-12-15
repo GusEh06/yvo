@@ -13,6 +13,7 @@ Un job mira los archivos del push o del PR. El paquete entra en la corrida si ca
 | `backend` | `backend/**`, `.github/workflows/**` o `.github/scripts/**` | `go vet ./...`, golangci-lint v2.16.0, `go build ./...`, `go test ./...` |
 | `web` | `web/**`, `.github/workflows/**` o `.github/scripts/**` | `lint`, `typecheck`, `test` y `build` |
 | `mobile` | `mobile/**`, `.github/workflows/**` o `.github/scripts/**` | `lint`, `typecheck` y `test` |
+| `e2e` | `backend/**`, `web/**`, `docker-compose.yml`, `scripts/demo.*`, `scripts/e2e.*`, `tests/e2e/**`, `.github/workflows/**` o `.github/scripts/**` | levanta la demo con Docker Compose y corre `scripts/e2e.sh` ([abajo](#prueba-e2e-del-flujo-completo)) |
 
 Si no cambió ni la carpeta del paquete ni esos archivos de CI, ese job ni arranca. Cambiar solo `docs/` o el README no corre los paquetes.
 
@@ -59,6 +60,39 @@ Los tests corren con Postgres 16 (`postgres:16-alpine`) ya levantado. No hay que
 | `DB_SSLMODE` | `disable` |
 
 `APP_KEY` y la contraseña `yvo` solo viven en el contenedor efímero de CI. La config tiene que tomar estos valores del entorno (`config.Env` en Goravel no los pisa con `.env`). El servidor de CI no usa SSL.
+
+## Prueba e2e del flujo completo
+
+[`tests/e2e/flujo-completo.mjs`](../tests/e2e/flujo-completo.mjs) recorre el producto como en la demo contra la API real, el WebSocket, el simulador y la web servida. Es un script de Node 22 o más, sin dependencias, y todo va en mock (`MAPS_PROVIDER=mock`, `PAYMENTS_PROVIDER=mock`, `EMAIL_PROVIDER=log`): no necesita claves.
+
+Qué comprueba, en orden:
+
+1. La API está sana y la base arriba.
+2. Ana (negocio) cotiza Obarrio → Casco Antiguo, crea el envío y lo confirma. Recibe el PIN una sola vez y el enlace `/r/{token}`; el `GET` posterior no lo trae.
+3. El rastreo público (`GET /rastreo/{token}`) está en `buscando`, sin monto, PIN, teléfono ni contenido. Un token que no existe da 404. La web sirve `/r/{token}`.
+4. Permisos: Ana no puede asignar (403) y José no ve un envío que no es suyo (404).
+5. WebSocket público con `token_rastreo`: `conexion.lista`, queda suscrito a `rastreo.{token}` y rechaza `envio.{id}` con `PROHIBIDO`.
+6. Soporte (Carla) asigna a José en modo manual y el socket publica `envio.estado` `asignado`.
+7. El admin arranca el simulador (`intervalo_ms` 150, hasta `en_camino`). Llegan `envio.ubicacion` por el socket con posiciones distintas y sin campos privados. Al terminar la ruta el rastreo queda `en_camino` (fase `en_camino` o `cerca`), con ruta, posición y nombre del repartidor, sin su id.
+8. José entrega: un PIN equivocado da `422 PIN_INVALIDO` con 4 intentos restantes; el PIN bueno deja el envío `entregado`.
+9. El rastreo (HTTP y socket) queda `entregado`, y Ana ve la línea de tiempo del envío y no puede cancelarlo (409).
+
+Cómo correrla:
+
+```bash
+./scripts/e2e.sh          # Linux, macOS o Git Bash
+./scripts/e2e.ps1         # Windows
+```
+
+El script levanta el [docker-compose.yml](../docker-compose.yml) de la demo (#60) en un proyecto aparte (`yvo-e2e`, API en :3100 y web en :5273, para no chocar con la demo en :3000/:5173), corre la prueba y borra el stack con sus datos. Opciones: `--dejar` / `-Dejar` lo deja arriba; `--actual` / `-Actual` prueba la demo que ya está en :3000 y :5173 sin levantar nada.
+
+La prueba usa a José, el repartidor simulado: lo asigna y lo deja con su envío entregado, así que vuelve a quedar disponible y se puede repetir contra el mismo stack. Si una corrida se corta a medias, José queda ocupado con ese envío y la siguiente falla al asignar (422 «Ese repartidor no está disponible»); por eso `scripts/e2e.sh` parte de un stack nuevo. Para limpiar la demo local: `./scripts/demo.sh --reset` y luego `./scripts/e2e.sh --actual`.
+
+Variables para correr solo el script contra un stack ya arriba: `node tests/e2e/flujo-completo.mjs` con `E2E_API_URL` (por defecto `http://localhost:3000`), `E2E_WEB_URL` (`http://localhost:5173`) y `E2E_CLAVE` (`clave-demo-123`).
+
+No abre un navegador: comprueba lo que `/r/{token}` consume (la API pública y el socket) y que la web sirve esa ruta, pero no el dibujo del mapa.
+
+En CI es el job `e2e`: corre si cambió `backend/**`, `web/**`, `docker-compose.yml`, `scripts/demo.*`, `scripts/e2e.*`, `tests/e2e/**` o los workflows, y ejecuta `./scripts/e2e.sh` (construye las imágenes de la API y la web, así que tarda unos minutos más que los otros jobs).
 
 ## Web y mobile
 
