@@ -266,13 +266,17 @@ Automática: entre los `disponible` que tienen ubicación, el de menor distancia
 
 Al ofrecer, el repartidor sigue `disponible`. Pasa a `ocupado` cuando acepta. Solo puede tener un envío activo (`aceptado`, `recogido`, `en_camino` o `incidencia`). La oferta vence a los 180 segundos.
 
+Una oferta vencida deja la asignación en `expirada` con motivo `expirada` y devuelve el envío a `confirmado`. En la línea de tiempo se registra como un evento de tipo `rechazado` con `metadatos.motivo` igual a `expirada` y `actor_rol` igual a `sistema` (sin `actor_id`). No hay un tipo de evento `vencida`. Aceptar o rechazar una oferta vencida responde `409` `TRANSICION_INVALIDA`.
+
+El repartidor puede mandar su posición al cambiar su disponibilidad. Esa es la última posición conocida que usa la asignación automática.
+
 ## PIN
 
 Se genera al confirmar, con aleatorio criptográfico, 4 dígitos, de `0000` a `9999`, con ceros a la izquierda. Se guarda solo el hash (bcrypt, costo 10).
 
 Se muestra una vez, en la respuesta de confirmar o de regenerar, a quien confirma. El prototipo no manda SMS. Quien envía se lo dice a quien recibe.
 
-En la entrega se compara en tiempo constante. Al quinto intento fallido queda `pin_bloqueado` y solo soporte o admin pueden regenerarlo. Regenerar borra los intentos y el PIN anterior. El PIN no sale en el enlace público ni en la línea de tiempo pública.
+En la entrega se compara en tiempo constante. Al quinto intento fallido queda `pin_bloqueado` y solo soporte o admin pueden regenerarlo. Regenerar borra los intentos y el PIN anterior, y se puede desde `confirmado` hasta `en_camino`, incluida `incidencia`. Regenerar escribe un evento `pin_regenerado` no público, sin el PIN. El PIN no sale en el enlace público ni en la línea de tiempo pública.
 
 ## Tickets
 
