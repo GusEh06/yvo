@@ -56,4 +56,4 @@ Con `VITE_GOOGLE_MAPS_API_KEY` y `VITE_GOOGLE_MAPS_MAP_ID` el mapa es Google Map
 
 Los colores son una copia de `branding/tokens/yvo-tokens.css` en `src/brand/yvo-tokens.css`. El avatar es la copia de `branding/avatar/YvoAvatar.tsx`. El contrato está en `specs/api.md`; el mock de `src/contrato/` sigue sus formas.
 
-Para volver a la semilla del mock, borra las claves `yvo.contrato.v1` y `yvo.contrato.tickets.v1` de `localStorage`.
+Para volver a la semilla del mock, borra las claves `yvo.contrato.v2` y `yvo.contrato.tickets.v2` de `localStorage`.

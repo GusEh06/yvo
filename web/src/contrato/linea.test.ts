@@ -57,9 +57,23 @@ describe('línea de tiempo del mock', () => {
     expect(() => lineaDelEnvio('env_no_existe')).toThrow(/NO_ENCONTRADO.*Ese envío no está/)
   })
 
+  it('lo guardado con la versión anterior (con José en YVO-4K7M) se descarta', () => {
+    installStorage()
+    localStorage.setItem('yvo.contrato.v1', JSON.stringify({ cotizaciones: [], envios: [], pines: {}, rutas: {} }))
+    const eventos = lineaDelEnvio('env_demo_4k7m')
+    expect(localStorage.getItem('yvo.contrato.v1')).toBeNull()
+    expect(eventos.map((evento) => evento.mensaje)).toEqual([
+      'Quedó confirmado.',
+      'Le ofrecimos el envío a Ricardo.',
+      'Ricardo va hacia el punto de recogida.',
+      'Ricardo ya recogió el paquete.',
+      'Ricardo va en camino a Casco Antiguo.',
+    ])
+  })
+
   it('el envío en camino de la demo trae su estado al final', () => {
     installStorage()
-    const eventos = lineaDelEnvio('env_demo_jose')
+    const eventos = lineaDelEnvio('env_demo_4k7m')
     expect(eventos.length).toBeGreaterThan(0)
     expect(eventos.every((evento) => evento.mensaje.length > 0)).toBe(true)
   })

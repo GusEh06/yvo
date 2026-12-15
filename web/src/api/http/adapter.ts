@@ -15,6 +15,7 @@ import type {
   Ticket,
 } from '@/contrato/tipos'
 import { lugarDeDireccion, searchPlaceList, stopEnPunto } from '@/domain/places'
+import { uuidV4 } from '@/lib/uuid'
 import { MENSAJE_SESION, sesionVencida, tokenAcceso } from '@/session/sesion'
 
 export const MENSAJE_SIN_RED = 'No pudimos hablar con Yvo. Revisa tu conexión e inténtalo otra vez.'
@@ -22,6 +23,7 @@ export const MENSAJE_ENTRAR = 'Entra para seguir.'
 
 /** Las listas del API llegan de a 100 como máximo. Se pide todo hasta este tope de páginas. */
 const POR_PAGINA = 100
+// Tope de seguridad: 10 páginas de 100 son 1000 elementos. Si una lista fuera más larga, se corta aquí sin avisar.
 const MAX_PAGINAS = 10
 
 type Cuerpo = {
@@ -70,6 +72,8 @@ type Opciones = RequestInit & { idempotente?: boolean }
 
 async function request<T>(path: string, { idempotente, ...init }: Opciones = {}): Promise<T> {
   const token = tokenAcceso()
+  // La llave se arma antes del try: un error propio no debe verse como falta de red.
+  const llave = idempotente ? uuidV4() : null
   let response: Response
   try {
     response = await fetch(baseUrl() + path, {
@@ -78,7 +82,7 @@ async function request<T>(path: string, { idempotente, ...init }: Opciones = {})
         Accept: 'application/json',
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(idempotente ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+        ...(llave ? { 'Idempotency-Key': llave } : {}),
         ...init.headers,
       },
     })
@@ -266,17 +270,15 @@ function abrirRastreo(token: string, oyente: (marco: MarcoWs) => void) {
     }
     let rechazado = false
     socket.onmessage = (event) => {
+      let marco: MarcoWs
       try {
-        const marco = JSON.parse(String(event.data)) as MarcoWs
-        if (marco.tipo === 'suscripcion.rechazada') rechazado = true
-        oyente(marco)
+        marco = JSON.parse(String(event.data)) as MarcoWs
       } catch {
-        oyente({
-          tipo: 'suscripcion.rechazada',
-          ocurrido_en: ahora(),
-          datos: { mensaje: 'Llegó un mensaje que no pudimos leer.' },
-        })
+        // Un marco que no se lee no es un rechazo del seguimiento: el socket sigue abierto y se ignora.
+        return
       }
+      if (marco.tipo === 'suscripcion.rechazada') rechazado = true
+      oyente(marco)
     }
     socket.onclose = (event) => {
       if (ping) clearInterval(ping)

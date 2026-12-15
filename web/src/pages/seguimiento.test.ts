@@ -7,10 +7,10 @@ const rastreo = {
   codigo: 'YVO-4K7M',
   estado: 'en_camino',
   fase_mapa: 'en_camino',
-  estado_texto: 'José va en camino a Casco Antiguo.',
+  estado_texto: 'Ricardo va en camino a Casco Antiguo.',
   origen: { barrio: 'Obarrio', lat: 1, lng: 2 },
   destino: { barrio: 'Casco Antiguo', lat: 3, lng: 4 },
-  repartidor: { nombre: 'José', vehiculo: 'moto' },
+  repartidor: { nombre: 'Ricardo', vehiculo: 'moto' },
   ubicacion_actual: null,
   ruta: [],
   linea_de_tiempo: [],
@@ -34,7 +34,7 @@ describe('corte del socket', () => {
     })
     expect(cortado.rastreo).toBe(rastreo)
     expect(cortado.aviso).toBe('Se cortó el seguimiento. Reconectando…')
-    expect(titularSeguimiento(cortado)).toBe('José va en camino a Casco Antiguo.')
+    expect(titularSeguimiento(cortado)).toBe('Ricardo va en camino a Casco Antiguo.')
     expect(titularSeguimiento(cortado)).not.toBe('No encontramos ese enlace.')
   })
 

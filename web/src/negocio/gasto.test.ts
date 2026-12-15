@@ -14,7 +14,7 @@ import {
   ultimoDiaDelMes,
 } from '@/negocio/gasto'
 
-const CLAVE = 'yvo.contrato.v1'
+const CLAVE = 'yvo.contrato.v2'
 const memory = new Map<string, string>()
 
 function installStorage() {

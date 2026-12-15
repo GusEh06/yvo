@@ -68,6 +68,20 @@ describe('socket de seguimiento', () => {
   })
 })
 
+describe('socket de seguimiento: marcos ilegibles', () => {
+  it('un marco que no es JSON se ignora: no se avisa como suscripción rechazada', () => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:3000')
+    vi.stubEnv('VITE_USE_MOCKS', 'false')
+    vi.stubGlobal('WebSocket', SocketFalso)
+    const tipos: string[] = []
+    createHttpApi().suscribirRastreo('trk_x', (marco) => tipos.push(marco.tipo))
+    SocketFalso.instancias[0]?.onmessage?.({ data: 'esto no es json' } as never)
+    expect(tipos).not.toContain('suscripcion.rechazada')
+    SocketFalso.instancias[0]?.onmessage?.({ data: JSON.stringify({ tipo: 'pong', ocurrido_en: '2026-12-15T10:00:00-05:00', datos: {} }) } as never)
+    expect(tipos).toContain('pong')
+  })
+})
+
 describe('socket de seguimiento: cierres del servidor y reconexión', () => {
   it('el 4001 es solo que no oyó el ping: vuelve a abrir y, al volver, pide el estado por REST', async () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:3000')

@@ -5,7 +5,7 @@ import { asignarRepartidor, listarParaMesa, listarRepartidores, resetContratoFor
 import type { Envio } from '@/contrato/tipos'
 import { sesionDemo } from '@/session/sesion'
 
-const CLAVE = 'yvo.contrato.v1'
+const CLAVE = 'yvo.contrato.v2'
 const memory = new Map<string, string>()
 
 function installStorage() {
@@ -84,17 +84,18 @@ describe('asignarRepartidor', () => {
     const enCamino = lista.find((envio) => envio.codigo === 'YVO-4K7M')
     if (!espera || !enCamino) throw new Error('faltan los envíos de la demo')
     const gente = listarRepartidores(espera.origen.lat, espera.origen.lng)
-    const maria = gente.find((persona) => persona.nombre === 'María')
-    if (!maria) throw new Error('falta María')
-    expect(gente.find((persona) => persona.nombre === 'José')).toBeUndefined()
-    expect(maria.estado_operativo).toBe('disponible')
-    expect(() => asignarRepartidor(enCamino.id, maria.usuario_id)).toThrow(/TRANSICION_INVALIDA/)
-    expect(() => asignarRepartidor(espera.id, 'a1000004-0000-4000-8000-000000000004')).toThrow(/no está disponible/)
-    const ofrecido = asignarRepartidor(espera.id, maria.usuario_id)
+    const pedro = gente.find((persona) => persona.nombre === 'Pedro')
+    if (!pedro) throw new Error('falta Pedro')
+    expect(gente.find((persona) => persona.nombre === 'Ricardo')).toBeUndefined()
+    expect(gente.find((persona) => persona.nombre === 'José')?.usuario_id).toBe('a1000004-0000-4000-8000-000000000004')
+    expect(pedro.estado_operativo).toBe('disponible')
+    expect(() => asignarRepartidor(enCamino.id, pedro.usuario_id)).toThrow(/TRANSICION_INVALIDA/)
+    expect(() => asignarRepartidor(espera.id, 'a1000008-0000-4000-8000-000000000008')).toThrow(/no está disponible/)
+    const ofrecido = asignarRepartidor(espera.id, pedro.usuario_id)
     expect(ofrecido.estado).toBe('asignado')
-    expect(ofrecido.estado_texto).toBe('Le ofrecimos el envío a María.')
+    expect(ofrecido.estado_texto).toBe('Le ofrecimos el envío a Pedro.')
     const despues = listarRepartidores(espera.origen.lat, espera.origen.lng)
-    expect(despues.find((persona) => persona.usuario_id === maria.usuario_id)?.estado_operativo).toBe('disponible')
+    expect(despues.find((persona) => persona.usuario_id === pedro.usuario_id)?.estado_operativo).toBe('disponible')
   })
 })
 

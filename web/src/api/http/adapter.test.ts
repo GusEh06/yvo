@@ -93,7 +93,7 @@ describe('flujo crear → confirmar → asignar con el API real', () => {
     guardarToken('jwt-carla')
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(datos([{ usuario_id: 'r1', nombre: 'José', distancia_km: '1.2' }]))
+      .mockResolvedValueOnce(datos([{ usuario_id: 'r1', nombre: 'Pedro', distancia_km: '1.2' }]))
       .mockResolvedValueOnce(datos({ id: 'env_1', estado: 'asignado' }))
     vi.stubGlobal('fetch', fetchMock)
     const api = createHttpApi()
@@ -120,6 +120,22 @@ describe('flujo crear → confirmar → asignar con el API real', () => {
     const [url, init] = llamadas(fetchMock)[0]
     expect(url).toBe('http://api.test/api/v1/rastreo/trk_abc')
     expect(cabeceras(init).Authorization).toBeUndefined()
+  })
+})
+
+describe('Idempotency-Key fuera de un contexto seguro', () => {
+  it('sin crypto.randomUUID arma la llave igual y no lo confunde con falta de red', async () => {
+    guardarToken('jwt')
+    vi.stubGlobal('crypto', {
+      getRandomValues: (bytes: Uint8Array) => {
+        bytes.fill(171)
+        return bytes
+      },
+    })
+    const fetchMock = vi.fn().mockResolvedValue(datos({ id: 'cot_1' }, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    await createHttpApi().cotizar({} as never)
+    expect(cabeceras(llamadas(fetchMock)[0][1])['Idempotency-Key']).toBe('abababab-abab-4bab-abab-abababababab')
   })
 })
 

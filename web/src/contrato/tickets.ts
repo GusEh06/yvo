@@ -36,7 +36,7 @@ const PERSONAL: Record<string, PersonaTicket> = {
   [ADMIN.id]: { id: ADMIN.id, nombre: ADMIN.nombre },
 }
 
-const CLAVE = 'yvo.contrato.tickets.v1'
+const CLAVE = 'yvo.contrato.tickets.v2'
 
 type Base = { tickets: Ticket[] }
 
@@ -73,7 +73,7 @@ function mensaje(autor: Actor, cuerpo: string, minutos: number): MensajeTicket {
 function sembrar(): Base {
   const donde: Ticket = {
     id: 'tk_demo_donde',
-    envio_id: 'env_demo_jose',
+    envio_id: 'env_demo_4k7m',
     codigo_envio: 'YVO-4K7M',
     asunto: 'Ayuda con YVO-4K7M',
     categoria: 'donde_esta',
@@ -123,6 +123,11 @@ function sembrar(): Base {
 }
 
 function cargar(): Base {
+  try {
+    localStorage.removeItem('yvo.contrato.tickets.v1')
+  } catch {
+    /* sin almacenamiento */
+  }
   try {
     if (typeof localStorage === 'undefined') return sembrar()
     const crudo = localStorage.getItem(CLAVE)

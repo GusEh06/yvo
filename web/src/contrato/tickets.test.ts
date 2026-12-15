@@ -16,7 +16,7 @@ import {
 } from '@/contrato/tickets'
 import { entrarMesa } from '@/session/mesa'
 
-const CLAVE = 'yvo.contrato.tickets.v1'
+const CLAVE = 'yvo.contrato.tickets.v2'
 const memory = new Map<string, string>()
 
 function installStorage() {
@@ -189,7 +189,7 @@ describe('tickets del mock', () => {
   it('si el envío ya tiene un ticket abierto, pedir ayuda devuelve ese con éxito y no crea otro', () => {
     installStorage()
     const total = listarTickets(CARLA).length
-    const existente = pedirAyuda(ANA, 'env_demo_jose', { categoria: 'dano', mensaje: 'Otra cosa distinta que contar.' })
+    const existente = pedirAyuda(ANA, 'env_demo_4k7m', { categoria: 'dano', mensaje: 'Otra cosa distinta que contar.' })
     expect(existente.id).toBe('tk_demo_donde')
     expect(existente.categoria).toBe('donde_esta')
     expect(existente.mensajes.map((item) => item.cuerpo)).toEqual(['Lleva un rato sin moverse en el mapa.'])
@@ -199,10 +199,10 @@ describe('tickets del mock', () => {
   it('quien no participa en el envío recibe NO_ENCONTRADO, haya o no un ticket abierto, y no se crea nada', () => {
     installStorage()
     const total = listarTickets(CARLA).length
-    // env_demo_jose tiene un ticket abierto; env_YVO-3N1A no tiene ninguno.
-    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow(/NO_ENCONTRADO.*Ese envío no está/)
+    // env_demo_4k7m tiene un ticket abierto; env_YVO-3N1A no tiene ninguno.
+    expect(() => pedirAyuda(OTRA, 'env_demo_4k7m', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow(/NO_ENCONTRADO.*Ese envío no está/)
     expect(() => pedirAyuda(OTRA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow('NO_ENCONTRADO')
-    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).not.toThrow(/CONFLICTO/)
+    expect(() => pedirAyuda(OTRA, 'env_demo_4k7m', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).not.toThrow(/CONFLICTO/)
     expect(listarTickets(CARLA)).toHaveLength(total)
     expect(listarTickets(OTRA)).toHaveLength(0)
   })
