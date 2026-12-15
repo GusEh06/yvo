@@ -27,6 +27,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 - `GET /api/v1/health` queda en el contrato con el cuerpo plano del PR #28: `200` si Postgres responde y `503` si no.
 - Interruptores de datos simulados alineados con el PR #30: `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `VITE_USE_MOCKS` y `EXPO_PUBLIC_USE_MOCKS`. La guía de claves es `docs/api-keys-setup.md`.
 - Mocks JSON en `docs/mocks/` para que web y móvil construyan sin la API, incluido el recorrido de Ciudad de Panamá.
+- Datos de demo (#55): `make seed` es repetible y deja `YVO-4K7M` en camino con Ricardo Vega, a José (el repartidor simulado) disponible para el simulador de ruta, un envío confirmado `YVO-7R3D` para probarlo y envíos cotizado y cancelado del mes. Los mocks y `specs/api.md` nombran a Ricardo en `YVO-4K7M`.
 - Diagrama de arquitectura original en `docs/architecture/`.
 - `AGENTS.md`, un skill por rol y plantillas de issue y de PR.
 - Identidad de marca en `branding/` (logo, avatar, tokens y guía).
