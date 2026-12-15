@@ -60,3 +60,20 @@ Copia este bloque, rellena y déjalo debajo de la última entrada.
   - No hay código de API, web ni móvil en este PR.
   - No se abrió ni se mergeó nada hacia `main` más que el PR de documentación.
   - No se versionó una release. Los cambios están en `Unreleased`.
+
+### 2026-12-15 — Handoff a desarrollo local con Orca
+
+- Fase: entre F1 y F2. Documentación y backlog, sin código de aplicación.
+- Agente y trailer: Grok Bot, `Agent: Grok Bot`.
+- Modelo: Grok Bot.
+- Pedido de Gus: pausar al equipo de bots y dejar el repo listo para seguir él con su suite de agentes en Orca. Subir todas las issues necesarias y escribir los archivos para agentes.
+- Qué se produjo:
+  - `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `WORKFLOW.md` y `AGENTS.md` reescrito.
+  - Issues abiertas actualizadas con contexto, alcance, criterios, archivos y dependencias; nuevas #52 a #63 y la épica #64 con el camino crítico.
+- Decisiones del agente:
+  - Las etiquetas `agente:*` se quitaron de las issues abiertas y se puso `owner:gus-orca`. Las cerradas conservan la historia.
+  - Se agregaron las etiquetas `critico`, `area:infra`, `fase:F3` y `epica`.
+  - No se cerró ninguna issue abierta: ninguna estaba entregada en `main`.
+- Qué quedó pendiente de Gus: mergear el PR de handoff y seguir la épica #64.
+- Riesgos: el backend de envíos (#9) no existe y es el cuello de botella de la demo.
+- Qué no se hizo, a propósito: no se tocó código de aplicación ni el worktree `yvo-wt/backend`, que tiene trabajo sin commitear de #9.
