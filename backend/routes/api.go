@@ -10,19 +10,21 @@ import (
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/shipment"
+	trackinghttp "github.com/GusEh06/yvo/backend/app/http/controllers/tracking"
 	"github.com/GusEh06/yvo/backend/app/http/middleware"
 )
 
 // Api registers the versioned HTTP API.
 //
-// Health stays public and unwrapped. Auth, tariff, shipment, assignment and
-// courier routes follow specs/api.md.
+// Health stays public and unwrapped. Auth, tariff, shipment, assignment,
+// courier and tracking routes follow specs/api.md.
 func Api() {
 	healthCtrl := health.NewController()
 	quotes := quote.NewController()
 	authCtrl := authhttp.NewController()
 	envios := shipment.NewController()
 	reparto := repartidor.NewController()
+	rastreo := trackinghttp.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -80,6 +82,9 @@ func Api() {
 	incidencia := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
 		middleware.RequireRoles(domain.RoleRepartidor, domain.RoleSoporte, domain.RoleAdmin))
 	incidencia.Post("/envios/{envio_id}/incidencia", reparto.Incident)
+
+	// Rastreo público (#12): sin JWT, solo el recorte público.
+	api.Get("/rastreo/{token}", rastreo.Show)
 
 	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
 	api.Get("/archivos/fotos/{nombre}", reparto.Photo)
