@@ -7,6 +7,7 @@ import {
   exigirUbicacion,
   presentar,
 } from './maquina';
+import { fraseIntentos, INTENTOS_PIN } from '../lib/pin';
 import { cotizarMonto } from './tarifa';
 import {
   ErrorYvo,
@@ -317,16 +318,23 @@ export function crearMock(opciones?: {
       exigirFoto(fotoUri, 'Falta la foto de la entrega.');
       const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'entregado');
-      if (actual.pin_bloqueado) {
-        throw new ErrorYvo('pin_incorrecto', 'El PIN quedó bloqueado. Pide a soporte que lo regenere.');
-      }
+      const bloqueo = () => {
+        const fallo = new ErrorYvo('pin_incorrecto', 'El PIN quedó bloqueado. Pide a soporte que lo regenere.');
+        fallo.bloqueado = true;
+        return fallo;
+      };
+      if (actual.pin_bloqueado) throw bloqueo();
       const esperado = pines[id];
       if (!esperado || pin.trim() !== esperado) {
         actual.pin_intentos += 1;
-        if (actual.pin_intentos >= 5) actual.pin_bloqueado = true;
+        if (actual.pin_intentos >= INTENTOS_PIN) actual.pin_bloqueado = true;
         envios = envios.map((item) => (item.id === id ? actual : item));
         publicar();
-        throw new ErrorYvo('pin_incorrecto', 'Ese PIN no es. Pídeselo de nuevo a quien recibe.');
+        if (actual.pin_bloqueado) throw bloqueo();
+        const restantes = INTENTOS_PIN - actual.pin_intentos;
+        const fallo = new ErrorYvo('pin_incorrecto', `Ese PIN no es. ${fraseIntentos(restantes)}`);
+        fallo.intentosRestantes = restantes;
+        throw fallo;
       }
       exigirPin(pin, esperado);
       actual.estado = 'entregado';

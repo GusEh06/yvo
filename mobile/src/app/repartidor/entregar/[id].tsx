@@ -5,6 +5,7 @@ import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { cliente, ErrorYvo, useEnvio } from '@/datos';
+import { entregaDeshabilitada, pinBloqueado } from '@/lib/pin';
 import { puntoParaFoto } from '@/lib/punto';
 import { useUbicacionRepartidor } from '@/mapa/gps';
 import { espacio, tipo } from '@/tema/tokens';
@@ -65,9 +66,11 @@ export default function Entregar() {
   }
 
   const actual = envio;
+  // El GET del envío trae pin_bloqueado: al reabrir uno bloqueado el botón ya queda apagado.
+  const sinIntentos = pinBloqueado(actual, bloqueado);
 
   async function confirmar() {
-    if (!foto || pin.length !== 4) return;
+    if (!foto || pin.length !== 4 || pinBloqueado(envio, bloqueado)) return;
     setOcupado(true);
     setFallo(null);
     try {
@@ -89,10 +92,13 @@ export default function Entregar() {
       pie={
         <View style={estilos.pie}>
           {fallo ? <Text style={tipo.cuerpo}>{fallo}</Text> : null}
+          {sinIntentos && !fallo ? (
+            <Text style={tipo.cuerpo}>Se acabaron los intentos. Pide a soporte que regenere el código.</Text>
+          ) : null}
           <Boton
-            etiqueta={bloqueado ? 'El código quedó bloqueado' : 'Confirmar entrega'}
+            etiqueta={sinIntentos ? 'El código quedó bloqueado' : 'Confirmar entrega'}
             onPress={() => void confirmar()}
-            deshabilitado={bloqueado || pin.length !== 4 || !foto}
+            deshabilitado={entregaDeshabilitada({ pin, foto, bloqueado: sinIntentos })}
             cargando={ocupado}
           />
         </View>
