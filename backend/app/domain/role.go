@@ -33,3 +33,14 @@ func (r Role) Valid() bool {
 	}
 	return false
 }
+
+// CanSelfRegister is true for the roles that POST /api/v1/auth/registro accepts.
+// sucursal is created by the business owner. soporte and admin are not self-service.
+func (r Role) CanSelfRegister() bool {
+	switch r {
+	case RolePersona, RoleNegocio, RoleRepartidor:
+		return true
+	default:
+		return false
+	}
+}

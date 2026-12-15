@@ -1,3 +1,4 @@
-// Package middleware checks the access token on tariff routes.
-// Issue #7 still owns registration, refresh and the users table.
+// Package middleware authenticates access tokens and authorizes by role.
+// Tariff routes use Access. Later routes can mount Authenticate, RequireRoles
+// and RequireActive.
 package middleware

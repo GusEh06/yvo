@@ -1,6 +1,9 @@
 package config
 
 import (
+	contractsconfig "github.com/goravel/framework/contracts/config"
+	"github.com/spf13/cast"
+
 	"github.com/GusEh06/yvo/backend/app/facades"
 )
 
@@ -12,7 +15,9 @@ func init() {
 		// Don't forget to set this in your .env file, as it will be used to sign
 		// your tokens. A helper command is provided for this:
 		// go run . artisan jwt:secret
-		"secret": config.Env("JWT_SECRET", ""),
+		// Local and testing fall back to a published dev secret when JWT_SECRET
+		// is empty. CI does not set JWT_SECRET. Production must set it.
+		"secret": jwtSecret(config),
 
 		// JWT time to live
 		//
@@ -38,4 +43,21 @@ func init() {
 		// systems in place to revoke the token if necessary.
 		"refresh_ttl": config.Env("JWT_REFRESH_TTL", 20160),
 	})
+}
+
+// devJWTSecret is the published local/testing signing key. It is not a
+// production secret. CI leaves JWT_SECRET unset and APP_ENV=testing.
+const devJWTSecret = "0123456789abcdef0123456789abcdef"
+
+func jwtSecret(cfg contractsconfig.Config) string {
+	secret := cast.ToString(cfg.Env("JWT_SECRET", ""))
+	if secret != "" {
+		return secret
+	}
+	switch cast.ToString(cfg.Env("APP_ENV", "production")) {
+	case "local", "testing":
+		return devJWTSecret
+	default:
+		return ""
+	}
 }
