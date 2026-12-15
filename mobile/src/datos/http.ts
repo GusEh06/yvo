@@ -1,4 +1,5 @@
 import type { ClienteYvo, PuntoFoto } from './contrato';
+import { fraseIntentos, singularizarIntentos } from '../lib/pin';
 import { camino, exigirFoto, exigirTransicion, exigirUbicacion } from './maquina';
 import {
   ErrorYvo,
@@ -29,7 +30,7 @@ const CODIGOS: Record<string, CodigoError> = {
 
 export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
   const error = (cuerpo as CuerpoError | null)?.error;
-  const mensaje = error?.mensaje ?? 'El servidor no pudo completar eso.';
+  const mensaje = singularizarIntentos(error?.mensaje ?? 'El servidor no pudo completar eso.');
   let codigo: CodigoError = 'datos';
   if (error?.codigo && CODIGOS[error.codigo]) codigo = CODIGOS[error.codigo];
   else if (status === 404) codigo = 'no_encontrado';
@@ -42,7 +43,7 @@ export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
   if (typeof restantes === 'number') {
     fallo.intentosRestantes = restantes;
     if (!mensaje.toLowerCase().includes('intento')) {
-      fallo.message = `${mensaje} Te quedan ${restantes} intentos.`;
+      fallo.message = `${mensaje} ${fraseIntentos(restantes)}`;
     }
   }
   return fallo;
