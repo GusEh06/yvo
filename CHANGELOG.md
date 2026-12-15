@@ -32,6 +32,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 - Mocks JSON en `docs/mocks/` para que web y móvil construyan sin la API, incluido el recorrido de Ciudad de Panamá.
 - Datos de demo (#55): `make seed` es repetible y deja `YVO-4K7M` en camino con Ricardo Vega, a José (el repartidor simulado) disponible para el simulador de ruta, un envío confirmado `YVO-7R3D` para probarlo y envíos cotizado y cancelado del mes. Los mocks y `specs/api.md` nombran a Ricardo en `YVO-4K7M`.
 - Backend (#77): `POST /api/v1/geo/geocodificar` (detrás de `MAPS_PROVIDER`: `mock` resuelve las cuatro direcciones de la demo y `google` usa Geocoding), `GET /api/v1/negocios/mio` y `GET /api/v1/negocios/mio/resumen?mes=AAAA-MM`, que con la demo da B/. 13.00 y 2 envíos. La web (#75) ya los consumía según `specs/api.md`.
+- Pruebas del backend (#17): la matriz de permisos de `business-rules.md` contra los seis roles de la demo (ver, crear, confirmar, cancelar, asignar y regenerar el PIN), más los criterios AC-20, AC-24, AC-55 y AC-56 que ninguna prueba cubría. `make test-cover` imprime la cobertura y el README explica cómo correr las pruebas y qué suite cubre cada historia.
 - Diagrama de arquitectura original en `docs/architecture/`.
 - `AGENTS.md`, un skill por rol y plantillas de issue y de PR.
 - Identidad de marca en `branding/` (logo, avatar, tokens y guía).

@@ -124,6 +124,43 @@ make migrate
 
 `make test` ejecuta `go test ./...`. Sin Postgres el test de salud acepta `database: down`; los de auth necesitan la base. En GitHub Actions hay Postgres y el de salud exige `200`.
 
+### Cómo correr las pruebas
+
+Las pruebas de `tests/feature/` usan PostgreSQL de verdad: migran la base, siembran la demo y llaman a la API por HTTP. Sin base se saltan solas; con `CI=true` fallan, como en GitHub Actions.
+
+1. Levanta Postgres: `docker compose up -d postgres` (base, usuario y clave `yvo`, puerto 5432).
+2. Exporta lo mismo que CI (`.github/workflows/ci.yml`):
+
+```bash
+export APP_ENV=testing APP_KEY=0123456789abcdef0123456789abcdef \
+  DB_CONNECTION=postgres DB_HOST=127.0.0.1 DB_PORT=5432 \
+  DB_DATABASE=yvo DB_USERNAME=yvo DB_PASSWORD=yvo DB_SSLMODE=disable
+```
+
+3. Corre todo con `make test`, una suite con `go test ./tests/feature -run TestShipmentSuite -count=1`, o todo con cobertura con `make test-cover`. Imprime el porcentaje total de `app/` y deja `coverage/cover.out` para `go tool cover -html=coverage/cover.out`.
+
+Sin Go instalado se corre en Docker, con Postgres en la misma red. Hay que montar el repo y apuntar `DB_HOST` al contenedor:
+
+```bash
+docker network create yvo-test
+docker run -d --name yvo-test-pg --network yvo-test -e POSTGRES_DB=yvo -e POSTGRES_USER=yvo -e POSTGRES_PASSWORD=yvo postgres:16-alpine
+docker run --rm --network yvo-test -v "$PWD/..:/src" -w /src/backend -e CI=true \
+  -e APP_ENV=testing -e APP_KEY=0123456789abcdef0123456789abcdef -e DB_CONNECTION=postgres \
+  -e DB_HOST=yvo-test-pg -e DB_PORT=5432 -e DB_DATABASE=yvo -e DB_USERNAME=yvo -e DB_PASSWORD=yvo -e DB_SSLMODE=disable \
+  golang:1.25 sh -c "go vet ./... && go test ./... -count=1"
+```
+
+Qué suite prueba qué criterio de `specs/acceptance-criteria.md`:
+
+| Historia | Criterios | Dónde |
+| --- | --- | --- |
+| HU-06 Crear y confirmar | AC-19 a AC-24 | `shipment_test.go` y `permisos_test.go` (AC-20, AC-24). AC-22 (`402` con Stripe) espera al issue #20 |
+| HU-07 Asignación | AC-25 a AC-29 | `courier_test.go`, `shipment_test.go` |
+| HU-08 Recoger, ir y entregar | AC-30 a AC-35 | `courier_test.go` |
+| HU-09 Línea de tiempo y enlace | AC-36 a AC-39 | `tracking_test.go`, `seeder_test.go`, `shipment_test.go` |
+| HU-10 Tiempo real | AC-40 a AC-42 | `tracking_ws_test.go` |
+| HU-15 Permisos | AC-54 a AC-56 | `shipment_test.go`, `tariff_test.go`, `permisos_test.go`. La matriz de `business-rules.md` está en `permisos_test.go` |
+
 `make migrate` aplica las migraciones. Además de `jobs` crea `usuarios` y las tablas que el registro necesita (`negocios`, `sucursales`, `miembros_sucursal`, `repartidores`, `sesiones_actualizacion`).
 
 ## Lo que sigue en F1
