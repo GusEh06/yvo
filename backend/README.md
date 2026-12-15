@@ -97,7 +97,18 @@ Contrato en `specs/api.md`, estados y permisos en `specs/business-rules.md`. Tod
 
 Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDATE ... WHERE estado = ?`, así dos solicitudes no pueden mover el mismo envío dos veces. `shipments.Escuchar` recibe cada cambio ya confirmado: ahí se conectan #11 y #12.
 
-`make seed` agrega `YVO-4K7M` (en camino, PIN de demo `4821`), `YVO-2B9Q` (cotizado de María) y `YVO-8H2C` (entregado). José queda `ocupado` por el envío en camino.
+`make seed` corre `UserSeeder`, `RepartoSeeder` y `ShipmentSeeder`, en ese orden. Se puede repetir sin duplicar y se niega con `APP_ENV=production`. Deja:
+
+| Código | Estado | Monto | De quién | Repartidor |
+| --- | --- | --- | --- | --- |
+| `YVO-4K7M` | en camino (PIN de demo `4821`) | B/. 8.25 | Ana, Obarrio | Ricardo Vega |
+| `YVO-2B9Q` | cotizado | B/. 3.50 | María | |
+| `YVO-8H2C` | entregado | B/. 4.75 | Ana, Obarrio | José Mendoza |
+| `YVO-7R3D` | confirmado, sin repartidor (PIN de demo `3917`) | de la tarifa | María | |
+| `YVO-5N8W` | cotizado | de la tarifa | Ana, San Francisco | |
+| `YVO-3T6P` | cancelado | de la tarifa | Ana, Obarrio | |
+
+José, el repartidor simulado, queda `disponible` y sin envío activo en Obarrio, para el simulador de ruta (`POST /api/v1/demo/simulador/iniciar` sobre `YVO-7R3D`). `YVO-4K7M` va con Ricardo, que no es simulado; Pedro Castillo queda `disponible` para asignar a mano. Los tres últimos son del mes y no cambian el resumen mensual (B/. 13.00, 2 envíos). Las cotizaciones de los envíos que siguen cotizados se reabren 24 horas en cada corrida, para poder confirmarlos en la demo. Una base sembrada antes de #55 se corrige sola al correr `make seed`.
 
 
 ## Pruebas y migraciones
