@@ -5,7 +5,7 @@ import { apiPaths } from '@/api/http/paths'
 import { confirmarEnvio, crearEnvio, obtenerRastreo, pedirCotizacion, resetContratoForTests, suscribirRastreo } from '@/contrato/envios'
 import type { Direccion, Envio } from '@/contrato/tipos'
 
-const CLAVE = 'yvo.contrato.v1'
+const CLAVE = 'yvo.contrato.v2'
 const DEMO = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
 const memory = new Map<string, string>()
 
@@ -69,7 +69,7 @@ describe('obtenerRastreo', () => {
     const rastreo = obtenerRastreo(DEMO)
     expect(rastreo.codigo).toBe('YVO-4K7M')
     expect(rastreo.estado).toBe('en_camino')
-    expect(rastreo.repartidor).toEqual({ nombre: 'José', vehiculo: 'moto' })
+    expect(rastreo.repartidor).toEqual({ nombre: 'Ricardo', vehiculo: 'moto' })
     expect(rastreo.ubicacion_actual).not.toBeNull()
     expect(rastreo.linea_de_tiempo.map((evento) => evento.tipo)).toEqual([
       'confirmado',
@@ -100,8 +100,8 @@ describe('obtenerRastreo', () => {
 
     const otra = obtenerRastreo(DEMO)
     expect(otra.estado).toBe('en_camino')
-    expect(otra.estado_texto).toContain('José')
-    expect(otra.repartidor?.nombre).toBe('José')
+    expect(otra.estado_texto).toContain('Ricardo')
+    expect(otra.repartidor?.nombre).toBe('Ricardo')
     expect(otra.ubicacion_actual).not.toBeNull()
     expect(otra.linea_de_tiempo.length).toBeGreaterThan(0)
 

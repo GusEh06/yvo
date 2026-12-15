@@ -1,27 +1,29 @@
-import type { CambiarTicket, FiltroTickets, PedirAyuda, Ticket as TicketContrato } from '@/contrato/tipos'
-import type { Confirmacion, Cotizacion, CrearEnvio, Envio, FiltroMesa, MarcoWs, Negocio, PedirCotizacion, RastreoPublico, RepartidorMesa, ResumenMensual, Sesion } from '@/contrato/tipos'
+import type {
+  CambiarTicket,
+  Confirmacion,
+  Cotizacion,
+  CrearEnvio,
+  Envio,
+  EventoTimeline,
+  FiltroMesa,
+  FiltroTickets,
+  MarcoWs,
+  Negocio,
+  PedirAyuda,
+  PedirCotizacion,
+  RastreoPublico,
+  RepartidorMesa,
+  ResumenMensual,
+  Sesion,
+  Ticket,
+} from '@/contrato/tipos'
 
-/**
- * Formas provisionales del cliente.
- * Cuando exista specs/api.md, este archivo es el que hay que reconciliar.
- * Supuestos: dinero en número con currency "PAB", coordenadas WGS84,
- * estados en español y código público YVO- más cuatro dígitos.
- */
+/** Lo que el cliente necesita para dibujar y elegir lugares. Todo lo demás es el contrato de specs/api.md (contrato/tipos.ts). */
 
 export type MapPoint = {
   lat: number
   lng: number
 }
-
-export type PackageSize = 'sobre' | 'pequeno' | 'mediano' | 'grande'
-
-export type ShipmentStatus =
-  | 'solicitado'
-  | 'asignado'
-  | 'recogido'
-  | 'en_camino'
-  | 'entregado'
-  | 'cancelado'
 
 export type Stop = {
   placeId?: string
@@ -31,121 +33,6 @@ export type Stop = {
   lng: number
 }
 
-export type Party = {
-  name: string
-  phone: string
-}
-
-export type Rate = {
-  size: PackageSize
-  name: string
-  detail: string
-  amount: number
-  currency: 'PAB'
-}
-
-export type Quote = {
-  id: string
-  size: PackageSize
-  amount: number
-  currency: 'PAB'
-  zone: 'ciudad-de-panama'
-  summary: string
-}
-
-export type Customer = {
-  id: string
-  name: string
-  kind: 'persona' | 'negocio'
-}
-
-export type Courier = {
-  id: string
-  name: string
-  phone: string
-  vehicle: string
-  zone: string
-  available: boolean
-}
-
-export type AssignedCourier = {
-  id: string
-  name: string
-  phone: string
-  vehicle: string
-  lat: number
-  lng: number
-}
-
-export type ShipmentEvent = {
-  id: string
-  status: ShipmentStatus
-  at: string
-  text: string
-}
-
-export type Playback = {
-  assignedAt: number
-  pickupAt: number
-  movingAt: number
-  durationMs: number
-  settled: boolean
-}
-
-export type Shipment = {
-  id: string
-  code: string
-  status: ShipmentStatus
-  origin: Stop
-  destination: Stop
-  size: PackageSize
-  quote: Quote
-  sender: Party
-  recipient: Party
-  note: string
-  customer: Customer
-  courier: AssignedCourier | null
-  events: ShipmentEvent[]
-  route: MapPoint[]
-  progress: number
-  playback: Playback | null
-  createdAt: string
-}
-
-export type BusinessSummary = {
-  customer: Customer
-  monthLabel: string
-  shipmentCount: number
-  spent: number
-  currency: 'PAB'
-  shipments: Shipment[]
-}
-
-export type TrackingEvent =
-  | { type: 'snapshot'; shipment: Shipment }
-  | { type: 'status'; shipment: Shipment }
-  | { type: 'location'; lat: number; lng: number; progress: number }
-  | { type: 'error'; message: string }
-
-export type CreateShipmentInput = {
-  origin: Stop
-  destination: Stop
-  size: PackageSize
-  sender: Party
-  recipient: Party
-  note?: string
-}
-
-export type QuoteInput = {
-  origin: Stop
-  destination: Stop
-  size: PackageSize
-}
-
-export type ShipmentFilter = {
-  customerId?: string
-}
-
 export type Place = Stop & {
   id: string
   area: string
@@ -153,36 +40,25 @@ export type Place = Stop & {
 }
 
 export type YvoApi = {
-  getRates(): Promise<Rate[]>
+  /** Lugares conocidos primero. Con el API real, si no hay coincidencia y se escribe una dirección, la geocodifica. */
   searchPlaces(query: string): Promise<Place[]>
+  /** El API no tiene geocodificación inversa: se usa el lugar conocido más cercano o el punto tal cual. */
   resolvePoint(point: MapPoint): Promise<Stop>
-  createQuote(input: QuoteInput): Promise<Quote>
-  createShipment(input: CreateShipmentInput): Promise<Shipment>
-  listShipments(filter?: ShipmentFilter): Promise<Shipment[]>
-  watchShipments(
-    filter: ShipmentFilter | undefined,
-    listener: (items: Shipment[]) => void,
-  ): () => void
-  getShipmentByCode(code: string): Promise<Shipment>
-  listCouriers(): Promise<Courier[]>
-  watchCouriers(listener: (items: Courier[]) => void): () => void
-  assignCourier(shipmentId: string, courierId: string): Promise<Shipment>
-  getBusinessSummary(): Promise<BusinessSummary>
-  subscribeTracking(code: string, listener: (event: TrackingEvent) => void): () => void
   cotizar(pedido: PedirCotizacion): Promise<Cotizacion>
   crearEnvio(pedido: CrearEnvio): Promise<Envio>
   confirmarEnvio(envioId: string): Promise<Confirmacion>
   obtenerEnvio(envioId: string): Promise<Envio>
+  lineaDeTiempo(envioId: string): Promise<EventoTimeline[]>
   rastrear(token: string): Promise<RastreoPublico>
   suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void): () => void
   listarMesa(filtro?: FiltroMesa): Promise<Envio[]>
   listarRepartidores(lat: number, lng: number): Promise<RepartidorMesa[]>
   asignarEnvio(envioId: string, repartidorId: string): Promise<Envio>
-  pedirAyuda(envioId: string, ayuda: PedirAyuda): Promise<TicketContrato>
-  listarTickets(filtro?: FiltroTickets): Promise<TicketContrato[]>
-  obtenerTicket(ticketId: string): Promise<TicketContrato>
-  escribirEnTicket(ticketId: string, cuerpo: string): Promise<TicketContrato>
-  cambiarTicket(ticketId: string, cambio: CambiarTicket): Promise<TicketContrato>
+  pedirAyuda(envioId: string, ayuda: PedirAyuda): Promise<Ticket>
+  listarTickets(filtro?: FiltroTickets): Promise<Ticket[]>
+  obtenerTicket(ticketId: string): Promise<Ticket>
+  escribirEnTicket(ticketId: string, cuerpo: string): Promise<Ticket>
+  cambiarTicket(ticketId: string, cambio: CambiarTicket): Promise<Ticket>
   iniciarSesion(correo: string, contrasena: string): Promise<Sesion>
   obtenerNegocio(): Promise<Negocio>
   resumenMes(mes: string): Promise<ResumenMensual>

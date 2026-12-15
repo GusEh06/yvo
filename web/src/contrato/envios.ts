@@ -1,13 +1,28 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
-import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, EventoTimeline, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
 import { buildRoute, haversineMeters, pointAlong } from '@/domain/geo'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
 
 const DEMO_TOKEN = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
 
-const CLAVE = 'yvo.contrato.v1'
+// v2: la demo ya no lleva a José en YVO-4K7M sino a Ricardo (docs/mocks y specs/api.md). Lo guardado en v1 se descarta.
+const CLAVE = 'yvo.contrato.v2'
+const CLAVE_ANTERIOR = 'yvo.contrato.v1'
+
+// Elenco de specs/api.md: José (simulado, disponible), Pedro (disponible) y Ricardo (ocupado con YVO-4K7M).
+const JOSE_ID = 'a1000004-0000-4000-8000-000000000004'
+const PEDRO_ID = 'a1000007-0000-4000-8000-000000000007'
+const RICARDO_ID = 'a1000008-0000-4000-8000-000000000008'
+
+function retirarVersionAnterior() {
+  try {
+    localStorage.removeItem(CLAVE_ANTERIOR)
+  } catch {
+    /* sin almacenamiento */
+  }
+}
 
 type Punto = { lat: number; lng: number }
 
@@ -25,6 +40,7 @@ function vacia(): Base {
 }
 
 function cargar(): Base {
+  retirarVersionAnterior()
   try {
     if (typeof localStorage === 'undefined') return vacia()
     const crudo = localStorage.getItem(CLAVE)
@@ -173,13 +189,13 @@ function sembrarDemo(data: Base) {
   }
   const momento = new Date().toISOString()
   const envio: Envio = {
-    id: 'env_demo_jose',
+    id: 'env_demo_4k7m',
     codigo: 'YVO-4K7M',
     token_rastreo: DEMO_TOKEN,
     cotizacion_id: null,
     estado: 'en_camino',
-    estado_texto: 'José va en camino a Casco Antiguo.',
-    repartidor: { id: 'a1000004-0000-4000-8000-000000000004', nombre: 'José', vehiculo: 'moto' },
+    estado_texto: 'Ricardo va en camino a Casco Antiguo.',
+    repartidor: { id: RICARDO_ID, nombre: 'Ricardo', vehiculo: 'moto' },
     origen,
     destino,
     destinatario_nombre: 'Luis Gómez',
@@ -234,16 +250,16 @@ function minutosAntes(momento: string, minutos: number) {
 
 function reiniciarDemo(envio: Envio, momento: string) {
   envio.estado = 'en_camino'
-  envio.estado_texto = 'José va en camino a Casco Antiguo.'
-  envio.repartidor = { id: 'a1000004-0000-4000-8000-000000000004', nombre: 'José', vehiculo: 'moto' }
+  envio.estado_texto = 'Ricardo va en camino a Casco Antiguo.'
+  envio.repartidor = { id: RICARDO_ID, nombre: 'Ricardo', vehiculo: 'moto' }
   if (!rutas.has(envio.id)) rutas.set(envio.id, buildRoute(envio.origen, envio.destino))
   recorridos.set(envio.id, { progress: 0.42 })
   const linea = [
     { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: minutosAntes(momento, 4) },
-    { id: 'tl_2', tipo: 'asignado', mensaje: 'Le ofrecimos el envío a José.', publico: true, actor_rol: 'soporte', metadatos: {}, ocurrido_en: minutosAntes(momento, 3) },
-    { id: 'tl_3', tipo: 'aceptado', mensaje: 'José aceptó el envío.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 2) },
-    { id: 'tl_4', tipo: 'recogido', mensaje: 'José ya tiene el paquete.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 1) },
-    { id: 'tl_5', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
+    { id: 'tl_2', tipo: 'asignado', mensaje: 'Le ofrecimos el envío a Ricardo.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: minutosAntes(momento, 3) },
+    { id: 'tl_3', tipo: 'aceptado', mensaje: 'Ricardo va hacia el punto de recogida.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 2) },
+    { id: 'tl_4', tipo: 'recogido', mensaje: 'Ricardo ya recogió el paquete.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 1) },
+    { id: 'tl_5', tipo: 'en_camino', mensaje: 'Ricardo va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
   ]
   lineasPublicas.set(envio.id, linea)
 }
@@ -292,9 +308,9 @@ function textoEstado(envio: Envio) {
     case 'asignado':
       return quien ? `Le ofrecimos el envío a ${quien}.` : 'Le ofrecimos el envío a un repartidor.'
     case 'aceptado':
-      return quien ? `${quien} aceptó el envío.` : 'El repartidor aceptó.'
+      return quien ? `${quien} va hacia el punto de recogida.` : 'El repartidor aceptó.'
     case 'recogido':
-      return quien ? `${quien} ya tiene el paquete.` : 'El paquete ya se recogió.'
+      return quien ? `${quien} ya recogió el paquete.` : 'El paquete ya se recogió.'
     case 'en_camino':
       return quien ? `${quien} va en camino a ${barrio}.` : `Va en camino a ${barrio}.`
     case 'entregado':
@@ -437,6 +453,24 @@ export function obtenerEnvio(envioId: string): Envio {
   return structuredClone(envio)
 }
 
+/** Lo que se ve en el detalle del envío: lo guardado si hay y, si no, lo que cuentan las fechas y el estado. */
+export function lineaDelEnvio(envioId: string): EventoTimeline[] {
+  const envio = db().envios.find((item) => item.id === envioId)
+  if (!envio) throw new ApiError('NO_ENCONTRADO: Ese envío no está.')
+  const guardada = lineasPublicas.get(envio.id)
+  if (guardada && guardada.length > 0) return structuredClone(guardada)
+  const eventos: EventoTimeline[] = [
+    { id: 'creado', tipo: 'creado', mensaje: 'Creaste el envío.', publico: false, actor_rol: 'persona', ocurrido_en: envio.creado_en },
+  ]
+  if (envio.confirmado_en) {
+    eventos.push({ id: 'confirmado', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'persona', ocurrido_en: envio.confirmado_en })
+  }
+  if (envio.estado !== 'borrador' && envio.estado !== 'cotizado' && envio.estado !== 'confirmado') {
+    eventos.push({ id: envio.estado, tipo: envio.estado, mensaje: envio.estado_texto, publico: true, actor_rol: 'sistema', ocurrido_en: envio.actualizado_en })
+  }
+  return eventos
+}
+
 function recortePublico(envio: Envio): RastreoPublico {
   const recorrido = recorridos.get(envio.id)
   const punto = recorrido ? pointAlong(rutaDe(envio), recorrido.progress) : null
@@ -513,38 +547,36 @@ export function resetContratoForTests() {
   lineasPublicas.clear()
 }
 
-const JOSE_ID = 'a1000004-0000-4000-8000-000000000004'
-
 const mesa: (RepartidorMesa & { lat: number; lng: number })[] = [
   {
-    usuario_id: JOSE_ID,
-    nombre: 'José',
+    usuario_id: RICARDO_ID,
+    nombre: 'Ricardo',
     vehiculo: 'moto',
-    placa: 'M123456',
+    placa: 'M246801',
     estado_operativo: 'ocupado',
     distancia_km: '0.000',
     lat: 8.9748,
     lng: -79.5382,
   },
   {
-    usuario_id: 'a1000007-0000-4000-8000-000000000007',
-    nombre: 'María',
+    usuario_id: JOSE_ID,
+    nombre: 'José',
     vehiculo: 'moto',
-    placa: 'M234567',
+    placa: 'M123456',
     estado_operativo: 'disponible',
     distancia_km: '0.000',
-    lat: 8.988,
-    lng: -79.528,
+    lat: 8.9824,
+    lng: -79.5196,
   },
   {
-    usuario_id: 'a1000008-0000-4000-8000-000000000008',
-    nombre: 'Luis',
+    usuario_id: PEDRO_ID,
+    nombre: 'Pedro',
     vehiculo: 'moto',
-    placa: 'M345678',
+    placa: 'M654321',
     estado_operativo: 'disponible',
     distancia_km: '0.000',
-    lat: 9.01,
-    lng: -79.53,
+    lat: 8.981,
+    lng: -79.521,
   },
 ]
 
@@ -611,17 +643,4 @@ export function asignarRepartidor(envioId: string, repartidorId: string): Envio 
   return structuredClone(envio)
 }
 
-export function direccionDesde(lugar: {
-  label: string
-  address: string
-  lat: number
-  lng: number
-}): Direccion {
-  return {
-    barrio: lugar.label,
-    direccion: lugar.address,
-    referencia: null,
-    lat: lugar.lat,
-    lng: lugar.lng,
-  }
-}
+export { direccionDesde } from '@/contrato/direccion'

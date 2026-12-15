@@ -1,64 +1,59 @@
 # Yvo web
 
-Aplicación de envíos a tarifa fija dentro de Ciudad de Panamá. Corre sola, con datos de muestra, sin llaves.
+Aplicación de envíos dentro de Ciudad de Panamá. Corre sola, con datos de muestra y sin llaves, o contra el backend real.
 
 ## Cómo correrlo
 
-```bash
+~~~bash
 cd web
 npm install
 npm run dev
-```
+~~~
 
 Abre `http://localhost:5173`.
 
-```bash
+~~~bash
+npm test
+npm run typecheck
 npm run lint
 npm run build
-```
+~~~
 
-`web/.env.example` lo trae la guía de claves (PR #30). Cópialo a `web/.env.local` solo si vas a cambiar el modo. Sin ese archivo, `VITE_USE_MOCKS` se toma como `true`.
+`web/.env.example` trae las variables. Cópialo a `web/.env.local` solo si vas a cambiar el modo. Sin ese archivo, `VITE_USE_MOCKS` se toma como `true`.
 
 ## Variables
 
-Son las de esa guía.
-
 | Variable | Uso |
 | --- | --- |
-| `VITE_API_URL` | Base del backend. Por defecto `http://localhost:3000` |
-| `VITE_USE_MOCKS` | `true` (por defecto) usa datos locales. `false` llama al API |
-| `VITE_GOOGLE_MAPS_API_KEY` | Junto con el Map ID, el mapa usa Google Maps |
-| `VITE_GOOGLE_MAPS_MAP_ID` | Map ID de Google Maps |
+| `VITE_USE_MOCKS` | `true` (por defecto) usa datos locales y no llama a nada. `false` llama al API |
+| `VITE_API_URL` | Base del backend, por ejemplo `http://localhost:3000`. Hace falta con `VITE_USE_MOCKS=false` |
+| `VITE_GOOGLE_MAPS_API_KEY` | Clave de navegador de Google Maps |
+| `VITE_GOOGLE_MAPS_MAP_ID` | Map ID. Con la clave y el Map ID juntos, el mapa es Google Maps |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Clave publicable de Stripe, cuando haya pago |
 
-Si no hay llave de mapas, el mapa es Leaflet con teselas de CARTO / OpenStreetMap. El WebSocket del seguimiento real sale de `VITE_API_URL`: cambia el protocolo (`http` a `ws`, `https` a `wss`) y conserva la ruta base, así que `https://host/yvo` habla con `wss://host/yvo`. El módulo del mock solo se carga si `VITE_USE_MOCKS` no es `false`.
+## Mocks y API real
 
-Los colores son una copia de `branding/tokens/yvo-tokens.css` en `src/brand/yvo-tokens.css`. El avatar es la copia de `branding/avatar/YvoAvatar.tsx`. El contrato está en `specs/api.md`. No hay `web/.env.example` en esta rama: las variables públicas están en la tabla de abajo.
+Las dos implementaciones cumplen la misma interfaz (`YvoApi` en `src/api/types.ts`). El módulo del mock solo se carga si `VITE_USE_MOCKS` no es `false`, así que con el API real no se toca `localStorage` para datos de ejemplo.
 
-La tarifa de muestra es B/. 3.50, la misma cifra que la app móvil. El tamaño no la cambia. Un recargo por desvío (ruta mayor a 1.4 veces la línea recta) está descrito en la guía de claves y queda para cuando exista `specs/api.md`.
+Contra el backend local:
 
-Para volver a la semilla del mock, borra la clave `yvo.mock.v1` de `localStorage`.
+~~~bash
+VITE_USE_MOCKS=false VITE_API_URL=http://localhost:3000 npm run dev
+~~~
 
-## Supuestos del contrato
+- Todas las rutas son de `specs/api.md` bajo `/api/v1` (`src/api/http/paths.ts`).
+- El JWT vive en `sessionStorage` y va como `Bearer`. Un 401 con token borra la sesión y vuelve a la entrada con el aviso; un 401 sin token solo pide entrar.
+- Las listas se leen completas, de a 100 por página. Crear cotizaciones, envíos y pedidos de ayuda manda `Idempotency-Key`.
+- Los errores del contrato llegan como `ApiError` con `codigo`, `estado` y `detalles`. El mensaje ya viene en español de Panamá. Si el servidor no responde, el mensaje es uno nuestro y el código es `SIN_CONEXION`.
+- El seguimiento público usa el WebSocket `/api/v1/ws?token_rastreo=`: la base sale de `VITE_API_URL` cambiando `http` a `ws` y `https` a `wss`, y conserva la ruta base. Si se corta, reconecta con espera creciente y, al volver, pide el estado por REST.
+- No hay geocodificación inversa en el API: un punto del mapa toma el lugar conocido a menos de 500 m. Escribir una dirección que no está en la lista llama a `POST /geo/geocodificar`.
 
-`specs/api.md` todavía no está en main. El cliente HTTP asume el prefijo `/api/v1`, el mismo del health del backend:
+## Mapa
 
-- `GET /api/v1/rates`
-- `GET /api/v1/places?q=`
-- `POST /api/v1/places/resolve` con `{ lat, lng }`
-- `POST /api/v1/quotes`
-- `GET /api/v1/shipments` y `POST /api/v1/shipments`
-- `GET /api/v1/tracking/:code`
-- `GET /api/v1/couriers`
-- `POST /api/v1/shipments/:id/assign` con `{ courierId }`
-- `GET /api/v1/business/summary`
-- `GET /api/v1/tickets` y `POST /api/v1/tickets`
-- WebSocket `{origen de VITE_API_URL}/api/v1/tracking?code=YVO-1048`
+Con `VITE_GOOGLE_MAPS_API_KEY` y `VITE_GOOGLE_MAPS_MAP_ID` el mapa es Google Maps (claro u oscuro según el tema). Sin ellos, o si Google rechaza la llave, es Leaflet con teselas de OpenStreetMap. El servidor público de OpenStreetMap no es para mucho tráfico: en producción conviene Google o un proveedor propio.
 
-El cliente móvil anota las mismas ideas en `/v1`, sin `/api`. Cuando llegue el spec, se ajustan `src/api/http/paths.ts` y `src/api/types.ts`.
+## Contrato
 
-Mensajes del socket: `{ type: "snapshot", shipment }`, `{ type: "status", shipment }`, `{ type: "location", lat, lng, progress }` o `{ type: "error", message }`.
+Los colores son una copia de `branding/tokens/yvo-tokens.css` en `src/brand/yvo-tokens.css`. El avatar es la copia de `branding/avatar/YvoAvatar.tsx`. El contrato está en `specs/api.md`; el mock de `src/contrato/` sigue sus formas.
 
-El dinero es un número con `currency: "PAB"`. El código público es `YVO-` y cuatro dígitos. El enlace profundo previsto, alineado con la app, es `yvo://tracking/{id}` y la página web `/seguimiento`.
-
-El reloj del mock comprime un recorrido a cerca de un minuto y medio para que se vea el movimiento.
+Para volver a la semilla del mock, borra las claves `yvo.contrato.v2` y `yvo.contrato.tickets.v2` de `localStorage`.

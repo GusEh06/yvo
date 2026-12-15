@@ -1,10 +1,40 @@
-import type { Ticket as TicketContrato } from '@/contrato/tipos'
-import { ApiError } from '@/api/errors'
 import { apiBaseUrl, websocketOrigin } from '@/api/env'
+import { ApiError } from '@/api/errors'
 import { apiPaths } from '@/api/http/paths'
-import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
-import type { Envio, MarcoWs, Negocio, RepartidorMesa, ResumenMensual, Sesion } from '@/contrato/tipos'
-import { sesionVencida, tokenAcceso } from '@/session/sesion'
+import type { Place, YvoApi } from '@/api/types'
+import type {
+  Direccion,
+  Envio,
+  EventoTimeline,
+  MarcoWs,
+  Negocio,
+  RastreoPublico,
+  RepartidorMesa,
+  ResumenMensual,
+  Sesion,
+  Ticket,
+} from '@/contrato/tipos'
+import { lugarDeDireccion, searchPlaceList, stopEnPunto } from '@/domain/places'
+import { uuidV4 } from '@/lib/uuid'
+import { MENSAJE_SESION, sesionVencida, tokenAcceso } from '@/session/sesion'
+
+export const MENSAJE_SIN_RED = 'No pudimos hablar con Yvo. Revisa tu conexión e inténtalo otra vez.'
+export const MENSAJE_ENTRAR = 'Entra para seguir.'
+
+/** Las listas del API llegan de a 100 como máximo. Se pide todo hasta este tope de páginas. */
+const POR_PAGINA = 100
+// Tope de seguridad: 10 páginas de 100 son 1000 elementos. Si una lista fuera más larga, se corta aquí sin avisar.
+const MAX_PAGINAS = 10
+
+type Cuerpo = {
+  datos?: unknown
+  message?: string
+  error?: {
+    codigo?: string
+    mensaje?: string
+    detalles?: { campos?: { campo?: string; mensaje?: string }[] } & Record<string, unknown>
+  }
+}
 
 function baseUrl() {
   try {
@@ -15,149 +45,137 @@ function baseUrl() {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${baseUrl()}${path}`, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(tokenAcceso() ? { Authorization: `Bearer ${tokenAcceso()}` } : {}),
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
+/** Frase para cuando el servidor no mandó el sobre de error del contrato. */
+function mensajePorEstado(estado: number) {
+  if (estado === 429) return 'Vas muy rápido. Espera un momento y vuelve a probar.'
+  if (estado >= 500) return 'Algo falló de nuestro lado. Inténtalo otra vez en un momento.'
+  if (estado === 404) return 'No lo encontramos.'
+  if (estado === 403) return 'No puedes hacer eso con tu cuenta.'
+  return 'No pudimos completar eso. Inténtalo otra vez.'
+}
+
+async function errorDe(response: Response) {
+  let cuerpo: Cuerpo = {}
+  try {
+    cuerpo = (await response.json()) as Cuerpo
+  } catch {
+    /* el cuerpo no vino en JSON */
+  }
+  const info = cuerpo.error
+  const primerCampo = info?.detalles?.campos?.[0]?.mensaje
+  const mensaje =
+    (info?.codigo === 'VALIDACION' ? primerCampo : undefined) || info?.mensaje || cuerpo.message || mensajePorEstado(response.status)
+  return new ApiError(mensaje, { codigo: info?.codigo, estado: response.status, detalles: info?.detalles ?? null })
+}
+
+type Opciones = RequestInit & { idempotente?: boolean }
+
+async function request<T>(path: string, { idempotente, ...init }: Opciones = {}): Promise<T> {
+  const token = tokenAcceso()
+  // La llave se arma antes del try: un error propio no debe verse como falta de red.
+  const llave = idempotente ? uuidV4() : null
+  let response: Response
+  try {
+    response = await fetch(baseUrl() + path, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(llave ? { 'Idempotency-Key': llave } : {}),
+        ...init.headers,
+      },
+    })
+  } catch (reason) {
+    if (reason instanceof ApiError) throw reason
+    throw new ApiError(MENSAJE_SIN_RED, { codigo: 'SIN_CONEXION' })
+  }
   if (response.status === 401 && !path.includes('/auth/login')) {
-    sesionVencida()
-  }
-  if (!response.ok) {
-    let message = `El servidor respondió ${response.status}.`
-    try {
-      const body = (await response.json()) as { message?: string; error?: { mensaje?: string } }
-      if (body.error?.mensaje) message = body.error.mensaje
-      else if (body.message) message = body.message
-    } catch {
-      /* el cuerpo no vino en JSON */
+    // Con token, venció o no sirve: se limpia y se vuelve a la entrada. Sin token, solo falta entrar.
+    if (token) {
+      sesionVencida()
+      throw new ApiError(MENSAJE_SESION, { codigo: 'TOKEN_VENCIDO', estado: 401 })
     }
-    throw new ApiError(message)
+    throw new ApiError(MENSAJE_ENTRAR, { codigo: 'NO_AUTENTICADO', estado: 401 })
   }
+  if (!response.ok) throw await errorDe(response)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
-function datos<T>(path: string, init?: RequestInit) {
+function datos<T>(path: string, init?: Opciones) {
   return request<{ datos: T }>(path, init).then((body) => body.datos)
 }
 
-function poll<T>(read: () => Promise<T>, listener: (value: T) => void) {
-  let stopped = false
-  const run = () => {
-    read()
-      .then((value) => {
-        if (!stopped) listener(value)
-      })
-      .catch(() => {
-        /* se conserva el último valor visible */
-      })
+/** Lee todas las páginas de una lista del contrato. */
+async function lista<T>(path: string): Promise<T[]> {
+  const todos: T[] = []
+  const union = path.includes('?') ? '&' : '?'
+  for (let pagina = 1; pagina <= MAX_PAGINAS; pagina += 1) {
+    const cuerpo = await request<{ datos: T[]; meta?: { paginas?: number } }>(
+      path + union + 'pagina=' + pagina + '&por_pagina=' + POR_PAGINA,
+    )
+    todos.push(...cuerpo.datos)
+    if (!cuerpo.meta?.paginas || pagina >= cuerpo.meta.paginas) break
   }
-  run()
-  const id = window.setInterval(run, 4000)
-  return () => {
-    stopped = true
-    window.clearInterval(id)
-  }
+  return todos
 }
+
+function consulta(filtro: Record<string, string | undefined>) {
+  const params = new URLSearchParams()
+  for (const [clave, valor] of Object.entries(filtro)) if (valor) params.set(clave, valor)
+  const texto = params.toString()
+  return texto ? '?' + texto : ''
+}
+
+const MIN_GEOCODIFICAR = 6
+const geocodificadas = new Map<string, Place[]>()
 
 export function createHttpApi(): YvoApi {
   return {
-    getRates() {
-      return request(apiPaths.rates)
-    },
-    searchPlaces(query) {
-      return request(apiPaths.places(query))
+    async searchPlaces(query) {
+      const conocidos = searchPlaceList(query)
+      const texto = query.trim()
+      if (conocidos.length > 0 || texto.length < MIN_GEOCODIFICAR) return conocidos
+      const guardado = geocodificadas.get(texto.toLowerCase())
+      if (guardado) return guardado
+      try {
+        const direccion = await datos<Direccion>(apiPaths.geocodificar, { method: 'POST', body: JSON.stringify({ consulta: texto }) })
+        const encontrado = [lugarDeDireccion(direccion)]
+        geocodificadas.set(texto.toLowerCase(), encontrado)
+        return encontrado
+      } catch {
+        // Sin llave de mapas el servidor solo conoce las direcciones de la demo: queda el mapa para marcar el punto.
+        return []
+      }
     },
     resolvePoint(point) {
-      return request(apiPaths.resolve, { method: 'POST', body: JSON.stringify(point) })
-    },
-    createQuote(input) {
-      return request(apiPaths.quotes, { method: 'POST', body: JSON.stringify(input) })
-    },
-    createShipment(input) {
-      return request(apiPaths.shipments, { method: 'POST', body: JSON.stringify(input) })
-    },
-    listShipments(filter?: ShipmentFilter) {
-      const query = filter?.customerId ? `?customerId=${encodeURIComponent(filter.customerId)}` : ''
-      return request(`${apiPaths.shipments}${query}`)
-    },
-    watchShipments(filter, listener) {
-      return poll(() => this.listShipments(filter), listener)
-    },
-    getShipmentByCode(code) {
-      return request(apiPaths.tracking(code))
-    },
-    listCouriers() {
-      return request(apiPaths.couriers)
-    },
-    watchCouriers(listener) {
-      return poll(() => this.listCouriers(), listener)
-    },
-    assignCourier(shipmentId, courierId) {
-      return request(apiPaths.assign(shipmentId), {
-        method: 'POST',
-        body: JSON.stringify({ courierId }),
-      })
-    },
-    getBusinessSummary() {
-      return request(apiPaths.business)
-    },
-    subscribeTracking(code, listener) {
-      let socketBase: string
       try {
-        socketBase = websocketOrigin()
-      } catch {
-        listener({ type: 'error', message: 'Falta VITE_API_URL para el seguimiento en vivo.' })
-        return () => {}
+        return Promise.resolve(stopEnPunto(point))
+      } catch (reason) {
+        return Promise.reject(reason)
       }
-      let socket: WebSocket
-      try {
-        socket = new WebSocket(`${socketBase}${apiPaths.socket(code)}`)
-      } catch {
-        listener({ type: 'error', message: 'No se pudo abrir el seguimiento.' })
-        return () => {}
-      }
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(String(event.data)) as TrackingEvent
-          if (data && typeof data === 'object' && 'type' in data) listener(data)
-        } catch {
-          listener({ type: 'error', message: 'Llegó un mensaje que no pudimos leer.' })
-        }
-      }
-      socket.onerror = () => {
-        listener({ type: 'error', message: 'Se cortó el seguimiento en vivo.' })
-      }
-      return () => socket.close()
     },
     cotizar(pedido) {
-      return datos(apiPaths.cotizaciones, { method: 'POST', body: JSON.stringify(pedido) })
+      return datos(apiPaths.cotizaciones, { method: 'POST', body: JSON.stringify(pedido), idempotente: true })
     },
     crearEnvio(pedido) {
-      return datos(apiPaths.enviosContrato, { method: 'POST', body: JSON.stringify(pedido) })
+      return datos(apiPaths.envios, { method: 'POST', body: JSON.stringify(pedido), idempotente: true })
     },
     confirmarEnvio(envioId) {
       return datos(apiPaths.confirmarEnvio(envioId), { method: 'POST', body: '{}' })
     },
     obtenerEnvio(envioId) {
-      return datos(apiPaths.envioContrato(envioId))
+      return datos(apiPaths.envio(envioId))
+    },
+    lineaDeTiempo(envioId) {
+      return datos<EventoTimeline[]>(apiPaths.lineaDeTiempo(envioId))
     },
     rastrear(token) {
       return datos(apiPaths.rastreo(token))
     },
     listarMesa(filtro) {
-      const params = new URLSearchParams()
-      if (filtro?.estado) params.set('estado', filtro.estado)
-      if (filtro?.desde) params.set('desde', filtro.desde)
-      if (filtro?.hasta) params.set('hasta', filtro.hasta)
-      const query = params.toString()
-      return datos(`${apiPaths.adminEnvios}${query ? `?${query}` : ''}`)
+      return lista<Envio>(apiPaths.adminEnvios + consulta({ estado: filtro?.estado, desde: filtro?.desde, hasta: filtro?.hasta }))
     },
     listarRepartidores(lat, lng) {
       return datos<RepartidorMesa[]>(apiPaths.repartidores(lat, lng))
@@ -169,121 +187,129 @@ export function createHttpApi(): YvoApi {
       return datos<ResumenMensual>(apiPaths.resumenNegocio(mes))
     },
     listarEnvios(filtro) {
-      const params = new URLSearchParams()
-      if (filtro?.estado) params.set('estado', filtro.estado)
-      if (filtro?.desde) params.set('desde', filtro.desde)
-      if (filtro?.hasta) params.set('hasta', filtro.hasta)
-      if (filtro?.q) params.set('q', filtro.q)
-      const query = params.toString()
-      return datos<Envio[]>(`${apiPaths.enviosContrato}${query ? `?${query}` : ''}`)
+      return lista<Envio>(apiPaths.envios + consulta({ estado: filtro?.estado, desde: filtro?.desde, hasta: filtro?.hasta, q: filtro?.q }))
     },
     pedirAyuda(envioId, ayuda) {
-      return datos<TicketContrato>(apiPaths.ayuda(envioId), { method: 'POST', body: JSON.stringify(ayuda) })
+      return datos<Ticket>(apiPaths.ayuda(envioId), { method: 'POST', body: JSON.stringify(ayuda), idempotente: true })
     },
     listarTickets(filtro) {
-      const query = filtro?.estado ? `?estado=${encodeURIComponent(filtro.estado)}` : ''
-      return datos<TicketContrato[]>(`${apiPaths.tickets}${query}`)
+      return lista<Ticket>(apiPaths.tickets + consulta({ estado: filtro?.estado }))
     },
     obtenerTicket(ticketId) {
-      return datos<TicketContrato>(apiPaths.ticket(ticketId))
+      return datos<Ticket>(apiPaths.ticket(ticketId))
     },
     async escribirEnTicket(ticketId, cuerpo) {
       await request<unknown>(apiPaths.ticketMensajes(ticketId), { method: 'POST', body: JSON.stringify({ cuerpo }) })
-      return datos<TicketContrato>(apiPaths.ticket(ticketId))
+      return datos<Ticket>(apiPaths.ticket(ticketId))
     },
     async cambiarTicket(ticketId, cambio) {
-      const respuesta = await datos<TicketContrato>(apiPaths.ticket(ticketId), {
-        method: 'PATCH',
-        body: JSON.stringify(cambio),
-      })
-      return respuesta && Array.isArray(respuesta.mensajes) ? respuesta : datos<TicketContrato>(apiPaths.ticket(ticketId))
+      const respuesta = await datos<Ticket>(apiPaths.ticket(ticketId), { method: 'PATCH', body: JSON.stringify(cambio) })
+      return respuesta && Array.isArray(respuesta.mensajes) ? respuesta : datos<Ticket>(apiPaths.ticket(ticketId))
     },
     iniciarSesion(correo, contrasena) {
-      return datos<Sesion>(apiPaths.login, {
-        method: 'POST',
-        body: JSON.stringify({ correo, contrasena }),
-      })
+      return datos<Sesion>(apiPaths.login, { method: 'POST', body: JSON.stringify({ correo, contrasena }) })
     },
     asignarEnvio(envioId, repartidorId) {
-      return datos(`${apiPaths.envioContrato(envioId)}/asignar`, {
+      return datos(apiPaths.asignarEnvio(envioId), {
         method: 'POST',
         body: JSON.stringify({ modo: 'manual', repartidor_id: repartidorId }),
       })
     },
     suscribirRastreo(token, oyente) {
-      let socketBase: string
-      try {
-        socketBase = websocketOrigin()
-      } catch {
-        oyente({
-          tipo: 'suscripcion.rechazada',
-          ocurrido_en: new Date().toISOString(),
-          datos: { mensaje: 'Falta VITE_API_URL para el seguimiento en vivo.' },
-        })
-        return () => {}
-      }
-      let cerrado = false
-      let reabriendo = false
-      let intento = 0
-      let espera: ReturnType<typeof setTimeout> | undefined
-      let ping: ReturnType<typeof setInterval> | undefined
-      let socket: WebSocket | undefined
-      const abrir = () => {
-        if (cerrado) return
-        socket = new WebSocket(`${socketBase}${apiPaths.ws(token)}`)
-        socket.onopen = () => {
-          intento = 0
-          oyente({
-            tipo: 'seguimiento.listo',
-            ocurrido_en: new Date().toISOString(),
-            datos: {},
-          })
-        }
-        let rechazado = false
-        socket.onmessage = (event) => {
-          try {
-            const marco = JSON.parse(String(event.data)) as MarcoWs
-            if (marco.tipo === 'suscripcion.rechazada') rechazado = true
-            oyente(marco)
-          } catch {
-            oyente({
-              tipo: 'suscripcion.rechazada',
-              ocurrido_en: new Date().toISOString(),
-              datos: { mensaje: 'Llegó un mensaje que no pudimos leer.' },
-            })
-          }
-        }
-        socket.onclose = (event) => {
-          if (ping) clearInterval(ping)
-          const codigo = event?.code ?? 0
-          if (rechazado || (codigo >= 4000 && codigo < 5000)) {
-            cerrado = true
-            return
-          }
-          if (cerrado || reabriendo) return
-          reabriendo = true
-          intento += 1
-          oyente({
-            tipo: 'seguimiento.reconectando',
-            ocurrido_en: new Date().toISOString(),
-            datos: { mensaje: 'Se cortó el seguimiento. Reconectando…' },
-          })
-          espera = setTimeout(() => {
-            reabriendo = false
-            abrir()
-          }, Math.min(15_000, 1000 * intento))
-        }
-        ping = setInterval(() => {
-          if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
-        }, 30_000)
-      }
-      abrir()
-      return () => {
-        cerrado = true
-        if (espera) clearTimeout(espera)
-        if (ping) clearInterval(ping)
-        socket?.close()
-      }
+      return abrirRastreo(token, oyente)
     },
+  }
+}
+
+const IDLE_DEL_SERVIDOR = 4001
+
+/**
+ * Socket público del seguimiento. El servidor lo deja suscrito a rastreo.{token}.
+ * Se reconecta solo con espera creciente y, al volver, pide el estado actual por REST
+ * porque lo que pasó mientras estuvo cortado no se reenvía.
+ */
+function abrirRastreo(token: string, oyente: (marco: MarcoWs) => void) {
+  let socketBase: string
+  try {
+    socketBase = websocketOrigin()
+  } catch {
+    oyente({
+      tipo: 'suscripcion.rechazada',
+      ocurrido_en: new Date().toISOString(),
+      datos: { mensaje: 'Falta VITE_API_URL para el seguimiento en vivo.' },
+    })
+    return () => {}
+  }
+  let cerrado = false
+  let reabriendo = false
+  let intento = 0
+  let espera: ReturnType<typeof setTimeout> | undefined
+  let ping: ReturnType<typeof setInterval> | undefined
+  let socket: WebSocket | undefined
+
+  const ahora = () => new Date().toISOString()
+
+  const resincronizar = () => {
+    datos<RastreoPublico>(apiPaths.rastreo(token))
+      .then((rastreo) => {
+        if (!cerrado) oyente({ tipo: 'envio.estado', canal: 'rastreo.' + token, ocurrido_en: ahora(), datos: rastreo })
+      })
+      .catch(() => {
+        /* se queda lo último que se vio */
+      })
+  }
+
+  const abrir = () => {
+    if (cerrado) return
+    const reconexion = intento > 0
+    socket = new WebSocket(socketBase + apiPaths.ws(token))
+    socket.onopen = () => {
+      intento = 0
+      oyente({ tipo: 'seguimiento.listo', ocurrido_en: ahora(), datos: {} })
+      if (reconexion) resincronizar()
+    }
+    let rechazado = false
+    socket.onmessage = (event) => {
+      let marco: MarcoWs
+      try {
+        marco = JSON.parse(String(event.data)) as MarcoWs
+      } catch {
+        // Un marco que no se lee no es un rechazo del seguimiento: el socket sigue abierto y se ignora.
+        return
+      }
+      if (marco.tipo === 'suscripcion.rechazada') rechazado = true
+      oyente(marco)
+    }
+    socket.onclose = (event) => {
+      if (ping) clearInterval(ping)
+      const codigo = event?.code ?? 0
+      // Un cierre 4xxx es una decisión del servidor. El 4001 es solo que no oyó el ping a tiempo: se vuelve a abrir.
+      if (rechazado || (codigo >= 4000 && codigo < 5000 && codigo !== IDLE_DEL_SERVIDOR)) {
+        cerrado = true
+        return
+      }
+      if (cerrado || reabriendo) return
+      reabriendo = true
+      intento += 1
+      oyente({
+        tipo: 'seguimiento.reconectando',
+        ocurrido_en: ahora(),
+        datos: { mensaje: 'Se cortó el seguimiento. Reconectando…' },
+      })
+      espera = setTimeout(() => {
+        reabriendo = false
+        abrir()
+      }, Math.min(15_000, 1000 * intento))
+    }
+    ping = setInterval(() => {
+      if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
+    }, 30_000)
+  }
+  abrir()
+  return () => {
+    cerrado = true
+    if (espera) clearTimeout(espera)
+    if (ping) clearInterval(ping)
+    socket?.close()
   }
 }

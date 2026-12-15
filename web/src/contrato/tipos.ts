@@ -85,6 +85,17 @@ export type PedirCotizacion = {
   quiere_seguro: boolean
 }
 
+/** Un renglón de GET /envios/{id}/linea-de-tiempo. En el rastreo público solo vienen los que tienen publico: true. */
+export type EventoTimeline = {
+  id: string
+  tipo: string
+  mensaje: string
+  publico?: boolean
+  actor_rol?: string
+  metadatos?: Record<string, unknown>
+  ocurrido_en: string
+}
+
 export type RastreoPublico = {
   codigo: string
   estado: EstadoEnvio
@@ -101,15 +112,7 @@ export type RastreoPublico = {
     registrado_en: string
   } | null
   ruta: { lat: number; lng: number }[]
-  linea_de_tiempo: {
-    id: string
-    tipo: string
-    mensaje: string
-    publico?: boolean
-    actor_rol?: string
-    metadatos?: Record<string, unknown>
-    ocurrido_en: string
-  }[]
+  linea_de_tiempo: EventoTimeline[]
   actualizado_en: string
 }
 

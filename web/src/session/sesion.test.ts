@@ -59,7 +59,7 @@ describe('sesión de la mesa', () => {
       vi.fn(async () => new Response(JSON.stringify({ error: { mensaje: 'No autorizado.' } }), { status: 401 })),
     )
 
-    await expect(createHttpApi().listarMesa()).rejects.toThrow(/No autorizado/)
+    await expect(createHttpApi().listarMesa()).rejects.toThrow(MENSAJE_SESION)
     expect(rolMesa()).toBeNull()
     expect(tokenAcceso()).toBeNull()
     expect(sesion.datos.has('yvo.mesa')).toBe(false)
