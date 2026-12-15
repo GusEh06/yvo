@@ -115,6 +115,11 @@ func (c *Controller) Update(ctx contractshttp.Context) contractshttp.Response {
 	if err != nil {
 		return shipment.EscribirError(ctx, err)
 	}
+	// Permission first: a participant that sends a field that does not exist is
+	// 403, not 422.
+	if err := c.svc.PuedeCambiar(actor); err != nil {
+		return shipment.EscribirError(ctx, err)
+	}
 	var fields map[string]json.RawMessage
 	if err := shipment.LeerJSON(ctx, &fields); err != nil {
 		return shipment.EscribirError(ctx, err)

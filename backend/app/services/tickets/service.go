@@ -256,6 +256,16 @@ func (s *Service) Escribir(ctx context.Context, actor shipments.Actor, ticketID 
 	return msg, nil
 }
 
+// PuedeCambiar says whether the caller may move tickets at all: soporte and
+// admin. The controller asks it before it reads the body, so a caller without
+// permission gets 403 PROHIBIDO and never a 422 about the fields.
+func (s *Service) PuedeCambiar(actor shipments.Actor) error {
+	if !esMesa(actor) {
+		return errProhibido("Solo soporte y admin mueven un ticket.")
+	}
+	return nil
+}
+
 // Cambiar is PATCH /api/v1/tickets/{ticket_id}, for soporte and admin.
 //
 //   - estado only moves forward: abierto to en_atencion or resuelto,

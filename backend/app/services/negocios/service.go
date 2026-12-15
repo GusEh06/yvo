@@ -76,8 +76,10 @@ func (s *Service) Mio(ctx context.Context, actor shipments.Actor) (Negocio, erro
 // the shipments with confirmado_en inside the month, in Panamá time, and a
 // state other than cancelado. A quoted shipment has no confirmado_en, so it
 // does not count. mes is AAAA-MM; empty means the current month in Panamá.
-// The owner, soporte and admin see the whole business; a sucursal user only
+// The owner sees the whole business; a sucursal user only
 // the branches they belong to, and the total is the sum of those rows.
+// Soporte and admin have no negocio_id, so they get 404 NO_ENCONTRADO: they
+// do not see the whole business.
 func (s *Service) Resumen(ctx context.Context, actor shipments.Actor, mes string) (Resumen, error) {
 	inicio, fin, etiqueta, err := RangoDelMes(mes, s.now())
 	if err != nil {

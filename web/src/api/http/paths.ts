@@ -5,6 +5,10 @@ const id = encodeURIComponent
 
 export const apiPaths = {
   login: root + '/auth/login',
+  registro: root + '/auth/registro',
+  refresh: root + '/auth/refresh',
+  logout: root + '/auth/logout',
+  yo: root + '/auth/yo',
   negocioMio: root + '/negocios/mio',
   resumenNegocio: (mes: string) => root + '/negocios/mio/resumen?mes=' + id(mes),
   geocodificar: root + '/geo/geocodificar',

@@ -123,9 +123,9 @@ La sonda de salud no usa esta tabla. Su fallo es HTTP 503 con el JSON plano de a
 | `GET /api/v1/negocios/mio/miembros` | negocio |
 | `POST /api/v1/negocios/mio/miembros` | negocio |
 | `DELETE /api/v1/negocios/mio/miembros/{usuario_id}` | negocio |
-| `GET /api/v1/negocios/mio/resumen` | negocio, sucursal, soporte, admin |
-| `POST /api/v1/geo/geocodificar` | cualquier autenticado menos repartidor |
-| `POST /api/v1/geo/ruta` | igual que geocodificar |
+| `GET /api/v1/negocios/mio/resumen` | negocio, sucursal. Soporte y admin: `404` `NO_ENCONTRADO` (no tienen negocio) |
+| `POST /api/v1/geo/geocodificar` | cualquier autenticado menos repartidor, que recibe `403` `PROHIBIDO` |
+| `POST /api/v1/geo/ruta` | igual que geocodificar: el repartidor recibe `403` `PROHIBIDO` |
 | `POST /api/v1/cotizaciones` | persona, negocio, sucursal, soporte, admin |
 | `GET /api/v1/cotizaciones/{cotizacion_id}` | el dueño de la cotización, soporte, admin |
 | `POST /api/v1/envios` | persona, negocio, sucursal, admin |
@@ -617,7 +617,7 @@ Solo el dueño. Campos: `nombre`, `referencia`, `activa`, `es_principal`. `200` 
 }
 ```
 
-Esos `13.00` son el envío en camino de `8.25` más el entregado de `4.75`. Un usuario `sucursal` recibe solo sus filas y el total de esas filas.
+Esos `13.00` son el envío en camino de `8.25` más el entregado de `4.75`. Un usuario `sucursal` recibe solo sus filas y el total de esas filas. `mio` es el negocio de quien llama: soporte y admin no tienen negocio, así que reciben `404` `NO_ENCONTRADO` y no ven el resumen de otro.
 
 ## Geo
 
@@ -636,7 +636,7 @@ Con `MAPS_PROVIDER=mock` (el defecto) solo resuelve estas consultas, que están 
 - `Vía España, San Francisco, Ciudad de Panamá`
 - `Aeropuerto Internacional de Tocumen, Panamá`
 
-Cualquier otra, en `mock`, es `503` `PROVEEDOR_NO_DISPONIBLE` con mensaje «Sin clave de mapas. Usa una dirección de la demo.» Con `MAPS_PROVIDER=google` se llama a Geocoding. La clave es `GOOGLE_MAPS_SERVER_KEY`.
+Cualquier otra, en `mock`, es `503` `PROVEEDOR_NO_DISPONIBLE` con mensaje «Sin clave de mapas. Usa una dirección de la demo.» Con `MAPS_PROVIDER=google` se llama a Geocoding. La clave es `GOOGLE_MAPS_SERVER_KEY`. Con `google`, una consulta sin resultados es `422` `VALIDACION` con `detalles.campos` en `consulta` y el mensaje «No encontramos esa dirección en Panamá.». Si la llamada a Google falla, `503` `PROVEEDOR_NO_DISPONIBLE`.
 
 ### `POST /api/v1/geo/ruta`
 
@@ -1094,7 +1094,7 @@ En cada mensaje, `autor` lleva `id`, `nombre` y `rol`: el rol del usuario (`pers
 - Si lo escribe quien lo abrió en un `resuelto` o `cerrado`, lo reabre: queda `abierto`, con la misma prioridad y asignación. Si el envío ya tiene otro ticket `abierto` o `en_atencion`, `409` `CONFLICTO` con `detalles.ticket_id` del que está abierto, y el mensaje no se guarda.
 - En un `cerrado`, quien no lo abrió (otro participante, soporte o admin) recibe `409` `TRANSICION_INVALIDA` con `detalles.desde` en `"cerrado"`, sin `hacia`.
 
-`PATCH /api/v1/tickets/{ticket_id}` cambia estado, prioridad o asignación. Solo soporte y admin; los demás, `403` `PROHIBIDO`.
+`PATCH /api/v1/tickets/{ticket_id}` cambia estado, prioridad o asignación. Solo soporte y admin; los demás, `403` `PROHIBIDO`. El permiso se revisa antes que el cuerpo: quien no es soporte ni admin recibe `403` aunque mande un campo que no existe o un valor inválido, nunca `422`.
 
 `PATCH`:
 
@@ -1102,7 +1102,7 @@ En cada mensaje, `autor` lleva `id`, `nombre` y `rol`: el rol del usuario (`pers
 { "estado": "resuelto", "prioridad": "alta", "asignado_a": "a1000005-0000-4000-8000-000000000005" }
 ```
 
-Hay que mandar al menos un campo y solo estos tres (otro, `422` `VALIDACION`). Responde `200` con el ticket completo, mensajes incluidos.
+Hay que mandar al menos un campo y solo estos tres (otro, `422` `VALIDACION`, solo para soporte y admin). Responde `200` con el ticket completo, mensajes incluidos.
 
 - `estado` solo avanza: `abierto` a `en_atencion` o `resuelto`, `en_atencion` a `resuelto`, `resuelto` a `cerrado`. Otro cambio, `409` `TRANSICION_INVALIDA` con `detalles.desde` y `detalles.hacia`. Reabrir no se hace por aquí, sino escribiendo.
 - `prioridad` es `normal` o `alta`.

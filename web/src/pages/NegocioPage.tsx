@@ -8,6 +8,7 @@ import { EnviosEnMarcha } from '@/components/negocio/EnviosEnMarcha'
 import { Historial, type FiltroHistorial } from '@/components/negocio/Historial'
 import { RitmoDelMes } from '@/components/negocio/RitmoDelMes'
 import { Sucursales } from '@/components/negocio/Sucursales'
+import { useSesion } from '@/components/session/SesionProvider'
 import { Button } from '@/components/ui/button'
 import type { Envio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -17,6 +18,9 @@ import { enMarcha, enviosPorDia, fraseDelGasto, masRecientesPrimero, textoEnvios
 export function NegocioPage() {
   usePageTitle('Tu local')
   const api = useApi()
+  const { usuario } = useSesion()
+  // GET /negocios/mio es solo del dueño: quien entra con rol sucursal ve su sucursal y no el negocio entero.
+  const esDueno = usuario?.rol !== 'sucursal'
   const hoy = diaPanama(new Date().toISOString())
   const mes = mesPanama(new Date())
   const anterior = mesAnterior(mes)
@@ -38,7 +42,7 @@ export function NegocioPage() {
 
   useEffect(() => {
     let live = true
-    Promise.all([api.obtenerNegocio(), api.resumenMes(mes), api.resumenMes(anterior)])
+    Promise.all([esDueno ? api.obtenerNegocio() : Promise.resolve(null), api.resumenMes(mes), api.resumenMes(anterior)])
       .then(([local, actual, pasado]) => {
         if (!live) return
         setNegocio(local)
@@ -52,7 +56,7 @@ export function NegocioPage() {
     return () => {
       live = false
     }
-  }, [api, mes, anterior, intento])
+  }, [api, esDueno, mes, anterior, intento])
 
   // Todo lo del negocio, sin filtro: de aquí salen los envíos en marcha y los cuadritos del mes.
   useEffect(() => {

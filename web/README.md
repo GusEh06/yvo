@@ -31,6 +31,16 @@ npm run build
 | `VITE_GOOGLE_MAPS_MAP_ID` | Map ID. Con la clave y el Map ID juntos, el mapa es Google Maps |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Clave publicable de Stripe, cuando haya pago |
 
+## Sesión y roles
+
+- **Entrar y registro:** `/entrar` y `/registro` (persona, o negocio con su primera sucursal) hablan con `POST /auth/login` y `/auth/registro`. El repartidor se registra desde la app.
+- **Tokens:** el acceso y el de actualización viven en `sessionStorage`, igual que el usuario (nunca en `localStorage`), y el acceso va como `Bearer` en cada pedido.
+- **401:** si hay token de actualización, se renueva una vez con `POST /auth/refresh` (varios pedidos a la vez comparten ese intento; el opaco rota) y se repite el pedido. Si no hay cómo, se borra la sesión y se abre `/entrar?volver=…` con el aviso. Sin red no se cierra la sesión.
+- **Al cargar:** `GET /auth/yo` confirma quién es; si el rol cambió, las rutas se acomodan. **Salir** llama a `POST /auth/logout` y borra todo.
+- **Quién entra a qué:** `/negocio` (negocio, sucursal), `/soporte` (soporte, admin), `/enviar` (persona, negocio, sucursal, admin) y `/envios/:id` (todos menos repartidor). Sin sesión se va a la entrada; con otro rol aparece un aviso con un botón para volver a su área. Cada rol cae en la suya: persona a `/enviar`, negocio y sucursal a `/negocio`, soporte y admin a `/soporte`, repartidor a una página que le dice que su trabajo está en la app. La tabla vive en `src/session/roles.ts`.
+- **Sucursal:** quien entra con ese rol cotiza con su `sucursal_id` (lo pide el contrato) y su panel no llama a `/negocios/mio`, que es del dueño.
+- **Con mocks:** hay una cuenta por rol (María, Ana, Luis, José, Carla y Admin, con la clave `clave-demo-123`) y `/entrar` las lista para llenar el formulario con un toque.
+
 ## Mocks y API real
 
 Las dos implementaciones cumplen la misma interfaz (`YvoApi` en `src/api/types.ts`). El módulo del mock solo se carga si `VITE_USE_MOCKS` no es `false`, así que con el API real no se toca `localStorage` para datos de ejemplo.

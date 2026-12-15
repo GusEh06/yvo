@@ -135,18 +135,52 @@ export type RepartidorMesa = {
   distancia_km: string
 }
 
+/** Los roles de specs/api.md. Salen del token y de GET /auth/yo. */
+export type RolUsuario = RolAutor
+
 export type Usuario = {
   id: string
   nombre: string
   apellido: string
   correo: string
   telefono: string
-  rol: string
+  rol: RolUsuario
   estado: string
   negocio_id: string | null
   sucursal_ids: string[]
   creado_en: string
 }
+
+type DatosRegistro = {
+  nombre: string
+  apellido: string
+  correo: string
+  telefono: string
+  contrasena: string
+}
+
+export type RegistroPersona = DatosRegistro & { tipo: 'persona' }
+
+export type RegistroNegocio = DatosRegistro & {
+  tipo: 'negocio'
+  negocio: {
+    nombre_comercial: string
+    ruc: string
+    modo_facturacion: 'mensual' | 'por_envio'
+    correo_facturacion: string
+  }
+  sucursal: {
+    nombre: string
+    direccion: string
+    referencia: string | null
+    barrio: string
+    lat: number
+    lng: number
+  }
+}
+
+/** Cuerpo de POST /auth/registro para persona y negocio. El repartidor se registra desde la app. */
+export type Registro = RegistroPersona | RegistroNegocio
 
 export type Sesion = {
   token_acceso: string
