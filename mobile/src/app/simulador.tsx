@@ -2,22 +2,29 @@ import { Boton } from '@/componentes/Boton';
 import { Mapa } from '@/componentes/Mapa';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
-import { useSeguimiento } from '@/datos';
+import { useEnvios, useSeguimiento, usarMocks } from '@/datos';
 import { indiceCercano } from '@/mapa/geometria';
 import { RUTA_DEMO_ID, rutaDemo } from '@/mapa/ruta';
 import { useSimulador } from '@/mapa/usarSimulador';
-import { espacio, tipo } from '@/tema/tokens';
+import { colores, espacio, tipo } from '@/tema/tokens';
 
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 export default function Simulador() {
-  const { datos } = useSeguimiento(RUTA_DEMO_ID);
+  const conMocks = usarMocks();
+  const { envio: envioParam } = useLocalSearchParams<{ envio?: string }>();
+  const { envios } = useEnvios();
+  // Con el API real el servidor simula un envío confirmado: el que llega por parámetro o el primero que haya.
+  const sinRepartidor = envios.find((item) => item.estado === 'confirmado' || item.estado === 'asignado');
+  const envioId = conMocks ? RUTA_DEMO_ID : (envioParam ?? sinRepartidor?.id ?? RUTA_DEMO_ID);
+  const { datos } = useSeguimiento(envioId);
   const enCamino = datos?.envio.estado === 'en_camino';
+  const puedeSimular = conMocks ? enCamino : Boolean(envioParam ?? sinRepartidor);
   const [activo, setActivo] = useState(false);
   const [rapido, setRapido] = useState(true);
-  const { indice, total, terminado } = useSimulador({ envioId: RUTA_DEMO_ID, activo: activo && enCamino, rapido });
+  const { indice, total, terminado, fallo } = useSimulador({ envioId, activo: activo && puedeSimular, rapido });
   const posicion = datos?.posicion;
   const centro = posicion ?? rutaDemo.puntos[0];
   const recorrido = posicion ? rutaDemo.puntos.slice(0, indiceCercano(rutaDemo.puntos, posicion) + 1) : undefined;
@@ -41,7 +48,16 @@ export default function Simulador() {
             destino={rutaDemo.puntos[rutaDemo.puntos.length - 1]}
           />
         </View>
-        {enCamino ? (
+        {!conMocks ? (
+          <Text style={fallo ? estilos.fallo : tipo.cuerpo}>
+            {fallo ??
+              (puedeSimular
+                ? activo
+                  ? 'El servidor ya está moviendo al repartidor. Mira el seguimiento.'
+                  : 'El servidor acepta el envío, sube la foto de recogida y manda cada punto de la ruta.'
+                : 'Confirma un envío desde una cuenta de persona o negocio y vuelve aquí.')}
+          </Text>
+        ) : enCamino ? (
           <Text style={tipo.secundario}>
             {terminado ? 'Llegó al Casco Antiguo.' : activo ? `Va por el punto ${indice + 1} de ${total}.` : 'Lista para caminar la ruta.'}
           </Text>
@@ -53,10 +69,12 @@ export default function Simulador() {
         <Boton
           etiqueta={activo ? 'Pausar' : 'Empezar simulación'}
           onPress={() => setActivo((valor) => !valor)}
-          deshabilitado={!enCamino}
+          deshabilitado={!puedeSimular}
         />
-        <Boton etiqueta={rapido ? 'Ir a ritmo de calle' : 'Ir más rápido'} variante="texto" onPress={() => setRapido((valor) => !valor)} />
-        <Boton etiqueta="Abrir el seguimiento" variante="secundario" onPress={() => router.push({ pathname: '/seguimiento/[id]', params: { id: RUTA_DEMO_ID } })} />
+        {conMocks ? (
+          <Boton etiqueta={rapido ? 'Ir a ritmo de calle' : 'Ir más rápido'} variante="texto" onPress={() => setRapido((valor) => !valor)} />
+        ) : null}
+        <Boton etiqueta="Abrir el seguimiento" variante="secundario" onPress={() => router.push({ pathname: '/seguimiento/[id]', params: { id: envioId } })} />
       </View>
     </Pantalla>
   );
@@ -65,5 +83,6 @@ export default function Simulador() {
 const estilos = StyleSheet.create({
   margen: { paddingHorizontal: espacio.xl, paddingBottom: espacio.xxl, gap: espacio.md },
   texto: { marginTop: espacio.sm },
+  fallo: { ...tipo.secundario, color: colores.magenta },
   mapa: { height: 320, borderRadius: 18, overflow: 'hidden', marginTop: espacio.md },
 });

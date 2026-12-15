@@ -43,6 +43,7 @@ VITE_USE_MOCKS=false VITE_API_URL=http://localhost:3000 npm run dev
 
 - Todas las rutas son de `specs/api.md` bajo `/api/v1` (`src/api/http/paths.ts`).
 - El JWT vive en `sessionStorage` y va como `Bearer`. Un 401 con token borra la sesión y vuelve a la entrada con el aviso; un 401 sin token solo pide entrar.
+- Los tickets usan las rutas reales de `specs/api.md` (`/envios/{id}/ayuda` y `/tickets`). Cada mensaje trae el rol de quien lo escribió (`persona`, `negocio`, `sucursal`, `repartidor`, `soporte` o `admin`) y la pantalla lo muestra así.
 - Las listas se leen completas, de a 100 por página. Crear cotizaciones, envíos y pedidos de ayuda manda `Idempotency-Key`.
 - Los errores del contrato llegan como `ApiError` con `codigo`, `estado` y `detalles`. El mensaje ya viene en español de Panamá. Si el servidor no responde, el mensaje es uno nuestro y el código es `SIN_CONEXION`.
 - El seguimiento público usa el WebSocket `/api/v1/ws?token_rastreo=`: la base sale de `VITE_API_URL` cambiando `http` a `ws` y `https` a `wss`, y conserva la ruta base. Si se corta, reconecta con espera creciente y, al volver, pide el estado por REST.
@@ -56,4 +57,4 @@ Con `VITE_GOOGLE_MAPS_API_KEY` y `VITE_GOOGLE_MAPS_MAP_ID` el mapa es Google Map
 
 Los colores son una copia de `branding/tokens/yvo-tokens.css` en `src/brand/yvo-tokens.css`. El avatar es la copia de `branding/avatar/YvoAvatar.tsx`. El contrato está en `specs/api.md`; el mock de `src/contrato/` sigue sus formas.
 
-Para volver a la semilla del mock, borra las claves `yvo.contrato.v2` y `yvo.contrato.tickets.v2` de `localStorage`.
+Para volver a la semilla del mock, borra las claves `yvo.contrato.v2` y `yvo.contrato.tickets.v3` de `localStorage`.

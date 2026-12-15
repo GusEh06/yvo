@@ -1,5 +1,6 @@
 import { enviosDeMocks, ID_JOSE, ID_RICARDO, rastreoDeMocks } from './fixtures';
 import { crearMock } from './mock';
+import { pinBloqueado } from '../lib/pin';
 import { ErrorYvo } from './tipos';
 
 const FOTO = 'file:///paquete.jpg';
@@ -51,6 +52,29 @@ describe('mock alineado a docs/mocks', () => {
     expect(deJose.some((envio) => envio.estado !== 'entregado')).toBe(false);
   });
 
+  it('la sesión muestra la placa de cada repartidor', async () => {
+    expect((await crearMock().entrar('repartidor')).detalle).toBe('Moto · M246801');
+    expect((await crearMock({ repartidor: 'jose' }).entrar('repartidor')).detalle).toBe('Moto · M123456');
+  });
+
+  it('confirmar un envío cotizado lo deja confirmado y entrega el PIN', async () => {
+    const api = crearMock();
+    await api.entrar('persona');
+    const creado = await api.crearEnvio({
+      contenido: 'Paquete',
+      destinatario_nombre: 'Luis Gómez',
+      destinatario_telefono: '+50760003333',
+      notas: 'Calle 50',
+    });
+    // Un borrador no se confirma: primero lleva cotización.
+    expect(await codigo(() => api.confirmarEnvio(creado.id))).toBe('estado_invalido');
+    const cotizado = enviosDeMocks.find((envio) => envio.codigo === 'YVO-2B9Q')!;
+    expect(cotizado.estado).toBe('cotizado');
+    const resultado = await api.confirmarEnvio(cotizado.id);
+    expect(resultado.envio.estado).toBe('confirmado');
+    expect(resultado.pin).toMatch(/^\d{4}$/);
+  });
+
   it('el rastreo público de YVO-4K7M nombra a Ricardo', async () => {
     const api = crearMock();
     const token = enviosDeMocks.find((envio) => envio.codigo === 'YVO-4K7M')!.token_rastreo!;
@@ -74,6 +98,33 @@ describe('mock alineado a docs/mocks', () => {
     await api.entrar('repartidor');
     const aceptado = await api.aceptarTarea(oferta.id);
     expect(aceptado.repartidor).toMatchObject({ id: ID_JOSE, nombre: 'José' });
+  });
+
+  it('cuenta los intentos del PIN en singular o plural y bloquea al quinto', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    const fallos: ErrorYvo[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      try {
+        await api.confirmarEntrega(EN_CAMINO, '0000', FOTO);
+      } catch (error) {
+        fallos.push(error as ErrorYvo);
+      }
+    }
+    expect(fallos.map((fallo) => fallo.message)).toEqual([
+      'Ese PIN no es. Te quedan 4 intentos.',
+      'Ese PIN no es. Te quedan 3 intentos.',
+      'Ese PIN no es. Te quedan 2 intentos.',
+      'Ese PIN no es. Te queda 1 intento.',
+      'El PIN quedó bloqueado. Pide a soporte que lo regenere.',
+    ]);
+    expect(fallos[3].intentosRestantes).toBe(1);
+    expect(fallos[4].bloqueado).toBe(true);
+    // Al reabrir el envío, el GET ya trae pin_bloqueado y el botón queda apagado.
+    const reabierto = await api.obtenerEnvio(EN_CAMINO);
+    expect(reabierto.pin_bloqueado).toBe(true);
+    expect(pinBloqueado(reabierto)).toBe(true);
+    expect(await codigo(() => api.confirmarEntrega(EN_CAMINO, '4821', FOTO))).toBe('pin_incorrecto');
   });
 
   it('persona y negocio crean a tarifa fija y la persona ve lo que recibe', async () => {

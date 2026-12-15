@@ -7,6 +7,7 @@ import {
   exigirUbicacion,
   presentar,
 } from './maquina';
+import { fraseIntentos, INTENTOS_PIN } from '../lib/pin';
 import { cotizarMonto } from './tarifa';
 import {
   ErrorYvo,
@@ -22,6 +23,10 @@ import {
   type Ubicacion,
   type Usuario,
 } from './tipos';
+
+/** Las placas de la demo: la de Ricardo es la misma de la web y del backend. */
+export const PLACA_RICARDO = 'M246801';
+export const PLACA_JOSE = 'M123456';
 
 export const JOSE: Usuario = {
   id: ID_JOSE,
@@ -90,7 +95,8 @@ function sesionesDemo(repartidor: 'ricardo' | 'jose'): Partial<Record<Rol, Sesio
   return {
     persona: sesionDe(MARIA, 'Envíos personales'),
     negocio: sesionDe(ANA, 'Ferretería El Puente'),
-    repartidor: sesionDe(repartidor === 'jose' ? JOSE : RICARDO, 'Moto'),
+    repartidor:
+      repartidor === 'jose' ? sesionDe(JOSE, `Moto · ${PLACA_JOSE}`) : sesionDe(RICARDO, `Moto · ${PLACA_RICARDO}`),
   };
 }
 
@@ -317,16 +323,23 @@ export function crearMock(opciones?: {
       exigirFoto(fotoUri, 'Falta la foto de la entrega.');
       const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'entregado');
-      if (actual.pin_bloqueado) {
-        throw new ErrorYvo('pin_incorrecto', 'El PIN quedó bloqueado. Pide a soporte que lo regenere.');
-      }
+      const bloqueo = () => {
+        const fallo = new ErrorYvo('pin_incorrecto', 'El PIN quedó bloqueado. Pide a soporte que lo regenere.');
+        fallo.bloqueado = true;
+        return fallo;
+      };
+      if (actual.pin_bloqueado) throw bloqueo();
       const esperado = pines[id];
       if (!esperado || pin.trim() !== esperado) {
         actual.pin_intentos += 1;
-        if (actual.pin_intentos >= 5) actual.pin_bloqueado = true;
+        if (actual.pin_intentos >= INTENTOS_PIN) actual.pin_bloqueado = true;
         envios = envios.map((item) => (item.id === id ? actual : item));
         publicar();
-        throw new ErrorYvo('pin_incorrecto', 'Ese PIN no es. Pídeselo de nuevo a quien recibe.');
+        if (actual.pin_bloqueado) throw bloqueo();
+        const restantes = INTENTOS_PIN - actual.pin_intentos;
+        const fallo = new ErrorYvo('pin_incorrecto', `Ese PIN no es. ${fraseIntentos(restantes)}`);
+        fallo.intentosRestantes = restantes;
+        throw fallo;
       }
       exigirPin(pin, esperado);
       actual.estado = 'entregado';
@@ -359,6 +372,38 @@ export function crearMock(opciones?: {
       rastros.set(entrada.envioId, [...rastro, ubicacion]);
       guardar(actual);
       return { guardada: true, ubicacion };
+    },
+
+    async registrar() {
+      throw new ErrorYvo('datos', 'En la demo no se crean cuentas. Apaga EXPO_PUBLIC_USE_MOCKS para usar el API.');
+    },
+
+    async restaurar() {
+      return null;
+    },
+
+    async confirmarEnvio(id) {
+      if (!sesion || sesion.rol === 'repartidor') {
+        throw new ErrorYvo('datos', 'Entra como persona o negocio para confirmar un envío.');
+      }
+      const actual = clonar(exigir(id));
+      exigirTransicion(actual.estado, 'confirmado');
+      actual.estado = 'confirmado';
+      actual.confirmado_en = new Date().toISOString();
+      actual.token_rastreo = actual.token_rastreo ?? `trk_${actual.id.replace(/-/g, '').slice(-22)}`;
+      return { envio: guardar(actual), pin: pines[id] ?? '4821' };
+    },
+
+    async iniciarSimulador() {
+      throw new ErrorYvo('estado_invalido', 'Con datos de ejemplo el recorrido corre en el teléfono, no en el servidor.');
+    },
+
+    abrirCanal() {
+      return () => undefined;
+    },
+
+    escucharRastreo() {
+      return () => undefined;
     },
 
     rastro(envioId) {

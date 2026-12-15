@@ -85,10 +85,12 @@ func (s *Servicio) autorizar(ctx context.Context, ses Sesion, c Canal) (bool, er
 	case CanalSoporte:
 		return esMesa(a), nil
 	case CanalTicket:
-		// Tickets arrive with #19. Until their table exists only the desk
-		// can follow one; the participants of the shipment will be added
-		// with the ticket model.
-		return esMesa(a), nil
+		// The desk follows any ticket. The others only one of a shipment they
+		// take part in (or one they opened); an unknown ticket is a "no".
+		if esMesa(a) {
+			return true, nil
+		}
+		return s.tickets.PuedeVer(ctx, a, c.ID)
 	case CanalNegocio:
 		if esMesa(a) {
 			return true, nil

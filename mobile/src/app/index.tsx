@@ -6,7 +6,7 @@ import { cliente, ErrorYvo, usarMocks, type Rol } from '@/datos';
 import { colores, espacio, fuente, radio, TARIFA_FIJA, tipo } from '@/tema/tokens';
 
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 const opciones: { rol: Rol; ruta: Href; titulo: string; detalle: string; quien: string }[] = [
@@ -46,6 +46,22 @@ export default function ElegirRol() {
   const [contrasena, setContrasena] = useState('');
   const [fallo, setFallo] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+
+  // Con el API real, abre la sesión que quedó guardada en el aparato.
+  useEffect(() => {
+    if (!conApi) return;
+    let vivo = true;
+    void cliente
+      .restaurar()
+      .then((guardada) => {
+        const ruta = guardada ? rutas[guardada.rol] : undefined;
+        if (vivo && ruta) router.replace(ruta);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [conApi]);
 
   async function entrarConClave() {
     if (enviando) return;
@@ -108,6 +124,7 @@ export default function ElegirRol() {
             />
             {fallo ? <Text style={estilos.fallo}>{fallo}</Text> : null}
             <Boton etiqueta="Entrar" onPress={() => void entrarConClave()} cargando={enviando} />
+            <Boton etiqueta="Crear mi cuenta" variante="texto" onPress={() => router.push('/registro')} />
           </View>
         ) : null}
         {!conApi ? (

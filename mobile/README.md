@@ -19,6 +19,15 @@ Al abrir, eliges repartidor (Ricardo Vega), persona (María Delgado) o negocio (
 
 `EXPO_PUBLIC_USE_MOCKS=true` (el defecto, también si la variable no está) usa los cuerpos de [docs/mocks/](../docs/mocks/README.md). `false` llama a `EXPO_PUBLIC_API_URL` (por defecto `http://localhost:3000`) con el prefijo `/api/v1`. El contrato es [specs/api.md](../specs/api.md). Las claves están en [docs/api-keys-setup.md](../docs/api-keys-setup.md). No subas `.env`.
 
+### Con el API real
+
+Pon `EXPO_PUBLIC_USE_MOCKS=false` y en `EXPO_PUBLIC_API_URL` la IP de tu PC (en un celular físico no sirve `localhost`). La app entra con correo y contraseña (`POST /api/v1/auth/login`) o crea una cuenta de persona (`/auth/registro`). El token de acceso y el de actualización quedan en el almacén seguro del aparato (`expo-secure-store`); al vencer el acceso se renueva solo con `/auth/refresh`. Los errores siguen el sobre `{ error: { codigo, mensaje } }` y los GET se reintentan con espera creciente.
+
+- **Repartidor**: ofertas, aceptar, recoger con foto (multipart), salir, subir la ubicación cada 4 a 15 s y entregar con PIN y foto.
+- **Persona y negocio**: cotizar, crear, confirmar (el PIN se muestra una vez) y seguir el envío por el WebSocket `/api/v1/ws`. Si se corta, reconecta con espera de 1 a 15 s y vuelve a pedir el estado por REST.
+- **Simulador**: el botón llama a `POST /api/v1/demo/simulador/iniciar` sobre un envío confirmado.
+- **Enlace**: `yvo://rastreo/{token}` abre el seguimiento público, sin sesión.
+
 La foto de recogida es obligatoria. La única secuencia del repartidor es `aceptado` → `recogido` → `en_camino` → `entregado` (PIN y foto). El envío de demostración que ya va en camino es `YVO-4K7M`; el PIN de esa demo, que no viaja en el JSON, es `4821`.
 
 ## Mapas

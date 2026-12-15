@@ -1,4 +1,4 @@
-import type { CategoriaTicket, EstadoTicket, Ticket } from '@/contrato/tipos'
+import type { CategoriaTicket, EstadoTicket, RolAutor, Ticket } from '@/contrato/tipos'
 
 export const CATEGORIAS: { valor: CategoriaTicket; etiqueta: string; detalle: string }[] = [
   { valor: 'donde_esta', etiqueta: 'No sé dónde está', detalle: 'El mapa no se mueve o no llega.' },
@@ -102,13 +102,39 @@ export function estadoTrasMensaje(entrada: {
   return entrada.estado
 }
 
+/** Escribe el equipo de Yvo si el rol del autor es soporte o admin. Los demás participantes del envío tienen su propio rol. */
+export function esDeSoporte(mensaje: { autor: { rol: string } }) {
+  return mensaje.autor.rol === 'soporte' || mensaje.autor.rol === 'admin'
+}
+
+const ROTULO_ROL: Record<RolAutor, string> = {
+  persona: 'Cliente',
+  negocio: 'Negocio',
+  sucursal: 'Sucursal',
+  repartidor: 'Repartidor',
+  soporte: 'Soporte',
+  admin: 'Admin',
+}
+
+/** El rol como se lee en pantalla. Un rol que el API sume después no rompe nada: queda sin rótulo. */
+export function rotuloDeRol(rol: string): string | null {
+  return (ROTULO_ROL as Record<string, string>)[rol] ?? null
+}
+
 /**
- * Escribe soporte o admin si el autor no es quien abrió el ticket.
- * TODO(#19): según specs/api.md también escriben en el ticket los demás participantes del envío
- * (negocio, sucursal, repartidor). Cuando el API mande el rol del autor, hay que usarlo aquí.
+ * Cómo se muestra quien escribió. Con el id de quien mira se sabe cuál mensaje es suyo; sin él,
+ * la persona se reconoce como quien abrió el ticket. Al resto se le pone su rol.
  */
-export function esDeSoporte(ticket: Pick<Ticket, 'abierto_por'>, mensaje: { autor: { id: string } }) {
-  return mensaje.autor.id !== ticket.abierto_por.id
+export function rotuloDeAutor(entrada: {
+  autor: { id: string; nombre: string; rol: string }
+  abiertoPorId: string
+  yoId: string | null
+  soporteMira: boolean
+}) {
+  const mio = entrada.yoId ? entrada.autor.id === entrada.yoId : !entrada.soporteMira && entrada.autor.id === entrada.abiertoPorId
+  const rol = rotuloDeRol(entrada.autor.rol)
+  const nombre = mio ? 'Tú' : rol ? entrada.autor.nombre + ' · ' + rol : entrada.autor.nombre
+  return { nombre, mio, equipo: esDeSoporte({ autor: entrada.autor }) }
 }
 
 const RANGO: Record<EstadoTicket, number> = { abierto: 0, en_atencion: 1, resuelto: 2, cerrado: 3 }

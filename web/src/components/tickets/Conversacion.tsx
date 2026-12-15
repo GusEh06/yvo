@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { Ticket } from '@/contrato/tipos'
 import { cn } from '@/lib/utils'
-import { cuando, esDeSoporte, validarMensaje } from '@/tickets/reglas'
+import { cuando, rotuloDeAutor, validarMensaje } from '@/tickets/reglas'
 
 type Props = {
   ticket: Ticket
@@ -57,11 +57,9 @@ export function Conversacion({ ticket, soporte, yoId, etiqueta, pista, puedeEscr
     <div>
       <ol className="space-y-6" aria-label="Conversación">
         {ticket.mensajes.map((item) => {
-          const deSoporte = esDeSoporte(ticket, item)
-          const mio = yoId ? item.autor.id === yoId : !soporte && !deSoporte
-          const nombre = mio ? 'Tú' : deSoporte ? item.autor.nombre + ' · Soporte' : item.autor.nombre
+          const { nombre, equipo } = rotuloDeAutor({ autor: item.autor, abiertoPorId: ticket.abierto_por.id, yoId, soporteMira: soporte })
           return (
-            <li key={item.id} className={cn('border-l-4 pl-4', deSoporte ? 'border-jade' : 'border-border')}>
+            <li key={item.id} className={cn('border-l-4 pl-4', equipo ? 'border-jade' : 'border-border')}>
               <p className="flex flex-wrap items-baseline gap-x-3">
                 <span className="text-lg font-medium">{nombre}</span>
                 <time dateTime={item.creado_en} className="text-base text-muted-foreground">

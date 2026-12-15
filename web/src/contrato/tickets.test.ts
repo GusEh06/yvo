@@ -16,7 +16,7 @@ import {
 } from '@/contrato/tickets'
 import { entrarMesa } from '@/session/mesa'
 
-const CLAVE = 'yvo.contrato.tickets.v2'
+const CLAVE = 'yvo.contrato.tickets.v3'
 const memory = new Map<string, string>()
 
 function installStorage() {

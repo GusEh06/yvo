@@ -5,6 +5,7 @@ import type {
   FiltroTickets,
   MensajeTicket,
   PedirAyuda,
+  AutorTicket,
   PersonaTicket,
   Ticket,
 } from '@/contrato/tipos'
@@ -36,7 +37,7 @@ const PERSONAL: Record<string, PersonaTicket> = {
   [ADMIN.id]: { id: ADMIN.id, nombre: ADMIN.nombre },
 }
 
-const CLAVE = 'yvo.contrato.tickets.v2'
+const CLAVE = 'yvo.contrato.tickets.v3'
 
 type Base = { tickets: Ticket[] }
 
@@ -66,8 +67,13 @@ function persona(actor: Actor): PersonaTicket {
   return { id: actor.id, nombre: actor.nombre }
 }
 
-function mensaje(autor: Actor, cuerpo: string, minutos: number): MensajeTicket {
-  return { id: id('msg'), autor: persona(autor), cuerpo, creado_en: haceMinutos(minutos) }
+/** El autor de un mensaje lleva su rol, como en specs/api.md; abierto_por y asignado_a no. */
+function autorDe(actor: Actor): AutorTicket {
+  return { id: actor.id, nombre: actor.nombre, rol: actor.rol }
+}
+
+function mensaje(quien: Actor, cuerpo: string, minutos: number): MensajeTicket {
+  return { id: id('msg'), autor: autorDe(quien), cuerpo, creado_en: haceMinutos(minutos) }
 }
 
 function sembrar(): Base {
@@ -125,6 +131,7 @@ function sembrar(): Base {
 function cargar(): Base {
   try {
     localStorage.removeItem('yvo.contrato.tickets.v1')
+    localStorage.removeItem('yvo.contrato.tickets.v2')
   } catch {
     /* sin almacenamiento */
   }
@@ -224,7 +231,7 @@ export function pedirAyuda(actor: Actor, envioId: string, ayuda: PedirAyuda): Ti
     prioridad: 'normal',
     abierto_por: persona(actor),
     asignado_a: null,
-    mensajes: [{ id: id('msg'), autor: persona(actor), cuerpo: texto.valor, creado_en: momento }],
+    mensajes: [{ id: id('msg'), autor: autorDe(actor), cuerpo: texto.valor, creado_en: momento }],
     creado_en: momento,
     actualizado_en: momento,
   }
@@ -246,7 +253,7 @@ export function escribirEnTicket(actor: Actor, ticketId: string, cuerpo: string)
     throw new ApiError('TRANSICION_INVALIDA: este ticket está cerrado.')
   }
   const momento = ahoraIso()
-  ticket.mensajes.push({ id: id('msg'), autor: persona(actor), cuerpo: texto.valor, creado_en: momento })
+  ticket.mensajes.push({ id: id('msg'), autor: autorDe(actor), cuerpo: texto.valor, creado_en: momento })
   ticket.estado = estadoTrasMensaje({
     estado: ticket.estado,
     esSoporte,
