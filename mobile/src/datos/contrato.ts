@@ -1,7 +1,9 @@
 import type {
+  Cotizacion,
   EntradaUbicacion,
   Envio,
   NuevoEnvio,
+  PedidoCotizacion,
   RastreoPublico,
   ResultadoUbicacion,
   Rol,
@@ -29,6 +31,7 @@ export interface ClienteYvo {
   obtenerEnvio(id: string): Promise<Envio>;
   seguimiento(id: string): Promise<Seguimiento>;
   rastreo(token: string): Promise<RastreoPublico>;
+  cotizar(pedido: PedidoCotizacion): Promise<Cotizacion>;
   crearEnvio(datos: NuevoEnvio): Promise<Envio>;
   aceptarTarea(id: string): Promise<Envio>;
   confirmarRecogida(id: string, fotoUri: string, punto?: PuntoFoto): Promise<Envio>;
