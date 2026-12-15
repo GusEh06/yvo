@@ -46,10 +46,11 @@ Demo lista
 Cuentas de demo (contraseña clave-demo-123):
   persona     maria@ejemplo.pa
   negocio     ana@ferreteriaelpuente.pa
-  repartidor  jose.mendoza@yvo.pa
+  repartidor  ricardo.vega@yvo.pa  (lleva YVO-4K7M)
+  repartidor  jose.mendoza@yvo.pa  (libre, para el simulador)
   soporte     carla@yvo.pa
   admin       admin@yvo.pa
-Envío de demo YVO-4K7M (en camino, PIN 4821).
+Envío de demo YVO-4K7M: en camino con Ricardo Vega, PIN 4821.
 EOF
 
 if [ "$movil" = 1 ]; then

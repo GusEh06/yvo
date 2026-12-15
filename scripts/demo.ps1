@@ -53,10 +53,11 @@ Write-Host ''
 Write-Host 'Cuentas de demo (contraseña clave-demo-123):'
 Write-Host '  persona     maria@ejemplo.pa'
 Write-Host '  negocio     ana@ferreteriaelpuente.pa'
-Write-Host '  repartidor  jose.mendoza@yvo.pa'
+Write-Host '  repartidor  ricardo.vega@yvo.pa  (lleva YVO-4K7M)'
+Write-Host '  repartidor  jose.mendoza@yvo.pa  (libre, para el simulador)'
 Write-Host '  soporte     carla@yvo.pa'
 Write-Host '  admin       admin@yvo.pa'
-Write-Host 'Envío de demo YVO-4K7M (en camino, PIN 4821).'
+Write-Host 'Envío de demo YVO-4K7M: en camino con Ricardo Vega, PIN 4821.'
 
 if ($Movil) {
   if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { Falla 'Para -Movil hace falta Node.js (npx).' }
