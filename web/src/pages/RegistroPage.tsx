@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
-import { textoDeError } from '@/api/errors'
 import type { Stop } from '@/api/types'
 import { useApi } from '@/components/api/ApiProvider'
 import { PlaceField } from '@/components/places/PlaceField'
@@ -14,6 +13,7 @@ import { formatPhone } from '@/lib/format'
 import { destinoTrasEntrar, rutaSegura } from '@/session/roles'
 import {
   MIN_CONTRASENA,
+  erroresDeApi,
   VALORES_VACIOS,
   validarRegistro,
   type CampoRegistro,
@@ -44,10 +44,12 @@ export function RegistroPage() {
   const [error, setError] = useState<string | null>(null)
   const [pendiente, setPendiente] = useState(false)
   const errorRef = useRef<HTMLParagraphElement>(null)
+  // Si el API marcó campos, el foco va al primero y el aviso general solo se anuncia.
+  const foco = useRef<'aviso' | 'campo'>('aviso')
   const esNegocio = valores.tipo === 'negocio'
 
   useEffect(() => {
-    if (error) errorRef.current?.focus()
+    if (error && foco.current === 'aviso') errorRef.current?.focus()
   }, [error])
 
   if (usuario) return <Navigate to={destinoTrasEntrar(usuario.rol, volver)} replace />
@@ -56,6 +58,8 @@ export function RegistroPage() {
 
   function cambiar<K extends keyof ValoresRegistro>(campo: K, valor: ValoresRegistro[K]) {
     setValores((actual) => ({ ...actual, [campo]: valor }))
+    // Cuando arreglas el último campo que marcó el API, el aviso de «revisa los campos» ya no hace falta.
+    if (foco.current === 'campo' && campo in errores && Object.keys(errores).length === 1) setError(null)
     setErrores((actual) => {
       if (!(campo in actual)) return actual
       const siguiente = { ...actual }
@@ -94,7 +98,12 @@ export function RegistroPage() {
     try {
       entrar(await api.registrar(resultado.pedido))
     } catch (reason) {
-      setError(textoDeError(reason, 'No pudimos crear tu cuenta. Inténtalo otra vez.'))
+      // 422 con detalles.campos y 409 (correo o celular repetido) se marcan en su campo.
+      const delApi = erroresDeApi(reason, valores.tipo)
+      foco.current = delApi.primero ? 'campo' : 'aviso'
+      setErrores(delApi.errores)
+      setError(delApi.general)
+      if (delApi.primero) document.getElementById(idDe(delApi.primero))?.focus()
     } finally {
       setPendiente(false)
     }
@@ -269,3 +278,4 @@ export function RegistroPage() {
     </div>
   )
 }
+
