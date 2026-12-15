@@ -59,6 +59,7 @@ export function fraseDeCuenta(usuario: Pick<Usuario, 'rol' | 'estado' | 'creado_
   const desde = fechaCorta(usuario.creado_en)
   const estado = usuario.estado as EstadoCuenta | string
   if (estado === 'pendiente') return `Se registró el ${desde} y espera tu visto bueno.`
+  if (estado === 'suspendido') return `Cuenta suspendida. Se registró el ${desde}.`
   return usuario.rol === 'repartidor' ? `Recibe ofertas. Se registró el ${desde}.` : `Se registró el ${desde}.`
 }
 

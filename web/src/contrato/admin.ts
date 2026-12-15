@@ -1,7 +1,10 @@
 import type { EstadoOperativo, RolUsuario } from '@/contrato/tipos'
 
-/** `estado` de la cuenta en specs/data-model.md. */
-export type EstadoCuenta = 'activo' | 'pendiente'
+/**
+ * `estado` de la cuenta, igual que en specs/data-model.md (tabla usuarios). La web solo
+ * muestra `suspendido`: no hay acción para suspender ni para reactivar.
+ */
+export type EstadoCuenta = 'activo' | 'pendiente' | 'suspendido'
 
 /** Filtros de GET /admin/usuarios. */
 export type FiltroUsuarios = {

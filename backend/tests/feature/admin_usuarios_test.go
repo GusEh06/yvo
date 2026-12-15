@@ -393,3 +393,20 @@ func (s *ShipmentSuite) TestAdminAprobarRepartidorErrores() {
 	s.Equal("pendiente", s.scalar(`SELECT estado FROM usuarios WHERE id = $1`, pendiente))
 	s.Equal("pendiente", s.scalar(`SELECT estado_operativo FROM repartidores WHERE usuario_id = $1`, pendiente))
 }
+
+// Un usuario con rol repartidor sin perfil en repartidores no se aprueba a medias:
+// 409 TRANSICION_INVALIDA y la cuenta sigue pendiente (la transacción se deshace).
+func (s *ShipmentSuite) TestAdminAprobarRepartidorSinPerfil() {
+	s.limpiarCuentasDePrueba()
+	defer s.limpiarCuentasDePrueba()
+	huerfano := s.repartidorPendiente("sinperfil")
+	s.exec(`DELETE FROM repartidores WHERE usuario_id = $1`, huerfano)
+
+	status, body := s.adminLlama(http.MethodPatch, "/api/v1/admin/repartidores/"+huerfano, map[string]any{"estado": "activo", "estado_operativo": "disponible"})
+	s.Equal(http.StatusConflict, status, body)
+	s.Equal("TRANSICION_INVALIDA", envCodigo(body))
+	detalles := body["error"].(map[string]any)["detalles"].(map[string]any)
+	s.Equal("pendiente", detalles["desde"])
+	s.Equal("activo", detalles["hacia"])
+	s.Equal("pendiente", s.scalar(`SELECT estado FROM usuarios WHERE id = $1`, huerfano))
+}
