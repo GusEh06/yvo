@@ -229,7 +229,7 @@ describe('cliente HTTP', () => {
     });
 
     await api.listarEnvios();
-    const lista = llamadas.find((llamada) => llamada.url.endsWith('/api/v1/envios'));
+    const lista = llamadas.find((llamada) => new URL(llamada.url).pathname === '/api/v1/envios');
     expect((lista?.init?.headers as Record<string, string>).Authorization).toBe('Bearer jwt-demo');
 
     await api.salir();

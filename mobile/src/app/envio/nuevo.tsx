@@ -2,7 +2,7 @@ import { Boton } from '@/componentes/Boton';
 import { Acento } from '@/componentes/Estados';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
-import { cliente, ErrorYvo, type Cotizacion, type Direccion, type TamanoPaquete } from '@/datos';
+import { cliente, ErrorYvo, usarMocks, type Cotizacion, type Direccion, type TamanoPaquete } from '@/datos';
 import { useSesion } from '@/datos/hooks';
 import { lugares } from '@/datos/lugares';
 import { validarAlta } from '@/lib/envio';
@@ -82,7 +82,16 @@ export default function NuevoEnvio() {
     setFallo(null);
     try {
       const envio = await cliente.crearEnvio({ ...alta.envio, cotizacion_id: cotizacion.id });
-      router.replace({ pathname: '/seguimiento/[id]', params: { id: envio.id } });
+      if (usarMocks()) {
+        router.replace({ pathname: '/seguimiento/[id]', params: { id: envio.id } });
+        return;
+      }
+      // Con el API real el envío sale a buscar repartidor al confirmarlo, y el PIN se muestra una sola vez.
+      const confirmado = await cliente.confirmarEnvio(envio.id);
+      router.replace({
+        pathname: '/seguimiento/[id]',
+        params: confirmado.pin ? { id: envio.id, pin: confirmado.pin } : { id: envio.id },
+      });
     } catch (error) {
       setFallo(error instanceof ErrorYvo ? error.message : 'No pude crear el envío. Inténtalo otra vez.');
       setCargando(null);

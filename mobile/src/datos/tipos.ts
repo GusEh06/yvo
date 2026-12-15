@@ -164,6 +164,12 @@ export type ResultadoUbicacion = {
   ubicacion: Ubicacion | null;
 };
 
+/** Lo que devuelve confirmar un envío: el PIN viaja una sola vez. */
+export type ResultadoConfirmacion = {
+  envio: Envio;
+  pin: string | null;
+};
+
 export type EstadoCarga = 'cargando' | 'listo' | 'error';
 
 export type CodigoError =
@@ -173,12 +179,21 @@ export type CodigoError =
   | 'datos'
   | 'red'
   | 'sesion'
-  | 'servidor';
+  | 'servidor'
+  | 'prohibido'
+  | 'limite'
+  | 'cotizacion'
+  | 'pago';
 
 export class ErrorYvo extends Error {
   codigo: CodigoError;
   bloqueado = false;
   intentosRestantes?: number;
+  /** `codigo` del sobre de error del API (por ejemplo `PIN_INVALIDO`), o `SIN_CONEXION`. */
+  codigoApi?: string;
+  /** Estado HTTP, si el servidor llegó a responder. */
+  estado?: number;
+  detalles?: unknown;
 
   constructor(codigo: CodigoError, mensaje: string) {
     super(mensaje);

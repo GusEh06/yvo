@@ -51,6 +51,29 @@ describe('mock alineado a docs/mocks', () => {
     expect(deJose.some((envio) => envio.estado !== 'entregado')).toBe(false);
   });
 
+  it('la sesión muestra la placa de cada repartidor', async () => {
+    expect((await crearMock().entrar('repartidor')).detalle).toBe('Moto · M246801');
+    expect((await crearMock({ repartidor: 'jose' }).entrar('repartidor')).detalle).toBe('Moto · M123456');
+  });
+
+  it('confirmar un envío cotizado lo deja confirmado y entrega el PIN', async () => {
+    const api = crearMock();
+    await api.entrar('persona');
+    const creado = await api.crearEnvio({
+      contenido: 'Paquete',
+      destinatario_nombre: 'Luis Gómez',
+      destinatario_telefono: '+50760003333',
+      notas: 'Calle 50',
+    });
+    // Un borrador no se confirma: primero lleva cotización.
+    expect(await codigo(() => api.confirmarEnvio(creado.id))).toBe('estado_invalido');
+    const cotizado = enviosDeMocks.find((envio) => envio.codigo === 'YVO-2B9Q')!;
+    expect(cotizado.estado).toBe('cotizado');
+    const resultado = await api.confirmarEnvio(cotizado.id);
+    expect(resultado.envio.estado).toBe('confirmado');
+    expect(resultado.pin).toMatch(/^\d{4}$/);
+  });
+
   it('el rastreo público de YVO-4K7M nombra a Ricardo', async () => {
     const api = crearMock();
     const token = enviosDeMocks.find((envio) => envio.codigo === 'YVO-4K7M')!.token_rastreo!;
