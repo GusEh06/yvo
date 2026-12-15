@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../tokens/yvo-tokens.css">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:390px;height:780px;overflow:hidden}
+body{position:relative;font-family:var(--font-sans);background:var(--background);color:var(--foreground);--land:#FBE6EE;--block:#F6D7E3;--road:#FFFFFF;--road2:#FDF0F5;--water:#CDEEEA;--rest:#F183B2;--sheet:#FFFFFF;--hair:#F3D3E1;--muted:#756176;--brand:#E8317F;--act:#CC2C73;--actfg:#fff;--link:#AF2867;--off:#E4B7CB;--okt:#0A6A60}
+body.dark{--land:#101B36;--block:#0D1630;--road:#233360;--road2:#1A284C;--water:#0E3C47;--rest:#8A3C66;--sheet:#121B31;--hair:#26334F;--muted:#A4B0C8;--brand:#FF5C9E;--act:#FF5C9E;--actfg:#0B1224;--link:#FF8DBB;--off:#3A4A72;--okt:#5FD8CB;--background:#0B1224;--foreground:#FFF4F7}
+#map{position:absolute;left:0;top:0;width:390px;height:430px}
+.sheet{position:absolute;left:0;right:0;top:392px;bottom:0;background:var(--sheet);border-radius:22px 22px 0 0;padding:20px 24px 0;box-shadow:0 -16px 40px -22px rgba(204,44,115,.4)}
+body.dark .sheet{box-shadow:0 -16px 40px -22px rgba(0,0,0,.8)}
+.from{font-size:14px;color:var(--muted)}.from b{color:var(--foreground);font-weight:600}
+h1{font-family:var(--font-display);font-weight:700;font-size:28px;line-height:1.05;letter-spacing:-.025em;margin-top:6px;font-variation-settings:"opsz" 60}
+.sub{margin-top:6px;font-size:15px;line-height:1.35;color:var(--muted);max-width:330px}.sub b{color:var(--foreground);font-family:var(--font-mono);font-weight:500;font-size:15px}
+.tl{margin-top:16px;position:relative}
+.ev{display:grid;grid-template-columns:46px 1fr;gap:0 14px;padding:0 0 9px 0;position:relative;font-size:14px;line-height:1.3}
+.ev .t{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);padding-top:1px;text-align:right}
+.ev .x{position:relative;padding-left:20px}
+.ev .x:before{content:"";position:absolute;left:0;top:5px;width:8px;height:8px;border-radius:9px;background:var(--dot,var(--brand))}
+.ev:not(:last-child) .x:after{content:"";position:absolute;left:3.25px;top:16px;bottom:-9px;width:1.5px;background:var(--line,var(--brand))}
+.ev.next{color:var(--muted)}.ev.next .x:before{background:transparent;box-shadow:inset 0 0 0 1.8px var(--off)}
+.ev.next .x:after{background:repeating-linear-gradient(var(--off) 0 3px,transparent 3px 6px)!important}
+.who{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;padding-top:13px;border-top:1px solid var(--hair);font-size:15px}
+.who span{color:var(--muted);font-size:13.5px}.who a{color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.btn{display:block;margin-top:12px;border-radius:12px;background:var(--act);color:var(--actfg);text-align:center;font:600 16px var(--font-sans);padding:13px}
+.sign{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+</style></head><body>
+<svg id="map" viewBox="0 0 390 430"></svg>
+<div class="sheet">
+ <div class="from"><b>Casa Maruja</b> te manda un paquete</div>
+ <h1 id="h"></h1><div class="sub" id="s"></div>
+ <div class="tl" id="tl"></div>
+ <div class="who"><div>Marisol <span>· va en moto</span></div><a>Escribirle</a></div>
+ <div class="btn">Compartir este enlace</div>
+ <div class="sign"><img id="logo" height="15"><span>Seguimiento en vivo, sin descargar nada</span></div>
+</div>
+<script>
+const q=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+const T=parseFloat(q.t||"1"); const DARK=q.theme==="dark"; if(DARK)document.body.classList.add("dark");
+document.getElementById("logo").src=DARK?"../logo/yvo-d-wordmark-dark.svg":"../logo/yvo-d-wordmark.svg";
+const map=document.getElementById("map");
+const route="M58 330 C112 330 112 250 176 244 S246 196 262 152 S300 112 322 98";
+map.innerHTML=
+'<rect width="390" height="430" fill="var(--land)"/>'+
+'<path d="M0 312 C40 282 70 362 120 382 S60 430 0 430Z" fill="var(--water)"/>'+
+[[0,50,150,120],[170,20,110,90],[300,60,90,150],[20,190,120,110],[200,290,160,100],[320,220,70,120]].map(b=>'<rect x="'+b[0]+'" y="'+b[1]+'" width="'+b[2]+'" height="'+b[3]+'" rx="10" fill="var(--block)" opacity=".75"/>').join("")+
+'<g fill="none" stroke="var(--road)" stroke-linecap="round"><path d="M-10 176 L400 136" stroke-width="12"/><path d="M-10 256 L400 236" stroke-width="9"/><path d="M150 -10 L170 440" stroke-width="12"/><path d="M290 -10 L270 440" stroke-width="9"/><path d="M60 -10 C80 110 40 210 90 440" stroke-width="7"/><path d="M-10 90 L400 70" stroke-width="7"/><path d="M200 366 L400 316" stroke-width="8"/><path d="M230 -10 L350 290" stroke-width="6"/></g>'+
+'<path id="rest" d="'+route+'" fill="none" stroke="var(--rest)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11"/>'+
+'<path id="done" d="'+route+'" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round"/>'+
+'<circle cx="58" cy="330" r="8" fill="#FF9A3D" stroke="var(--land)" stroke-width="3"/>'+
+'<g id="dest"><path d="M310 100 L322 88 L334 100 V112 H310Z" fill="'+(DARK?"#FFF4F7":"#2A1230")+'" stroke="var(--land)" stroke-width="3" stroke-linejoin="round"/></g>'+
+'<g id="halos"><circle id="r1" fill="none" stroke="var(--brand)" stroke-width="2.5"/><circle id="r2" fill="none" stroke="var(--brand)" stroke-width="2.5"/><circle id="burst" fill="none" stroke="#14B8A6" stroke-width="3.5"/></g>'+
+'<g id="ch"></g>';
+const path=document.getElementById("rest");const L=path.getTotalLength();
+const done=document.getElementById("done");
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, out=t=>t>=1?1:1-Math.pow(2,-10*t), cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const pop=t=>{t=cl(t);return 1+.35*Math.sin(t*Math.PI)};
+const P_END=2.9,P1=1.8;
+function bodyPath(th){const r=54,d=104,t=th,a=Math.acos(r/d);const f=(R,ang)=>[100+R*Math.cos(ang),100+R*Math.sin(ang)];const T=f(d,t),P1=f(r,t+a),P2=f(r,t-a);return 'M'+T+' L'+P1+' A'+r+' '+r+' 0 1 1 '+P2+' Z'}
+function blink(t){let m=1;for(const b of [0.8,2.15,3.6]){const d=Math.abs(t-b);if(d<.1)m=Math.min(m,.08+.92*(d/.1))}return m}
+function render(t){
+ const p=0.14+0.86*ease(cl(t/P_END));
+ const pt=path.getPointAtLength(L*p), pt2=path.getPointAtLength(Math.min(L,L*p+6));
+ const th=Math.atan2(pt2.y-pt.y,pt2.x-pt.x);
+ done.setAttribute("stroke-dasharray",(L*p)+" "+L);
+ const phase=t>=P_END?2:(t>=P1?1:0); const start=[0,P1,P_END][phase];
+ const e=phase===0?1:out(cl((t-start)/.32));
+ const mins=Math.max(2,Math.round(12*(1-p)/0.86));
+ const H=["Tu paquete va en camino","Ya casi, Marisol llega","¡Entregado!"][phase];
+ const S=["Marisol llega en unos <b>"+mins+" min</b>. Puedes cerrar esto, el enlace sigue vivo.","Menos de <b>2 min</b>. Ten a la mano a quien reciba.","Llegó a las <b>3:42 p. m.</b> a manos de Carlos. Gracias por esperar."][phase];
+ const h=document.getElementById("h"),s=document.getElementById("s");h.innerHTML=H;s.innerHTML=S;
+ for(const el of [h,s]){el.style.opacity=e;el.style.transform="translateY("+((1-e)*10)+"px)"}
+ // personaje
+ const sc=(phase===2?pop((t-P_END)/.4):1)*0.34;
+ const body=phase===2?"#14B8A6":"var(--brand)"; const pupil=DARK?"#0B1224":"#2A1230";
+ const gz=Math.cos(th)*4, gy=Math.sin(th)*4; let gx=gz,gyy=gy;
+ if(t>1.05&&t<1.55){const k=Math.sin((t-1.05)/.5*Math.PI);gx=gz*(1-k)+(-9)*k;gyy=gy*(1-k)+2*k}
+ const ex=100+6*Math.cos(th), ey=100+6*Math.sin(th)-2, by=blink(t);
+ let eyes='';
+ if(phase===2){for(const dx of [-20,20]){const cx=ex+dx;eyes+='<path d="M'+(cx-14)+' '+(ey+6)+' Q'+cx+' '+(ey-16)+' '+(cx+14)+' '+(ey+6)+'" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'}}
+ else{for(const dx of [-20,20]){const cx=ex+dx;eyes+='<g transform="translate('+cx+' '+ey+') scale(1 '+by+')"><ellipse rx="15" ry="20" fill="#fff"/><clipPath id="c'+(dx>0?1:0)+'"><ellipse rx="15" ry="20"/></clipPath><g clip-path="url(#c'+(dx>0?1:0)+')"><circle cx="'+gx+'" cy="'+gyy+'" r="8.5" fill="'+pupil+'"/></g></g>'}}
+ document.getElementById("ch").setAttribute("transform","translate("+pt.x+" "+pt.y+") scale("+sc+") translate(-100 -100)");
+ document.getElementById("ch").innerHTML='<path d="'+bodyPath(th)+'" fill="'+body+'" stroke="'+body+'" stroke-width="16" stroke-linejoin="round"/>'+eyes;
+ for(const id of ["r1","r2","burst"]){const c=document.getElementById(id);c.setAttribute("cx",pt.x);c.setAttribute("cy",pt.y)}
+ const ring=(id,k)=>{const r=document.getElementById(id);r.setAttribute("r",16+36*out(k));r.setAttribute("opacity",phase===2?0:.55*(1-cl(k/.85)))};
+ ring("r1",(t%2.4)/2.4);ring("r2",((t+.8)%2.4)/2.4);
+ const kb=cl((t-P_END)/.7);const b=document.getElementById("burst");b.setAttribute("r",16+46*out(kb));b.setAttribute("opacity",phase===2?.7*(1-kb):0);
+ document.getElementById("dest").setAttribute("opacity",phase===2?0:1);
+ // línea de tiempo
+ const ev=[["3:10","Recogido en Av. Balboa",0],["3:18","Salió a la ruta",0],phase===2?["3:42","Entregado en Costa del Este",3]:["~3:42","Llega a Costa del Este",1]];
+ document.getElementById("tl").innerHTML=ev.map((x,i)=>{const nx=x[2]===1;const dot=x[2]===3?"#14B8A6":"var(--brand)";return '<div class="ev'+(nx?' next':'')+'" style="--dot:'+dot+';--line:'+(i===1&&phase<2?'var(--off)':'var(--brand)')+'"><div class="t">'+x[0]+'</div><div class="x">'+x[1]+'</div></div>'}).join("");
+}
+render(T);
+</script></body></html>

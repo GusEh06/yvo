@@ -1,0 +1,39 @@
+{
+  "datos": {
+    "moneda": "PAB",
+    "simbolo": "B/.",
+    "mapa": {
+      "proveedor": "mock",
+      "map_id": null,
+      "usa_datos_ejemplo": true
+    },
+    "pagos": {
+      "proveedor": "mock",
+      "clave_publicable": null
+    },
+    "cobertura_km_max": "15.000",
+    "km_cerca": "0.400",
+    "tamanos": [
+      {
+        "valor": "sobre",
+        "etiqueta": "Sobre",
+        "multiplicador": "1.00"
+      },
+      {
+        "valor": "pequeno",
+        "etiqueta": "Pequeño",
+        "multiplicador": "1.20"
+      },
+      {
+        "valor": "mediano",
+        "etiqueta": "Mediano",
+        "multiplicador": "1.50"
+      },
+      {
+        "valor": "grande",
+        "etiqueta": "Grande",
+        "multiplicador": "2.00"
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "tipo": "conexion.lista",
+    "canal": null,
+    "ocurrido_en": "2026-12-15T14:24:00-05:00",
+    "datos": {
+      "servicio": "yvo-api"
+    }
+  },
+  {
+    "tipo": "suscripcion.ok",
+    "canal": "rastreo.trk_K7mQ2pL9xW4nR8sT1aB3cD",
+    "ocurrido_en": "2026-12-15T14:24:01-05:00",
+    "datos": {
+      "canal": "rastreo.trk_K7mQ2pL9xW4nR8sT1aB3cD"
+    }
+  },
+  {
+    "tipo": "envio.ubicacion",
+    "canal": "rastreo.trk_K7mQ2pL9xW4nR8sT1aB3cD",
+    "ocurrido_en": "2026-12-15T14:24:00-05:00",
+    "datos": {
+      "lat": 8.9748,
+      "lng": -79.5382,
+      "rumbo": 200.0,
+      "velocidad_kmh": 28.0,
+      "registrado_en": "2026-12-15T14:24:00-05:00"
+    }
+  },
+  {
+    "tipo": "envio.estado",
+    "canal": "rastreo.trk_K7mQ2pL9xW4nR8sT1aB3cD",
+    "ocurrido_en": "2026-12-15T14:19:00-05:00",
+    "datos": {
+      "codigo": "YVO-4K7M",
+      "estado": "en_camino",
+      "fase_mapa": "en_camino",
+      "estado_texto": "José va en camino a Casco Antiguo."
+    }
+  },
+  {
+    "tipo": "repartidor.oferta",
+    "canal": "repartidor.a1000004-0000-4000-8000-000000000004",
+    "ocurrido_en": "2026-12-15T14:06:00-05:00",
+    "datos": {
+      "envio_id": "f6000001-0000-4000-8000-000000000001",
+      "codigo": "YVO-4K7M",
+      "expira_en": "2026-12-15T14:09:00-05:00"
+    }
+  },
+  {
+    "tipo": "ticket.creado",
+    "canal": "soporte",
+    "ocurrido_en": "2026-12-15T14:30:00-05:00",
+    "datos": {
+      "id": "77000001-0000-4000-8000-000000000001",
+      "envio_id": "f6000001-0000-4000-8000-000000000001",
+      "estado": "abierto",
+      "categoria": "donde_esta"
+    }
+  }
+]

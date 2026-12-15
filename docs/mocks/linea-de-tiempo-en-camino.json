@@ -1,0 +1,60 @@
+{
+  "datos": [
+    {
+      "id": "1",
+      "tipo": "cotizado",
+      "mensaje": "La tarifa quedó en B/. 8.25.",
+      "publico": true,
+      "actor_rol": "negocio",
+      "ocurrido_en": "2026-12-15T14:02:00-05:00",
+      "metadatos": {}
+    },
+    {
+      "id": "2",
+      "tipo": "confirmado",
+      "mensaje": "Estamos buscando un repartidor.",
+      "publico": true,
+      "actor_rol": "negocio",
+      "ocurrido_en": "2026-12-15T14:05:00-05:00",
+      "metadatos": {}
+    },
+    {
+      "id": "3",
+      "tipo": "asignado",
+      "mensaje": "Le ofrecimos el envío a José.",
+      "publico": true,
+      "actor_rol": "sistema",
+      "ocurrido_en": "2026-12-15T14:06:00-05:00",
+      "metadatos": {
+        "modo": "automatico"
+      }
+    },
+    {
+      "id": "4",
+      "tipo": "aceptado",
+      "mensaje": "José va hacia el punto de recogida.",
+      "publico": true,
+      "actor_rol": "repartidor",
+      "ocurrido_en": "2026-12-15T14:07:00-05:00",
+      "metadatos": {}
+    },
+    {
+      "id": "5",
+      "tipo": "recogido",
+      "mensaje": "José ya recogió el paquete.",
+      "publico": true,
+      "actor_rol": "repartidor",
+      "ocurrido_en": "2026-12-15T14:18:00-05:00",
+      "metadatos": {}
+    },
+    {
+      "id": "6",
+      "tipo": "en_camino",
+      "mensaje": "José va en camino a Casco Antiguo.",
+      "publico": true,
+      "actor_rol": "repartidor",
+      "ocurrido_en": "2026-12-15T14:19:00-05:00",
+      "metadatos": {}
+    }
+  ]
+}

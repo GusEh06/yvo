@@ -1,0 +1,51 @@
+<!doctype html><meta charset=utf-8><link rel="stylesheet" href="../tokens/yvo-tokens.css"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:var(--font-sans);background:var(--background);color:var(--foreground);padding:36px 72px;position:relative;--hair:#F3D3E1;--blk:#E8317F;--proj:#F183B2;--link:#CC2C73;--okt:#0A6A60;--go:#CC2C73;--muted:#756176;--soft:#FDEAF2}
+body.dark{--background:#0B1224;--foreground:#FFF4F7;--hair:#26334F;--blk:#FF5C9E;--proj:#6B7DA3;--link:#FF8DBB;--okt:#5FD8CB;--go:#FF8DBB;--muted:#A4B0C8;--soft:#121B31}
+nav{display:flex;align-items:center;gap:36px;height:48px}
+nav img{height:34px;margin-right:30px}
+nav a{font-size:16px;color:var(--muted);padding:6px 0}nav a.on{color:var(--foreground);font-weight:600;box-shadow:inset 0 -2px 0 var(--blk)}
+nav .biz{margin-left:auto;font-size:15px;color:var(--muted)}nav .biz b{color:var(--foreground)}
+.day{margin-top:44px;font-size:17px;color:var(--muted)}
+h1{font-family:var(--font-display);font-weight:800;font-size:68px;line-height:1;letter-spacing:-.035em;margin-top:8px;max-width:1100px;font-variation-settings:"opsz" 96}
+h1 em{font-style:normal;color:var(--link)}
+.lede{margin-top:16px;font-size:21px;color:var(--muted);max-width:760px;line-height:1.4}.lede b{color:var(--foreground);font-weight:600}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:80px;margin-top:40px}
+h2{font-family:var(--font-display);font-weight:700;font-size:24px;letter-spacing:-.015em}
+.hint{font-size:15px;color:var(--muted);margin-top:4px}
+.chart{display:flex;align-items:flex-end;gap:7px;margin-top:22px;height:196px;border-bottom:1.5px solid var(--hair)}
+.c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1;height:100%;position:relative}
+.st{display:flex;flex-direction:column-reverse;gap:3px;width:100%;padding-bottom:6px}
+.st i{display:block;height:22px;border-radius:4px}
+.st i.b{background:var(--blk)}.st i.p{box-shadow:inset 0 0 0 1.5px var(--proj);opacity:.8;background:transparent}
+.d{position:absolute;bottom:-26px;font:500 12.5px var(--font-mono);color:var(--muted)}.d.w{opacity:.55}
+.mid{position:absolute;left:calc(14/31*100% - 1px);top:-8px;bottom:-30px;border-left:1.5px dashed var(--hair)}
+.leg{display:flex;gap:26px;margin-top:44px;font-size:14.5px;color:var(--muted)}
+.leg span:before{content:"";display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:var(--blk)}
+.leg span.p:before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--proj)}
+.calc{margin-top:26px;padding-top:20px;border-top:1px solid var(--hair);font-size:18px;line-height:1.5;max-width:700px}.calc b{font-family:var(--font-mono);font-weight:500;color:var(--link)}
+.r{display:grid;grid-template-columns:96px 1fr 96px 92px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--hair);font-size:17px}
+.r:first-of-type{margin-top:12px;border-top:1px solid var(--hair)}
+.tm{font:500 14px var(--font-mono);color:var(--muted)}.dst em{font-style:normal;color:var(--muted);font-size:14.5px;margin-left:10px}
+.s{font-weight:600;font-size:15px}.s.go{color:var(--go)}.s.ok{color:var(--okt)}
+.pr{font:500 14.5px var(--font-mono);text-align:right}
+.tot{display:flex;justify-content:space-between;padding-top:14px;font-size:17px}.tot b{font:500 20px var(--font-mono)}
+.fix{margin-top:22px;font-size:15.5px;line-height:1.45;color:var(--muted)}
+.fix b{color:var(--foreground)}
+.mono{font-family:var(--font-mono)}
+</style><body class="">
+<nav><img src="../logo/yvo-d-wordmark.svg"><a class="on">Resumen</a><a>Envíos</a><a>Facturas</a><a>Equipo</a><span class="biz"><b>Casa Maruja</b> · pastelería, Costa del Este</span></nav>
+<div class="day">Lunes 14 de diciembre</div>
+<h1>Este mes llevas <em>B/. 234.00</em> en 52&nbsp;envíos.</h1>
+<div class="lede">Cada envío cuesta <b>B/. 4.50</b>. Hoy, mañana y el 31 de diciembre. Por eso puedes hacer la cuenta de memoria.</div>
+<div class="cols"><div>
+<h2>Cada cuadrito es un envío de B/. 4.50</h2><div class="hint">Del 1 al 14 de diciembre, lo que ya mandaste. Del 15 al 31, lo que llevarías al mismo ritmo.</div>
+<div class="chart"><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">1</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">2</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">3</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">4</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i></div><span class="d">5</span></div><div class="c"><div class="st"></div><span class="d w">6</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d w">7</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">8</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">9</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">10</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d">11</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i></div><span class="d">12</span></div><div class="c"><div class="st"></div><span class="d w">13</span></div><div class="c"><div class="st"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div><span class="d w">14</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">15</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">16</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">17</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">18</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i></div><span class="d">19</span></div><div class="c fut"><div class="st"></div><span class="d w">20</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d w">21</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">22</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">23</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">24</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">25</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i></div><span class="d">26</span></div><div class="c fut"><div class="st"></div><span class="d w">27</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d w">28</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">29</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">30</span></div><div class="c fut"><div class="st"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></div><span class="d">31</span></div></div>
+<div class="leg"><span>Enviado</span><span class="p">Previsto al ritmo de estas dos semanas</span></div>
+<div class="calc">Al ritmo de estas dos semanas cerrarías diciembre en unos <b>118 envíos</b>, es decir <b>B/. 531.00</b>. Si mañana mandas 20 más, sumas <b>B/. 90.00</b>, ni un centavo extra por la hora ni por el tranque.</div>
+</div><div>
+<h2>Hoy: 5 envíos, B/. 22.50</h2><div class="hint">Cuatro entregados y uno en camino.</div>
+<div class="r"><span class="tm">3:42 p. m.</span><span class="dst">Costa del Este<em>Marisol</em></span><span class="s go">En camino</span><span class="pr">B/. 4.50</span></div><div class="r"><span class="tm">2:55 p. m.</span><span class="dst">Punta Pacífica<em>Andrés</em></span><span class="s ok">Entregado</span><span class="pr">B/. 4.50</span></div><div class="r"><span class="tm">2:20 p. m.</span><span class="dst">San Francisco<em>Marisol</em></span><span class="s ok">Entregado</span><span class="pr">B/. 4.50</span></div><div class="r"><span class="tm">11:05 a. m.</span><span class="dst">Albrook<em>Luis</em></span><span class="s ok">Entregado</span><span class="pr">B/. 4.50</span></div><div class="r"><span class="tm">9:30 a. m.</span><span class="dst">Obarrio<em>Andrés</em></span><span class="s ok">Entregado</span><span class="pr">B/. 4.50</span></div>
+<div class="tot"><span>Total de hoy</span><b>B/. 22.50</b></div>
+<div class="fix"><b>Tu tarifa:</b> B/. 4.50 por envío. La misma sin importar la hora ni el tráfico.</div>
+</div></div></body>

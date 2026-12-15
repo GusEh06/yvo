@@ -15,3 +15,13 @@ GoogleService-Info.plist
 .idea/
 .vscode/
 node_modules/
+dist/
+build/
+.expo/
+coverage/
+vendor/
+bin/
+*.exe
+*.test
+__pycache__/
+*.pyc

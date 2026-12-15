@@ -1,0 +1,65 @@
+{
+  "datos": {
+    "repartidor": {
+      "id": "a1000004-0000-4000-8000-000000000004",
+      "nombre": "José",
+      "vehiculo": "moto"
+    },
+    "notas": null,
+    "pin_bloqueado": false,
+    "pin_intentos": 0,
+    "foto_recogida_url": "https://archivos.demo.yvo/recogida-yvo-8h2c.jpg",
+    "foto_entrega_url": "https://archivos.demo.yvo/entrega-yvo-8h2c.jpg",
+    "ubicacion_actual": {
+      "lat": 8.9521,
+      "lng": -79.5347,
+      "rumbo": 210.0,
+      "velocidad_kmh": 0.0,
+      "precision_m": 6.0,
+      "registrado_en": "2026-12-10T12:10:00-05:00"
+    },
+    "moneda": "PAB",
+    "id": "f6000003-0000-4000-8000-000000000003",
+    "codigo": "YVO-8H2C",
+    "token_rastreo": "trk_8H2cYv01pQaL9mN4sT6wXy",
+    "cotizacion_id": "e5000003-0000-4000-8000-000000000003",
+    "tarifa_version": 1,
+    "estado": "entregado",
+    "fase_mapa": "entregado",
+    "estado_texto": "Entregado.",
+    "usuario_id": "a1000002-0000-4000-8000-000000000002",
+    "negocio_id": "b2000001-0000-4000-8000-000000000001",
+    "sucursal_id": "c3000001-0000-4000-8000-000000000001",
+    "origen": {
+      "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+      "referencia": "Frente al local 2",
+      "barrio": "Obarrio",
+      "lat": 8.9824,
+      "lng": -79.5196,
+      "h3": "8966a50684bffff",
+      "contacto_nombre": "Ana Pérez",
+      "contacto_telefono": "+50760002222"
+    },
+    "destino": {
+      "direccion": "Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá",
+      "referencia": null,
+      "barrio": "Casco Antiguo",
+      "lat": 8.9521,
+      "lng": -79.5347,
+      "h3": "8966a504c47ffff",
+      "contacto_nombre": "Luis Gómez",
+      "contacto_telefono": "+50760003333"
+    },
+    "destinatario_nombre": "Luis Gómez",
+    "destinatario_telefono": "+50760003333",
+    "contenido": "Sobre con facturas",
+    "tamano": "sobre",
+    "valor_declarado": "0.00",
+    "quiere_seguro": false,
+    "monto_total": "4.75",
+    "enlace": "http://localhost:5173/r/trk_8H2cYv01pQaL9mN4sT6wXy",
+    "confirmado_en": "2026-12-10T11:00:00-05:00",
+    "creado_en": "2026-12-10T10:40:00-05:00",
+    "actualizado_en": "2026-12-10T12:10:00-05:00"
+  }
+}
