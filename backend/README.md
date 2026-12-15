@@ -78,6 +78,28 @@ make seed
 
 Las rutas que vengan después pueden montar `middleware.Authenticate()`, `middleware.RequireRoles(...)` y `middleware.RequireActive()`.
 
+## Envíos (#9)
+
+Contrato en `specs/api.md`, estados y permisos en `specs/business-rules.md`. Todas montan `Authenticate` y `RequireActive`.
+
+| Método | Ruta | Quién |
+| --- | --- | --- |
+| POST | `/api/v1/envios` | persona, negocio, sucursal, soporte, admin. Acepta `Idempotency-Key` |
+| GET | `/api/v1/envios` | según visibilidad. `estado`, `sucursal_id`, `desde`, `hasta`, `q`, `pagina`, `por_pagina`, `orden`, `dir` |
+| GET | `/api/v1/envios/{envio_id}` | participantes, soporte, admin. Los demás reciben `404` |
+| PATCH | `/api/v1/envios/{envio_id}` | creador |
+| POST | `/api/v1/envios/{envio_id}/cotizar` | creador |
+| POST | `/api/v1/envios/{envio_id}/confirmar` | creador, dueño del negocio, sucursal del envío, admin. Devuelve el PIN una vez |
+| POST | `/api/v1/envios/{envio_id}/cancelar` | según la matriz |
+| GET | `/api/v1/envios/{envio_id}/linea-de-tiempo` | participantes, soporte, admin |
+| POST | `/api/v1/envios/{envio_id}/asignar` | soporte, admin. Solo `modo: manual` (el automático es #10) |
+| GET | `/api/v1/admin/envios` | soporte, admin |
+
+Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDATE ... WHERE estado = ?`, así dos solicitudes no pueden mover el mismo envío dos veces. `shipments.Escuchar` recibe cada cambio ya confirmado: ahí se conectan #11 y #12.
+
+`make seed` agrega `YVO-4K7M` (en camino, PIN de demo `4821`), `YVO-2B9Q` (cotizado de María) y `YVO-8H2C` (entregado). José queda `ocupado` por el envío en camino.
+
+
 ## Pruebas y migraciones
 
 ```bash
