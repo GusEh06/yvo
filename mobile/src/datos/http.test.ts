@@ -125,6 +125,39 @@ describe('cliente HTTP', () => {
     expect(caminos.every((item) => item.startsWith('/api/v1/'))).toBe(true);
   });
 
+  it('cotiza en /api/v1 con origen, destino, tamaño y seguro', async () => {
+    const llamadas: { url: string; init?: RequestInit }[] = [];
+    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      llamadas.push({ url: String(entrada), init });
+      return respuesta(201, {
+        datos: {
+          id: 'e5000002-0000-4000-8000-000000000002',
+          monto_total: '3.50',
+          monto_anillo: '3.50',
+          tamano: 'sobre',
+          quiere_seguro: false,
+          dentro_de_cobertura: true,
+          origen: envio('cotizado').origen,
+          destino: envio('cotizado').destino,
+        },
+      });
+    }) as unknown as typeof fetch;
+
+    const api = crearHttp('http://localhost:3000');
+    const pedido = {
+      origen: envio('cotizado').origen,
+      destino: envio('cotizado').destino,
+      tamano: 'sobre' as const,
+      valor_declarado: '0.00',
+      quiere_seguro: false,
+    };
+    const cotizacion = await api.cotizar(pedido);
+    expect(cotizacion.monto_total).toBe('3.50');
+    expect(new URL(llamadas[0].url).pathname).toBe('/api/v1/cotizaciones');
+    expect(llamadas[0].init?.method).toBe('POST');
+    expect(JSON.parse(String(llamadas[0].init?.body))).toEqual(pedido);
+  });
+
   it('crea el envío en /api/v1 con destinatario, celular y dirección en notas', async () => {
     const llamadas: { url: string; init?: RequestInit }[] = [];
     globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {

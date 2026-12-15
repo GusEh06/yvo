@@ -7,11 +7,14 @@ import {
   exigirUbicacion,
   presentar,
 } from './maquina';
+import { cotizarMonto } from './tarifa';
 import {
   ErrorYvo,
+  type Cotizacion,
   type EntradaUbicacion,
   type Envio,
   type NuevoEnvio,
+  type PedidoCotizacion,
   type RastreoPublico,
   type ResultadoUbicacion,
   type Rol,
@@ -82,6 +85,7 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
   const rastros = new Map<string, Ubicacion[]>();
   const oyentes = new Set<() => void>();
   let secuencia = 0;
+  const cotizaciones = new Map<string, Cotizacion>();
 
   function publicar() {
     oyentes.forEach((oyente) => oyente());
@@ -182,12 +186,48 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
       return publico(envio);
     },
 
+    async cotizar(pedido: PedidoCotizacion) {
+      if (!sesion || sesion.rol === 'repartidor') {
+        throw new ErrorYvo('datos', 'Entra como persona o negocio para cotizar.');
+      }
+      const valor = Number(pedido.valor_declarado);
+      if (pedido.quiere_seguro && !(valor > 0)) {
+        throw new ErrorYvo('datos', 'Si pides la protección, el valor declarado tiene que ser mayor que 0.');
+      }
+      const desglose = cotizarMonto({
+        origen: pedido.origen,
+        destino: pedido.destino,
+        tamano: pedido.tamano,
+        valorDeclarado: Number.isFinite(valor) ? valor : 0,
+        quiereSeguro: pedido.quiere_seguro,
+      });
+      if (desglose.fuera) {
+        throw new ErrorYvo('datos', 'Esa ruta se pasa de 15 km en línea recta. Por ahora no la cubrimos.');
+      }
+      const cotizacion: Cotizacion = {
+        id: `e5000099-0000-4000-8000-${String(++secuencia).padStart(12, '0')}`,
+        monto_total: desglose.montoTotal,
+        monto_anillo: desglose.montoAnillo,
+        tamano: pedido.tamano,
+        quiere_seguro: pedido.quiere_seguro,
+        origen: clonar(pedido.origen),
+        destino: clonar(pedido.destino),
+        dentro_de_cobertura: true,
+      };
+      cotizaciones.set(cotizacion.id, cotizacion);
+      return clonar(cotizacion);
+    },
+
     async crearEnvio(datos: NuevoEnvio) {
       if (!sesion || sesion.rol === 'repartidor') {
         throw new ErrorYvo('datos', 'Entra como persona o negocio para crear un envío.');
       }
       if (!datos.contenido.trim() || !datos.destinatario_nombre.trim() || !datos.destinatario_telefono.trim()) {
         throw new ErrorYvo('datos', 'Revisa el nombre, el celular y qué envías.');
+      }
+      const cotizacion = datos.cotizacion_id ? cotizaciones.get(datos.cotizacion_id) : undefined;
+      if (datos.cotizacion_id && !cotizacion) {
+        throw new ErrorYvo('datos', 'Esa cotización no está disponible.');
       }
       const direccion = datos.notas?.trim() ?? '';
       const base = clonar(enviosDeMocks[0]);
@@ -196,14 +236,17 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
         id: `f6000099-0000-4000-8000-${String(++secuencia).padStart(12, '0')}`,
         codigo: `YVO-N${String(secuencia).padStart(3, '0')}`,
         token_rastreo: null,
-        estado: datos.cotizacion_id ? 'cotizado' : 'borrador',
+        estado: cotizacion ? 'cotizado' : 'borrador',
         usuario_id: sesion.usuarioId,
         negocio_id: sesion.usuario.negocio_id,
         repartidor: null,
-        destino: direccion
-          ? { ...base.destino, direccion, barrio: 'Ciudad de Panamá', referencia: null }
-          : base.destino,
-        monto_total: '3.50',
+        origen: cotizacion?.origen ?? base.origen,
+        destino:
+          cotizacion?.destino ??
+          (direccion ? { ...base.destino, direccion, barrio: 'Ciudad de Panamá', referencia: null } : base.destino),
+        monto_total: cotizacion?.monto_total ?? null,
+        tamano: cotizacion?.tamano ?? base.tamano,
+        quiere_seguro: cotizacion?.quiere_seguro ?? false,
         destinatario_nombre: datos.destinatario_nombre.trim(),
         destinatario_telefono: datos.destinatario_telefono.trim(),
         contenido: datos.contenido.trim(),

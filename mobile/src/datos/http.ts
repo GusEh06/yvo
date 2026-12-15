@@ -3,6 +3,7 @@ import { camino, exigirFoto, exigirTransicion, exigirUbicacion } from './maquina
 import {
   ErrorYvo,
   type CodigoError,
+  type Cotizacion,
   type Envio,
   type RastreoPublico,
   type ResultadoUbicacion,
@@ -203,6 +204,11 @@ export function crearHttp(baseUrl: string): ClienteYvo {
     async rastreo(tokenRastreo) {
       const cuerpo = await pedir(camino(`/rastreo/${encodeURIComponent(tokenRastreo)}`));
       return desempaquetar<RastreoPublico>(cuerpo);
+    },
+
+    async cotizar(pedido) {
+      const cuerpo = await pedir(camino('/cotizaciones'), { method: 'POST', body: JSON.stringify(pedido) });
+      return desempaquetar<Cotizacion>(cuerpo);
     },
 
     async crearEnvio(datos) {

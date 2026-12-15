@@ -45,16 +45,43 @@ describe('mock alineado a docs/mocks', () => {
     ).toBe('datos');
 
     await api.entrar('negocio');
+    const cotizacion = await api.cotizar({
+      origen: {
+        direccion: 'Vía España, San Francisco, Ciudad de Panamá',
+        referencia: 'Casa 12',
+        barrio: 'San Francisco',
+        lat: 8.9925,
+        lng: -79.5078,
+        h3: null,
+        contacto_nombre: null,
+        contacto_telefono: null,
+      },
+      destino: {
+        direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+        referencia: null,
+        barrio: 'Obarrio',
+        lat: 8.9824,
+        lng: -79.5196,
+        h3: null,
+        contacto_nombre: null,
+        contacto_telefono: null,
+      },
+      tamano: 'sobre',
+      valor_declarado: '0.00',
+      quiere_seguro: false,
+    });
+    expect(cotizacion.monto_total).toBe('3.50');
     const creado = await api.crearEnvio({
       contenido: 'Paquete',
       destinatario_nombre: 'María Delgado',
       destinatario_telefono: '+50760001111',
       notas: 'Casa 12, San Francisco',
+      cotizacion_id: cotizacion.id,
     });
-    expect(creado.estado).toBe('borrador');
+    expect(creado.estado).toBe('cotizado');
     expect(creado.monto_total).toBe('3.50');
-    expect(creado.destino.direccion).toBe('Casa 12, San Francisco');
-    expect(creado.notas).toBe('Casa 12, San Francisco');
+    expect(creado.destino.barrio).toBe('Obarrio');
+    expect(creado.cotizacion_id).toBe(cotizacion.id);
     expect((await api.listarEnvios()).some((envio) => envio.id === creado.id)).toBe(true);
 
     await api.entrar('persona');
