@@ -228,7 +228,7 @@ func (s *Service) Escribir(ctx context.Context, actor shipments.Actor, ticketID 
 	now := s.envios.Ahora()
 	msg := Mensaje{
 		ID:       uuid.NewString(),
-		Autor:    Persona{ID: actor.UsuarioID, Nombre: actor.Nombre},
+		Autor:    AutorMensaje{Persona: Persona{ID: actor.UsuarioID, Nombre: actor.Nombre}, Rol: actor.Rol},
 		Cuerpo:   cuerpo,
 		CreadoEn: tariff.FormatTime(now),
 	}

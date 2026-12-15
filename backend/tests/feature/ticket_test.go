@@ -167,7 +167,7 @@ func (s *TicketSuite) TestAbrirAyudaCreaUnTicketAbierto() {
 	s.Require().Len(msgs, 1)
 	m := msgs[0].(map[string]any)
 	s.Equal("Lleva un rato sin moverse en el mapa.", m["cuerpo"])
-	s.Equal(map[string]any{"id": envMaria, "nombre": "María"}, m["autor"])
+	s.Equal(map[string]any{"id": envMaria, "nombre": "María", "rol": "persona"}, m["autor"])
 	s.NotEmpty(m["id"])
 
 	// The ticket does not move the shipment, and the timeline has a private row.
@@ -467,7 +467,7 @@ func (s *TicketSuite) TestSoporteEscribeYElTicketPasaAEnAtencion() {
 	s.Require().Equal(http.StatusCreated, status, body)
 	m := envDatos(body)
 	s.Equal("Ya lo estoy viendo.", m["cuerpo"])
-	s.Equal(map[string]any{"id": envCarla, "nombre": "Carla"}, m["autor"])
+	s.Equal(map[string]any{"id": envCarla, "nombre": "Carla", "rol": "soporte"}, m["autor"])
 	s.NotEmpty(m["id"])
 	s.NotEmpty(m["creado_en"])
 	// The client reads the ticket again (rule 2): it already has the new state and message.
@@ -541,6 +541,34 @@ func (s *TicketSuite) TestQuienLoAbrioReabreEscribiendo() {
 	}
 	s.Equal("cerrado", s.estado(id))
 	s.Len(mensajes(s.ver(envMaria, id)), 5)
+}
+
+// Each message says the role of its author, so the web can tell who answered.
+func (s *TicketSuite) TestElMensajeLlevaElRolDeSuAutor() {
+	envio, _ := s.ts.cs.confirmadoConPin()
+	id := s.abrir(envMaria, envio)
+	s.escribir(envCarla, id, "Soy soporte.")
+	s.escribir(envAdmin, id, "Soy admin.")
+	s.mover(id, map[string]any{"estado": "resuelto"})
+	s.ts.cs.ofrecer(envio, envJose)
+	status, _ := s.llamar(http.MethodPost, "/api/v1/repartidor/ofertas/"+envio+"/aceptar", envJose, map[string]any{})
+	s.Require().Equal(http.StatusOK, status)
+	status, body := s.escribir(envJose, id, "Soy el repartidor.")
+	s.Require().Equal(http.StatusCreated, status, body)
+	s.Equal(map[string]any{"id": envJose, "nombre": "José", "rol": "repartidor"}, envDatos(body)["autor"])
+
+	roles := map[string]string{}
+	for _, m := range mensajes(s.ver(envMaria, id)) {
+		a := m.(map[string]any)["autor"].(map[string]any)
+		roles[a["id"].(string)] = a["rol"].(string)
+		s.Len(a, 3, "id, nombre y rol")
+	}
+	s.Equal(map[string]string{envMaria: "persona", envCarla: "soporte", envAdmin: "admin", envJose: "repartidor"}, roles)
+	// The list carries it too.
+	s.Equal("persona", roles[envMaria])
+	_, lista := s.llamar(http.MethodGet, "/api/v1/tickets?envio_id="+envio, envCarla, nil)
+	primero := lista["datos"].([]any)[0].(map[string]any)
+	s.Equal("persona", mensajes(primero)[0].(map[string]any)["autor"].(map[string]any)["rol"])
 }
 
 // Rule 4.
@@ -797,7 +825,7 @@ func (s *TicketSuite) TestEventosEnSoporteYEnElTicket() {
 		s.Equal(id, f.datos()["ticket_id"])
 		s.Equal(msg["id"], f.datos()["id"])
 		s.Equal("Ya lo estoy viendo.", f.datos()["cuerpo"])
-		s.Equal(map[string]any{"id": envCarla, "nombre": "Carla"}, f.datos()["autor"])
+		s.Equal(map[string]any{"id": envCarla, "nombre": "Carla", "rol": "soporte"}, f.datos()["autor"])
 		e := quien.esperar("ticket.estado", canal)
 		s.Equal("en_atencion", e.datos()["estado"])
 	}

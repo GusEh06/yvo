@@ -146,7 +146,7 @@ func cargarMensajes(ctx context.Context, q querier, items []Ticket) error {
 		pos[t.ID] = i
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT m.id::text, m.ticket_id::text, m.autor_id::text, u.nombre, m.cuerpo, m.creado_en
+		SELECT m.id::text, m.ticket_id::text, m.autor_id::text, u.nombre, u.rol, m.cuerpo, m.creado_en
 		FROM mensajes_ticket m JOIN usuarios u ON u.id = m.autor_id
 		WHERE m.ticket_id = ANY(SELECT unnest($1::text[])::uuid)
 		ORDER BY m.creado_en, m.id`, ids)
@@ -160,7 +160,7 @@ func cargarMensajes(ctx context.Context, q querier, items []Ticket) error {
 			ticket string
 			creado time.Time
 		)
-		if err := rows.Scan(&m.ID, &ticket, &m.Autor.ID, &m.Autor.Nombre, &m.Cuerpo, &creado); err != nil {
+		if err := rows.Scan(&m.ID, &ticket, &m.Autor.ID, &m.Autor.Nombre, &m.Autor.Rol, &m.Cuerpo, &creado); err != nil {
 			return err
 		}
 		m.CreadoEn = tariff.FormatTime(creado)

@@ -44,12 +44,19 @@ type Persona struct {
 	Nombre string `json:"nombre"`
 }
 
+// AutorMensaje is who wrote a message: id, first name and the role they have
+// in usuarios (persona, negocio, sucursal, repartidor, soporte or admin).
+type AutorMensaje struct {
+	Persona
+	Rol string `json:"rol"`
+}
+
 // Mensaje is one message of a ticket.
 type Mensaje struct {
-	ID       string  `json:"id"`
-	Autor    Persona `json:"autor"`
-	Cuerpo   string  `json:"cuerpo"`
-	CreadoEn string  `json:"creado_en"`
+	ID       string       `json:"id"`
+	Autor    AutorMensaje `json:"autor"`
+	Cuerpo   string       `json:"cuerpo"`
+	CreadoEn string       `json:"creado_en"`
 }
 
 // MensajeEvento is the payload of ticket.mensaje. The soporte channel mixes
