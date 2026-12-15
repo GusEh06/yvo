@@ -83,7 +83,7 @@ func SembrarReparto(ctx context.Context, db *sql.DB, hashed string, now time.Tim
 			id, correo, telefono, nombre, apellido, placa string
 		}{
 			{idPedro, "pedro.castillo@yvo.pa", "+50760008888", "Pedro", "Castillo", "M654321"},
-			{idRicardo, "ricardo.vega@yvo.pa", "+50760009999", "Ricardo", "Vega", "M987654"},
+			{idRicardo, "ricardo.vega@yvo.pa", "+50760009999", "Ricardo", "Vega", "M246801"},
 		}
 		for _, c := range cuentas {
 			if _, err := tx.ExecContext(ctx, `
