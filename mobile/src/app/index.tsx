@@ -15,7 +15,7 @@ const opciones: { rol: Rol; ruta: Href; titulo: string; detalle: string; quien: 
     ruta: '/repartidor',
     titulo: 'Repartidor',
     detalle: 'Llevas paquetes por la ciudad',
-    quien: 'José',
+    quien: 'Ricardo Vega',
   },
   {
     rol: 'persona',

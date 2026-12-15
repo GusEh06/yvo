@@ -13,7 +13,7 @@ npx expo start
 
 En la web: `npx expo start --web`.
 
-Al abrir, eliges repartidor (José), persona (María Delgado) o negocio (Ana Pérez). No hay contraseña: es el ingreso de la demo.
+Al abrir, eliges repartidor (Ricardo Vega), persona (María Delgado) o negocio (Ana Pérez). No hay contraseña: es el ingreso de la demo.
 
 ## Datos
 
@@ -34,7 +34,7 @@ Sin Map ID el mapa dibuja la polilínea de [ruta-simulador-panama.json](../docs/
 
 ## Repartidor
 
-Entra como José. Acepta, toma la foto de recogida y solo entonces sales a la ruta. El botón «Simular el recorrido» manda posiciones por el mismo camino que el GPS. No se puede saltar la foto ni el PIN.
+Entra como Ricardo Vega, que lleva `YVO-4K7M` con el PIN `4821`. Acepta, toma la foto de recogida y solo entonces sales a la ruta. El botón «Simular el recorrido» manda posiciones por el mismo camino que el GPS. No se puede saltar la foto ni el PIN.
 
 El seguimiento público es `yvo://rastreo/{token}` y `https://yvo.pa/r/{token}`.
 

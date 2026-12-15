@@ -1,5 +1,5 @@
 import type { ClienteYvo } from './contrato';
-import { enviosDeMocks, loginAna, pinesDeMocks } from './fixtures';
+import { enviosDeMocks, ID_JOSE, ID_RICARDO, loginAna, pinesDeMocks } from './fixtures';
 import {
   exigirFoto,
   exigirPin,
@@ -23,12 +23,25 @@ import {
   type Usuario,
 } from './tipos';
 
-const JOSE: Usuario = {
-  id: 'a1000004-0000-4000-8000-000000000004',
+export const JOSE: Usuario = {
+  id: ID_JOSE,
   nombre: 'José',
-  apellido: 'Quintero',
-  correo: 'jose@yvo.pa',
+  apellido: 'Mendoza',
+  correo: 'jose.mendoza@yvo.pa',
   telefono: '+50760004444',
+  rol: 'repartidor',
+  estado: 'activo',
+  negocio_id: null,
+  sucursal_ids: [],
+  creado_en: '2026-12-01T09:00:00-05:00',
+};
+
+export const RICARDO: Usuario = {
+  id: ID_RICARDO,
+  nombre: 'Ricardo',
+  apellido: 'Vega',
+  correo: 'ricardo.vega@yvo.pa',
+  telefono: '+50760008888',
   rol: 'repartidor',
   estado: 'activo',
   negocio_id: null,
@@ -72,13 +85,22 @@ function sesionDe(usuario: Usuario, detalle: string): Sesion {
   };
 }
 
-const sesiones: Partial<Record<Rol, Sesion>> = {
-  persona: sesionDe(MARIA, 'Envíos personales'),
-  negocio: sesionDe(ANA, 'Ferretería El Puente'),
-  repartidor: sesionDe(JOSE, 'Moto · M123456'),
-};
+/** El repartidor de la demo es Ricardo, que lleva YVO-4K7M. José, el simulado, queda libre. */
+function sesionesDemo(repartidor: 'ricardo' | 'jose'): Partial<Record<Rol, Sesion>> {
+  return {
+    persona: sesionDe(MARIA, 'Envíos personales'),
+    negocio: sesionDe(ANA, 'Ferretería El Puente'),
+    repartidor: sesionDe(repartidor === 'jose' ? JOSE : RICARDO, 'Moto'),
+  };
+}
 
-export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, string> }): ClienteYvo {
+export function crearMock(opciones?: {
+  envios?: Envio[];
+  pines?: Record<string, string>;
+  /** Con quién entra el rol repartidor. Por defecto Ricardo Vega. */
+  repartidor?: 'ricardo' | 'jose';
+}): ClienteYvo {
+  const sesiones = sesionesDemo(opciones?.repartidor ?? 'ricardo');
   let envios = clonar(opciones?.envios ?? enviosDeMocks);
   const pines = { ...pinesDeMocks, ...opciones?.pines };
   let sesion: Sesion | null = null;
@@ -269,7 +291,8 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
       const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'aceptado');
       actual.estado = 'aceptado';
-      actual.repartidor = { id: JOSE.id, nombre: JOSE.nombre, vehiculo: 'moto' };
+      const yo = sesion?.rol === 'repartidor' ? sesion.usuario : RICARDO;
+      actual.repartidor = { id: yo.id, nombre: yo.nombre, vehiculo: 'moto' };
       return guardar(actual);
     },
 
