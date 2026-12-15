@@ -16,13 +16,14 @@ export const NOMBRE_ROL: Record<RolUsuario, string> = {
 }
 
 /** Quién entra a qué parte de la web. Lo que no está aquí (inicio, seguimiento público, entrar) es de todos. */
-export type Area = 'enviar' | 'negocio' | 'soporte' | 'envios'
+export type Area = 'enviar' | 'negocio' | 'soporte' | 'envios' | 'admin'
 
 const AREAS: Record<Area, readonly RolUsuario[]> = {
   enviar: ['persona', 'negocio', 'sucursal', 'admin'],
   negocio: ['negocio', 'sucursal'],
   soporte: ['soporte', 'admin'],
   envios: ['persona', 'negocio', 'sucursal', 'soporte', 'admin'],
+  admin: ['admin'],
 }
 
 export function rolesDeArea(area: Area): readonly RolUsuario[] {
@@ -93,6 +94,7 @@ export function enlacesDe(rol: RolUsuario | null): Enlace[] {
     case 'admin':
       return [
         { to: '/soporte', label: 'Mesa' },
+        { to: '/admin', label: 'Equipo' },
         { to: '/enviar', label: 'Enviar' },
       ]
     default:
@@ -106,3 +108,4 @@ export function listaDeRoles(roles: readonly RolUsuario[]) {
   if (nombres.length <= 1) return nombres.join('')
   return nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1]
 }
+

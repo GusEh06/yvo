@@ -1,3 +1,4 @@
+import type { CambioRepartidor, CrearUsuarioInterno, FiltroUsuarios, PerfilRepartidor } from '@/contrato/admin'
 import type {
   CambiarTicket,
   Confirmacion,
@@ -71,4 +72,11 @@ export type YvoApi = {
   obtenerNegocio(): Promise<Negocio>
   resumenMes(mes: string): Promise<ResumenMensual>
   listarEnvios(filtro?: FiltroMesa & { q?: string }): Promise<Envio[]>
+  /** GET /admin/usuarios. Solo admin. */
+  listarUsuarios(filtro?: FiltroUsuarios): Promise<Usuario[]>
+  /** POST /admin/usuarios: crea una cuenta de soporte o admin. */
+  crearUsuario(pedido: CrearUsuarioInterno): Promise<Usuario>
+  /** PATCH /admin/repartidores/{usuario_id}: aprobar (activo) o suspender. */
+  actualizarRepartidor(usuarioId: string, cambio: CambioRepartidor): Promise<PerfilRepartidor>
 }
+
