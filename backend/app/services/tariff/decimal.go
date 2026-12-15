@@ -104,7 +104,10 @@ func (d Decimal) Round(scale int) Decimal {
 	return Decimal{r: new(big.Rat).SetFrac(quot, factor)}
 }
 
-// RoundStep rounds to the nearest multiple of step, half-up.
+// RoundStep rounds to the nearest multiple of step using exact rational
+// arithmetic, never float64. A positive tie goes away from zero (half-up).
+// For a step of B/.0.25 this is the contract total, and for positive amounts
+// it matches JavaScript Math.round(amount / 0.25) * 0.25.
 func (d Decimal) RoundStep(step Decimal) Decimal {
 	if step.Sign() <= 0 {
 		panic("tariff: step must be positive")

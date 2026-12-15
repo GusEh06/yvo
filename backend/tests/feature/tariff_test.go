@@ -39,6 +39,10 @@ func (s *TariffHTTPSuite) SetupSuite() {
 	s.Require().NoError(os.Setenv("MAPS_MOCK_DETOUR_FACTOR", "1.3"))
 }
 
+func (s *TariffHTTPSuite) SetupTest() {
+	s.Require().NoError(resetTariffData())
+}
+
 func (s *TariffHTTPSuite) TestPublicConfigAndQuoteContract() {
 	public, err := s.Http(s.T()).Get("/api/v1/config/publica")
 	s.Require().NoError(err)
@@ -143,8 +147,16 @@ func (s *TariffHTTPSuite) TestAdminScheduleDoesNotChangeTodayAndBadIDIs404() {
 	s.Require().NoError(err)
 	s.Equal("NO_ENCONTRADO", missingBody["error"].(map[string]any)["codigo"])
 
+	current, err := s.Http(s.T()).WithToken(s.token("admin", nil)).Get("/api/v1/admin/tarifas/vigente")
+	s.Require().NoError(err)
+	current.AssertOk()
+	currentBody, err := current.Json()
+	s.Require().NoError(err)
+	openVersion := currentBody["datos"].(map[string]any)["version"].(float64)
+
+	future := time.Now().In(tariff.Panama).Add(24 * time.Hour).Format(time.RFC3339)
 	payload, err := json.Marshal(map[string]any{
-		"vigente_desde": "2026-12-16T00:00:00-05:00",
+		"vigente_desde": future,
 		"configuracion": tariff.DefaultConfig(),
 	})
 	s.Require().NoError(err)
@@ -161,7 +173,7 @@ func (s *TariffHTTPSuite) TestAdminScheduleDoesNotChangeTodayAndBadIDIs404() {
 	createdBody, err := created.Json()
 	s.Require().NoError(err)
 	datos := createdBody["datos"].(map[string]any)
-	s.Equal(float64(2), datos["version"])
+	s.Equal(openVersion+1, datos["version"])
 	s.NotEqual(datos["vigente_desde"], datos["creada_en"])
 
 	quoted, err := s.Http(s.T()).WithToken(persona).Post("/api/v1/cotizaciones", bytes.NewBufferString(obarrioBody))
@@ -169,7 +181,7 @@ func (s *TariffHTTPSuite) TestAdminScheduleDoesNotChangeTodayAndBadIDIs404() {
 	quoted.AssertCreated()
 	quotedBody, err := quoted.Json()
 	s.Require().NoError(err)
-	s.Equal(float64(1), quotedBody["datos"].(map[string]any)["tarifa_version"])
+	s.Equal(openVersion, quotedBody["datos"].(map[string]any)["tarifa_version"])
 	s.Equal("8.25", quotedBody["datos"].(map[string]any)["monto_total"])
 }
 
@@ -185,6 +197,30 @@ func (s *TariffHTTPSuite) token(rol string, sucursales []string) string {
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(os.Getenv("JWT_SECRET")))
 	s.Require().NoError(err)
 	return signed
+}
+
+func resetTariffData() error {
+	orm := facades.Orm()
+	if orm == nil {
+		return errString("orm")
+	}
+	db, err := orm.Query().DB()
+	if err != nil {
+		return err
+	}
+	if _, err = db.Exec(`TRUNCATE TABLE cotizaciones, pares_celda, idempotencia, tarifas RESTART IDENTITY CASCADE`); err != nil {
+		return err
+	}
+	payload, err := json.Marshal(tariff.DefaultConfig())
+	if err != nil {
+		return err
+	}
+	desde := time.Now().Add(-24 * time.Hour)
+	_, err = db.Exec(`
+		INSERT INTO tarifas (id, version, vigente_desde, configuracion, creada_en)
+		VALUES ($1, 1, $2, $3::jsonb, $4)`,
+		"d4000001-0000-4000-8000-000000000001", desde, string(payload), time.Now())
+	return err
 }
 
 func pingDatabase() (err error) {

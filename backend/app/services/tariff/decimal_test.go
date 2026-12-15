@@ -27,19 +27,40 @@ func TestRoundHalfUp(t *testing.T) {
 	}
 }
 
-func TestRoundStepQuarter(t *testing.T) {
+// TestRoundQuarterHalfUp documents the B/.0.25 total for the web client.
+// Positive amounts match JavaScript Math.round(amount / 0.25) * 0.25.
+// The arithmetic here is exact (rational), not binary float64.
+//
+// Midpoints (exactly halfway between two quarters) go up:
+//
+//	8.125 -> 8.25
+//	8.375 -> 8.50
+//	0.125 -> 0.25
+//
+// Just below or above a midpoint:
+//
+//	8.124 -> 8.00
+//	8.126 -> 8.25
+func TestRoundQuarterHalfUp(t *testing.T) {
 	step := MustParse("0.25")
 	cases := []struct {
 		in, want string
 	}{
 		{"8.125", "8.25"},
+		{"8.375", "8.50"},
+		{"8.124", "8.00"},
+		{"8.126", "8.25"},
+		{"0.125", "0.25"},
+		{"0.124", "0.00"},
+		{"8.00", "8.00"},
+		{"8.25", "8.25"},
 		{"8.2793", "8.25"},
+		{"6.35", "6.25"},
 		{"4.7195", "4.75"},
 		{"3.50", "3.50"},
 		{"3.5000", "3.50"},
-		{"6.35", "6.25"},
-		{"0.125", "0.25"},
-		{"0.124", "0.00"},
+		{"7.99", "8.00"},
+		{"1.00", "1.00"},
 	}
 	for _, tc := range cases {
 		got := MustParse(tc.in).RoundStep(step).StringN(2)
