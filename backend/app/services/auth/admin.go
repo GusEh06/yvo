@@ -265,11 +265,21 @@ func (s *Service) AprobarRepartidor(id string, in AprobarRepartidorInput) error 
 			f.Detalles = map[string]any{"desde": actual.Estado, "hacia": domain.EstadoActivo}
 			return f
 		}
-		_, err = tx.Model(&models.Repartidor{}).Where("usuario_id = ?", usuarioID).Update(map[string]any{
+		perfil, err := tx.Model(&models.Repartidor{}).Where("usuario_id = ?", usuarioID).Update(map[string]any{
 			"estado_operativo": domain.EstadoOperativoDisponible,
 			"aprobado_en":      now,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		// Un usuario con rol repartidor sin fila en repartidores no se aprueba: el
+		// error deshace también el cambio de estado de la cuenta.
+		if perfil == nil || perfil.RowsAffected != 1 {
+			f := fallo(http.StatusConflict, "TRANSICION_INVALIDA", "Ese repartidor ya no está pendiente.")
+			f.Detalles = map[string]any{"desde": domain.EstadoPendiente, "hacia": domain.EstadoActivo}
+			return f
+		}
+		return nil
 	})
 }
 

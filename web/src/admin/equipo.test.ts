@@ -99,6 +99,8 @@ describe('las frases', () => {
     expect(fraseDeCuenta({ rol: 'repartidor', estado: 'pendiente', creado_en: '2026-12-15T08:45:00-05:00' })).toMatch(/^Se registró el 15 dic y espera tu visto bueno\.$/)
     expect(fraseDeCuenta({ rol: 'repartidor', estado: 'activo', creado_en: '2026-12-02T09:00:00-05:00' })).toMatch(/^Recibe ofertas\. Se registró el 2 dic\.$/)
     expect(fraseDeCuenta({ rol: 'persona', estado: 'activo', creado_en: '2026-12-01T09:00:00-05:00' })).toMatch(/^Se registró el 1 dic\.$/)
+    // Una cuenta suspendida no dice que recibe ofertas, aunque sea repartidor.
+    expect(fraseDeCuenta({ rol: 'repartidor', estado: 'suspendido', creado_en: '2026-12-02T09:00:00-05:00' })).toBe('Cuenta suspendida. Se registró el 2 dic.')
   })
 
   it('los avisos de resultado', () => {

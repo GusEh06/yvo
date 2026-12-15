@@ -41,7 +41,8 @@ describe('el área de admin', () => {
 
   it('solo se aprueba lo que define el contrato: no hay suspender ni reactivar', () => {
     for (const archivo of ['pages/AdminPage.tsx', 'components/admin/Cuentas.tsx', 'components/admin/PorAprobar.tsx', 'admin/equipo.ts', 'contrato/admin.ts', 'api/mock/admin.ts']) {
-      expect(fuente(archivo)).not.toMatch(/suspend|Suspend|Reactivar|fuera_de_turno/)
+      // Mostrar el estado `suspendido` está bien; una acción para suspender o reactivar no.
+      expect(fuente(archivo)).not.toMatch(/[Ss]uspender|[Rr]eactivar|fuera_de_turno/)
     }
     expect(fuente('components/admin/Cuentas.tsx')).not.toContain('<Button')
   })

@@ -10,6 +10,7 @@ const ESTADOS: { valor: EstadoCuenta | ''; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
   { valor: 'activo', etiqueta: 'Activos' },
   { valor: 'pendiente', etiqueta: 'Pendientes' },
+  { valor: 'suspendido', etiqueta: 'Suspendidos' },
 ]
 
 type Props = {
