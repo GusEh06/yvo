@@ -86,7 +86,7 @@ Las cuentas de demo (una por rol, contraseña `clave-demo-123`) y el envío `YVO
 | `-Abajo` / `--abajo` | Apaga todo y conserva los datos |
 | `-Reset` / `--reset` | Apaga todo y borra la base |
 
-La demo usa su propio proyecto de Compose (`yvo-demo`) y no publica el puerto 5432, así que no choca con el Postgres de `backend/docker-compose.yml`. Las variables opcionales están en [.env.example](.env.example).
+La demo usa su propio proyecto de Compose (`yvo-demo`) y no publica el puerto 5432, así que no choca con el Postgres de `backend/docker-compose.yml`. Las variables opcionales (`DEMO_API_URL`, `DEMO_WEB_MOCKS`, `DEMO_POSTGRES_PORT`) se pasan como variables de entorno al comando.
 
 ## Cómo correr cada parte
 
