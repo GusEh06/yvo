@@ -1,0 +1,118 @@
+import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
+import {
+  assignCourier,
+  bootMock,
+  createShipment,
+  createTicket,
+  ensureMockClock,
+  readBusinessSummary,
+  readCouriers,
+  readPlaces,
+  readPoint,
+  readQuote,
+  readRates,
+  readShipmentByCode,
+  readShipments,
+  readTickets,
+  readTracking,
+  watch,
+} from '@/api/mock/store'
+
+const wait = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export function createMockApi(): YvoApi {
+  bootMock()
+  return {
+    async getRates() {
+      await wait()
+      return readRates()
+    },
+    async searchPlaces(query) {
+      await wait(120)
+      return readPlaces(query)
+    },
+    async resolvePoint(point) {
+      await wait(80)
+      return readPoint(point)
+    },
+    async createQuote(input) {
+      await wait()
+      return readQuote(input)
+    },
+    async createShipment(input) {
+      await wait(280)
+      return createShipment(input)
+    },
+    async listShipments(filter) {
+      await wait()
+      return readShipments(filter)
+    },
+    watchShipments(filter: ShipmentFilter | undefined, listener) {
+      const emit = () => listener(readShipments(filter))
+      emit()
+      const stop = watch(emit)
+      ensureMockClock()
+      return stop
+    },
+    async getShipmentByCode(code) {
+      await wait(160)
+      return readShipmentByCode(code)
+    },
+    async listCouriers() {
+      await wait()
+      return readCouriers()
+    },
+    watchCouriers(listener) {
+      const emit = () => listener(readCouriers())
+      emit()
+      const stop = watch(emit)
+      ensureMockClock()
+      return stop
+    },
+    async assignCourier(shipmentId, courierId) {
+      await wait(240)
+      return assignCourier(shipmentId, courierId)
+    },
+    async getBusinessSummary() {
+      await wait()
+      return readBusinessSummary()
+    },
+    async listTickets() {
+      await wait()
+      return readTickets()
+    },
+    watchTickets(listener) {
+      const emit = () => listener(readTickets())
+      emit()
+      return watch(emit)
+    },
+    async createTicket(input) {
+      await wait(240)
+      return createTicket(input)
+    },
+    subscribeTracking(code, listener) {
+      let shipment: ReturnType<typeof readTracking> | null = null
+      try {
+        shipment = readTracking(code)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'No pudimos abrir el seguimiento.'
+        listener({ type: 'error', message })
+        return () => {}
+      }
+      const emit = () => {
+        try {
+          const next = readTracking(code)
+          const event: TrackingEvent = { type: 'snapshot', shipment: next }
+          listener(event)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Se cortó el seguimiento.'
+          listener({ type: 'error', message })
+        }
+      }
+      listener({ type: 'snapshot', shipment })
+      const stop = watch(emit)
+      ensureMockClock()
+      return stop
+    },
+  }
+}
