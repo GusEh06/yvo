@@ -1,5 +1,5 @@
 import { ApiError } from '@/api/errors'
-import { calcularMontos, FueraDeCobertura, kilometrosDeRuta } from '@/contrato/cotizar'
+import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
 import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, PedirCotizacion } from '@/contrato/tipos'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
@@ -113,7 +113,7 @@ export function pedirCotizacion(pedido: PedirCotizacion): Cotizacion {
       quiereSeguro: pedido.quiere_seguro,
     })
   } catch (error) {
-    if (error instanceof FueraDeCobertura) throw new ApiError(error.message)
+    if (error instanceof FueraDeCobertura || error instanceof SeguroInvalido) throw new ApiError(error.message)
     throw error
   }
   const creada = ahoraIso()
@@ -159,7 +159,8 @@ export function crearEnvio(pedido: CrearEnvio): Envio {
   if (contenido.length < 2) throw new ApiError('Cuéntanos qué va dentro.')
   const nombre = pedido.destinatario_nombre.trim()
   if (nombre.length < 2) throw new ApiError('Escribe el nombre de quien recibe.')
-  const telefono = digitsOnly(pedido.destinatario_telefono)
+  let telefono = digitsOnly(pedido.destinatario_telefono)
+  if (telefono.startsWith('507') && telefono.length === 11) telefono = telefono.slice(3)
   if (!isPanamaMobile(telefono)) {
     throw new ApiError('El celular de quien recibe tiene que ser de Panamá: 8 dígitos y empieza con 6.')
   }
@@ -184,7 +185,6 @@ export function crearEnvio(pedido: CrearEnvio): Envio {
     monto_total: cotizacion.monto_total,
     moneda: 'PAB',
     enlace: null,
-    ruta: cotizacion.ruta,
     creado_en: momento,
     actualizado_en: momento,
   }
