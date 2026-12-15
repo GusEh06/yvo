@@ -195,9 +195,14 @@ export type PrioridadTicket = 'normal' | 'alta'
 
 export type PersonaTicket = { id: string; nombre: string }
 
+/** Rol del usuario según specs/api.md. Va en el autor de cada mensaje del ticket. */
+export type RolAutor = 'persona' | 'negocio' | 'sucursal' | 'repartidor' | 'soporte' | 'admin'
+
+export type AutorTicket = PersonaTicket & { rol: RolAutor }
+
 export type MensajeTicket = {
   id: string
-  autor: PersonaTicket
+  autor: AutorTicket
   cuerpo: string
   creado_en: string
 }
