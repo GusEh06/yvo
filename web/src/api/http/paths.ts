@@ -1,0 +1,21 @@
+/**
+ * Rutas supuestas hasta que llegue specs/api.md.
+ * El prefijo /api/v1 coincide con el health del backend (GET /api/v1/health).
+ * El cliente móvil, por ahora, anota las mismas rutas sin el segmento /api.
+ */
+const root = '/api/v1'
+
+export const apiPaths = {
+  rates: `${root}/rates`,
+  places: (query: string) => `${root}/places?q=${encodeURIComponent(query)}`,
+  resolve: `${root}/places/resolve`,
+  quotes: `${root}/quotes`,
+  shipments: `${root}/shipments`,
+  shipment: (id: string) => `${root}/shipments/${id}`,
+  tracking: (code: string) => `${root}/tracking/${encodeURIComponent(code)}`,
+  couriers: `${root}/couriers`,
+  assign: (id: string) => `${root}/shipments/${id}/assign`,
+  business: `${root}/business/summary`,
+  tickets: `${root}/tickets`,
+  socket: (code: string) => `${root}/tracking?code=${encodeURIComponent(code)}`,
+}
