@@ -4,7 +4,7 @@ export default function InicioNegocio() {
   return (
     <InicioRol
       rol="negocio"
-      saludo={() => 'Donde Chela'}
+      saludo={(sesion) => sesion.detalle}
       apoyo={() => 'Los pedidos del local salen a tarifa fija.'}
       seccion="Despachos de hoy"
       frase={(n) => (n === 1 ? 'Tienes 1 despacho activo.' : `Tienes ${n} despachos activos.`)}

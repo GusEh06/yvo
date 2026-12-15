@@ -7,10 +7,7 @@ import type { Envio, EstadoCarga, Seguimiento, Sesion } from './tipos';
 export function useSesion() {
   const [sesion, setSesion] = useState<Sesion | null>(cliente.sesionActual());
 
-  useEffect(() => {
-    setSesion(cliente.sesionActual());
-    return cliente.suscribir(() => setSesion(cliente.sesionActual()));
-  }, []);
+  useEffect(() => cliente.suscribir(() => setSesion(cliente.sesionActual())), []);
 
   return sesion;
 }
@@ -32,11 +29,10 @@ export function useEnvios() {
       setError(causa instanceof Error ? causa.message : 'No se pudieron cargar los envíos.');
       setEstado('error');
     }
-  }, [sesion?.usuarioId, sesion?.rol]);
+  }, []);
 
   useEffect(() => {
     let vivo = true;
-    void cargar();
     const dejar = cliente.suscribir(() => {
       void cliente
         .listarEnvios()
@@ -45,11 +41,23 @@ export function useEnvios() {
         })
         .catch(() => undefined);
     });
+    void (async () => {
+      try {
+        const lista = await cliente.listarEnvios();
+        if (!vivo) return;
+        setEnvios(lista);
+        setEstado('listo');
+      } catch (causa) {
+        if (!vivo) return;
+        setError(causa instanceof Error ? causa.message : 'No se pudieron cargar los envíos.');
+        setEstado('error');
+      }
+    })();
     return () => {
       vivo = false;
       dejar();
     };
-  }, [cargar]);
+  }, [sesion?.usuarioId, sesion?.rol]);
 
   return { envios, estado, error, recargar: cargar };
 }
@@ -79,7 +87,6 @@ export function useEnvio(id: string | undefined) {
 
   useEffect(() => {
     let vivo = true;
-    void cargar();
     const dejar = cliente.suscribir(() => {
       if (!id) return;
       void cliente
@@ -89,11 +96,25 @@ export function useEnvio(id: string | undefined) {
         })
         .catch(() => undefined);
     });
+    void (async () => {
+      if (!id) return;
+      try {
+        const siguiente = await cliente.obtenerEnvio(id);
+        if (!vivo) return;
+        setEnvio(siguiente);
+        setEstado('listo');
+      } catch (causa) {
+        if (!vivo) return;
+        setEnvio(null);
+        setError(causa instanceof Error ? causa.message : 'No se pudo abrir el envío.');
+        setEstado('error');
+      }
+    })();
     return () => {
       vivo = false;
       dejar();
     };
-  }, [cargar, id]);
+  }, [id]);
 
   return { envio, estado, error, recargar: cargar };
 }

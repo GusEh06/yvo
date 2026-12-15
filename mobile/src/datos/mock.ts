@@ -1,12 +1,52 @@
-import { TARIFA_FIJA } from '../tema/tokens';
 import type { ClienteYvo } from './contrato';
-import { enviosIniciales, repartidores, usuarios } from './fixtures';
-import { exigirFoto, exigirPin, exigirPosicion, exigirTransicion } from './maquina';
-import { ErrorYvo, type Envio, type NuevoEnvio, type Posicion, type Rol, type Sesion } from './tipos';
+import { enviosDeMocks, loginAna, pinesDeMocks } from './fixtures';
+import {
+  exigirFoto,
+  exigirPin,
+  exigirTransicion,
+  exigirUbicacion,
+  presentar,
+} from './maquina';
+import {
+  ErrorYvo,
+  type EntradaUbicacion,
+  type Envio,
+  type NuevoEnvio,
+  type RastreoPublico,
+  type ResultadoUbicacion,
+  type Rol,
+  type Sesion,
+  type Ubicacion,
+  type Usuario,
+} from './tipos';
 
-const PAUSA_LECTURA = 280;
-const PAUSA_ESCRITURA = 160;
-const TOPE_RASTRO = 600;
+const JOSE: Usuario = {
+  id: 'a1000004-0000-4000-8000-000000000004',
+  nombre: 'José',
+  apellido: 'Quintero',
+  correo: 'jose@yvo.pa',
+  telefono: '+50760004444',
+  rol: 'repartidor',
+  estado: 'activo',
+  negocio_id: null,
+  sucursal_ids: [],
+  creado_en: '2026-12-01T09:00:00-05:00',
+};
+
+const MARIA: Usuario = {
+  id: 'a1000001-0000-4000-8000-000000000001',
+  nombre: 'María',
+  apellido: 'Delgado',
+  correo: 'maria@yvo.pa',
+  telefono: '+50760001111',
+  rol: 'persona',
+  estado: 'activo',
+  negocio_id: null,
+  sucursal_ids: [],
+  creado_en: '2026-12-01T09:00:00-05:00',
+};
+
+const ANA: Usuario = { ...loginAna, rol: 'negocio' };
 
 function clonar<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor)) as T;
@@ -19,16 +59,28 @@ function pausa(ms: number) {
   });
 }
 
-function pinNuevo() {
-  return String(1000 + Math.floor(Math.random() * 9000));
+function sesionDe(usuario: Usuario, detalle: string): Sesion {
+  return {
+    rol: usuario.rol,
+    usuarioId: usuario.id,
+    nombre: `${usuario.nombre} ${usuario.apellido}`.trim(),
+    detalle,
+    usuario,
+  };
 }
 
-export function crearMock(): ClienteYvo {
-  let envios = clonar(enviosIniciales);
+const sesiones: Partial<Record<Rol, Sesion>> = {
+  persona: sesionDe(MARIA, 'Envíos personales'),
+  negocio: sesionDe(ANA, 'Ferretería El Puente'),
+  repartidor: sesionDe(JOSE, 'Moto · M123456'),
+};
+
+export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, string> }): ClienteYvo {
+  let envios = clonar(opciones?.envios ?? enviosDeMocks);
+  const pines = { ...pinesDeMocks, ...opciones?.pines };
   let sesion: Sesion | null = null;
-  const rastros = new Map<string, Posicion[]>();
+  const rastros = new Map<string, Ubicacion[]>();
   const oyentes = new Set<() => void>();
-  let consecutivo = 1060;
 
   function publicar() {
     oyentes.forEach((oyente) => oyente());
@@ -36,35 +88,55 @@ export function crearMock(): ClienteYvo {
 
   function exigir(id: string) {
     const envio = envios.find((item) => item.id === id);
-    if (!envio) {
-      throw new ErrorYvo('no_encontrado', 'No encontramos ese envío.');
-    }
+    if (!envio) throw new ErrorYvo('no_encontrado', 'No encontramos ese envío.');
     return envio;
   }
 
-  function reemplazar(id: string, cambio: (envio: Envio) => void) {
-    const actual = exigir(id);
-    const copia = clonar(actual);
-    cambio(copia);
-    envios = envios.map((item) => (item.id === id ? copia : item));
+  function guardar(envio: Envio) {
+    const vista = presentar(envio.estado, envio.repartidor?.nombre ?? null, envio.destino.barrio);
+    envio.fase_mapa = vista.fase_mapa;
+    envio.estado_texto = vista.estado_texto;
+    envio.actualizado_en = new Date().toISOString();
+    envios = envios.map((item) => (item.id === envio.id ? envio : item));
     publicar();
-    return clonar(copia);
+    return clonar(envio);
   }
 
-  function visibles(): Envio[] {
+  function visibles() {
     if (!sesion) return [];
     if (sesion.rol === 'repartidor') {
-      return envios.filter((envio) => envio.repartidorId === sesion?.usuarioId);
+      return envios.filter((envio) => envio.repartidor?.id === sesion?.usuarioId || envio.estado === 'asignado');
     }
-    return envios.filter((envio) => envio.remitente.id === sesion?.usuarioId);
+    if (sesion.rol === 'negocio') {
+      return envios.filter((envio) => envio.negocio_id === sesion?.usuario.negocio_id);
+    }
+    return envios.filter((envio) => envio.usuario_id === sesion?.usuarioId);
+  }
+
+  function publico(envio: Envio): RastreoPublico {
+    return {
+      codigo: envio.codigo,
+      estado: envio.estado,
+      fase_mapa: envio.fase_mapa,
+      estado_texto: envio.estado_texto,
+      origen: { barrio: envio.origen.barrio, lat: envio.origen.lat, lng: envio.origen.lng },
+      destino: { barrio: envio.destino.barrio, lat: envio.destino.lat, lng: envio.destino.lng },
+      repartidor: envio.repartidor ? { nombre: envio.repartidor.nombre, vehiculo: envio.repartidor.vehiculo } : null,
+      ubicacion_actual: envio.ubicacion_actual,
+      ruta: [],
+      linea_de_tiempo: [],
+      actualizado_en: envio.actualizado_en,
+    };
   }
 
   return {
-    async entrar(rol: Rol) {
-      await pausa(PAUSA_ESCRITURA);
-      sesion = { ...usuarios[rol] };
+    async entrar(rol) {
+      await pausa(120);
+      const siguiente = sesiones[rol];
+      if (!siguiente) throw new ErrorYvo('datos', 'Ese rol no entra por esta demo.');
+      sesion = clonar(siguiente);
       publicar();
-      return { ...sesion };
+      return clonar(sesion);
     },
 
     async salir() {
@@ -73,143 +145,142 @@ export function crearMock(): ClienteYvo {
     },
 
     sesionActual() {
-      return sesion ? { ...sesion } : null;
+      return sesion ? clonar(sesion) : null;
     },
 
     suscribir(oyente) {
       oyentes.add(oyente);
-      return () => {
-        oyentes.delete(oyente);
-      };
+      return () => oyentes.delete(oyente);
     },
 
     async listarEnvios() {
-      await pausa(PAUSA_LECTURA);
-      return clonar(visibles()).sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+      await pausa(200);
+      return clonar(visibles()).sort((a, b) => a.creado_en.localeCompare(b.creado_en));
     },
 
     async obtenerEnvio(id) {
-      await pausa(PAUSA_LECTURA);
+      await pausa(120);
       return clonar(exigir(id));
     },
 
     async seguimiento(id) {
-      await pausa(PAUSA_LECTURA);
       const envio = clonar(exigir(id));
       const rastro = rastros.get(id) ?? [];
-      const repartidor = repartidores.find((item) => item.id === envio.repartidorId) ?? null;
-      return {
-        envio,
-        posicion: rastro.at(-1) ?? null,
-        rastro: clonar(rastro),
-        repartidor: repartidor ? { ...repartidor } : null,
-      };
+      return { envio, posicion: rastro.at(-1) ?? envio.ubicacion_actual, rastro: clonar(rastro) };
+    },
+
+    async rastreo(token) {
+      const envio = envios.find((item) => item.token_rastreo === token);
+      if (!envio) throw new ErrorYvo('no_encontrado', 'No encontramos ese envío.');
+      return publico(envio);
     },
 
     async crearEnvio(datos: NuevoEnvio) {
-      await pausa(PAUSA_ESCRITURA);
       if (!sesion || sesion.rol === 'repartidor') {
         throw new ErrorYvo('datos', 'Entra como persona o negocio para crear un envío.');
       }
-      const descripcion = datos.descripcion.trim();
-      const nombre = datos.destinatarioNombre.trim();
-      const telefono = datos.destinatarioTelefono.replace(/\D/g, '');
-      if (descripcion.length < 3 || nombre.length < 2 || telefono.length < 8) {
-        throw new ErrorYvo('datos', 'Revisa la descripción, el nombre y el celular.');
+      if (!datos.contenido.trim() || !datos.destinatario_nombre.trim()) {
+        throw new ErrorYvo('datos', 'Revisa el contenido y el nombre de quien recibe.');
       }
-      if (datos.recogida.id === datos.entrega.id) {
-        throw new ErrorYvo('datos', 'La recogida y la entrega tienen que ser lugares distintos.');
-      }
-
+      const base = clonar(enviosDeMocks[0]);
       const envio: Envio = {
-        id: `env_${Date.now().toString(36)}`,
-        codigo: `YVO-${consecutivo++}`,
-        pin: pinNuevo(),
-        estado: 'asignado',
-        descripcion,
-        tarifa: TARIFA_FIJA,
-        ventana: datos.ventana.trim() || 'Hoy, en cuanto salga',
-        remitente: {
-          id: sesion.usuarioId,
-          nombre: sesion.rol === 'negocio' ? 'Chela Mendoza' : sesion.nombre,
-          telefono: sesion.rol === 'negocio' ? '50761204488' : '50766712044',
-          rol: sesion.rol,
-          local: sesion.rol === 'negocio' ? sesion.nombre : undefined,
-        },
-        destinatario: {
-          id: `des_${Date.now().toString(36)}`,
-          nombre,
-          telefono: telefono.startsWith('507') ? telefono : `507${telefono}`,
-          rol: 'destinatario',
-        },
-        recogida: clonar(datos.recogida),
-        entrega: clonar(datos.entrega),
-        repartidorId: 'rep_luis',
-        creadoEn: new Date().toISOString(),
+        ...base,
+        id: `f6${Date.now().toString(16).padStart(6, '0').slice(-6)}-0000-4000-8000-000000000099`,
+        codigo: 'YVO-NUEV',
+        token_rastreo: null,
+        estado: datos.cotizacion_id ? 'cotizado' : 'borrador',
+        usuario_id: sesion.usuarioId,
+        negocio_id: sesion.usuario.negocio_id,
+        repartidor: null,
+        destinatario_nombre: datos.destinatario_nombre.trim(),
+        destinatario_telefono: datos.destinatario_telefono,
+        contenido: datos.contenido.trim(),
+        notas: datos.notas ?? null,
+        cotizacion_id: datos.cotizacion_id ?? null,
+        foto_recogida_url: null,
+        foto_entrega_url: null,
+        ubicacion_actual: null,
+        enlace: null,
+        pin_bloqueado: false,
+        pin_intentos: 0,
+        creado_en: new Date().toISOString(),
       };
+      pines[envio.id] = '4821';
       envios = [envio, ...envios];
-      publicar();
-      return clonar(envio);
+      return guardar(envio);
     },
 
     async aceptarTarea(id) {
-      await pausa(PAUSA_ESCRITURA);
-      const actual = exigir(id);
+      const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'aceptado');
-      return reemplazar(id, (envio) => {
-        envio.estado = 'aceptado';
-      });
+      actual.estado = 'aceptado';
+      actual.repartidor = { id: JOSE.id, nombre: JOSE.nombre, vehiculo: 'moto' };
+      return guardar(actual);
     },
 
     async confirmarRecogida(id, fotoUri) {
-      await pausa(PAUSA_ESCRITURA);
       exigirFoto(fotoUri, 'Falta la foto de la recogida.');
-      const actual = exigir(id);
+      const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'recogido');
-      return reemplazar(id, (envio) => {
-        envio.estado = 'recogido';
-        envio.fotoRecogida = fotoUri;
-      });
+      actual.estado = 'recogido';
+      actual.foto_recogida_url = fotoUri;
+      return guardar(actual);
     },
 
     async iniciarRuta(id) {
-      await pausa(120);
-      const actual = exigir(id);
-      if (actual.estado === 'en_camino') return clonar(actual);
+      const actual = clonar(exigir(id));
+      if (actual.estado === 'en_camino') return actual;
       exigirTransicion(actual.estado, 'en_camino');
-      return reemplazar(id, (envio) => {
-        envio.estado = 'en_camino';
-      });
+      actual.estado = 'en_camino';
+      return guardar(actual);
     },
 
     async confirmarEntrega(id, pin, fotoUri) {
-      await pausa(PAUSA_ESCRITURA);
       exigirFoto(fotoUri, 'Falta la foto de la entrega.');
-      const actual = exigir(id);
+      const actual = clonar(exigir(id));
       exigirTransicion(actual.estado, 'entregado');
-      exigirPin(pin, actual.pin);
-      return reemplazar(id, (envio) => {
-        envio.estado = 'entregado';
-        envio.fotoEntrega = fotoUri;
-      });
+      if (actual.pin_bloqueado) {
+        throw new ErrorYvo('pin_incorrecto', 'El PIN quedó bloqueado. Pide a soporte que lo regenere.');
+      }
+      const esperado = pines[id];
+      if (!esperado || pin.trim() !== esperado) {
+        actual.pin_intentos += 1;
+        if (actual.pin_intentos >= 5) actual.pin_bloqueado = true;
+        envios = envios.map((item) => (item.id === id ? actual : item));
+        publicar();
+        throw new ErrorYvo('pin_incorrecto', 'Ese PIN no es. Pídeselo de nuevo a quien recibe.');
+      }
+      exigirPin(pin, esperado);
+      actual.estado = 'entregado';
+      actual.foto_entrega_url = fotoUri;
+      return guardar(actual);
     },
 
-    async enviarPosicion(entrada) {
-      const actual = exigir(entrada.envioId);
-      exigirPosicion(actual.estado);
-      const posicion: Posicion = {
-        envioId: entrada.envioId,
+    async enviarPosicion(entrada: EntradaUbicacion): Promise<ResultadoUbicacion> {
+      const actual = clonar(exigir(entrada.envioId));
+      exigirUbicacion(actual.estado);
+      const ahora = entrada.registrado_en ? Date.parse(entrada.registrado_en) : Date.now();
+      const previa = actual.ubicacion_actual ? Date.parse(actual.ubicacion_actual.registrado_en) : 0;
+      if (previa && ahora - previa < 4000) {
+        return { guardada: false, motivo: 'demasiado_pronto', ubicacion: actual.ubicacion_actual };
+      }
+      const ubicacion: Ubicacion = {
         lat: entrada.lat,
         lng: entrada.lng,
         rumbo: entrada.rumbo,
-        velocidad: entrada.velocidad,
-        ts: entrada.ts ?? Date.now(),
+        velocidad_kmh: entrada.velocidad_kmh,
+        precision_m: entrada.precision_m ?? 8,
+        registrado_en: entrada.registrado_en ?? new Date(ahora).toISOString(),
       };
-      const previo = rastros.get(entrada.envioId) ?? [];
-      const siguiente = [...previo, posicion].slice(-TOPE_RASTRO);
-      rastros.set(entrada.envioId, siguiente);
-      publicar();
-      return { ...posicion };
+      actual.ubicacion_actual = ubicacion;
+      if (actual.estado === 'recogido') {
+        exigirTransicion(actual.estado, 'en_camino');
+        actual.estado = 'en_camino';
+      }
+      const rastro = rastros.get(entrada.envioId) ?? [];
+      rastros.set(entrada.envioId, [...rastro, ubicacion]);
+      guardar(actual);
+      return { guardada: true, ubicacion };
     },
 
     rastro(envioId) {

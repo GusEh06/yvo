@@ -1,23 +1,59 @@
 import { crearHttp, interpretarFallo } from './http';
-import { caminoEnvio, PREFIJO_API } from './maquina';
+import { camino } from './maquina';
 import { ErrorYvo, type Envio } from './tipos';
 
-function envio(estado: Envio['estado'], extra: Partial<Envio> = {}): Envio {
+function envio(estado: Envio['estado']): Envio {
   return {
-    id: 'env_ana',
-    codigo: 'YVO-1048',
-    pin: '4821',
+    id: 'f6000001-0000-4000-8000-000000000001',
+    codigo: 'YVO-4K7M',
+    token_rastreo: 'trk_demo',
+    cotizacion_id: null,
+    tarifa_version: 1,
     estado,
-    descripcion: 'Sobre',
-    tarifa: 'B/. 3.50',
-    ventana: 'Hoy',
-    remitente: { id: 'per_andrea', nombre: 'Andrea', telefono: '50760000000', rol: 'persona' },
-    destinatario: { id: 'des_ana', nombre: 'Ana', telefono: '50761111111', rol: 'destinatario' },
-    recogida: { id: 'obarrio', barrio: 'Obarrio', direccion: 'Vía España', referencia: 'Planta baja', lat: 8.99, lng: -79.52 },
-    entrega: { id: 'costa', barrio: 'Costa del Este', direccion: 'Town Center', referencia: 'Local 12', lat: 9.01, lng: -79.46 },
-    repartidorId: 'rep_luis',
-    creadoEn: '2026-12-16T09:00:00-05:00',
-    ...extra,
+    fase_mapa: 'en_camino',
+    estado_texto: 'José va en camino a Casco Antiguo.',
+    usuario_id: 'a1000002-0000-4000-8000-000000000002',
+    negocio_id: null,
+    sucursal_id: null,
+    repartidor: { id: 'a1000004-0000-4000-8000-000000000004', nombre: 'José', vehiculo: 'moto' },
+    origen: {
+      direccion: 'Calle 50',
+      referencia: null,
+      barrio: 'Obarrio',
+      lat: 8.98,
+      lng: -79.52,
+      h3: null,
+      contacto_nombre: null,
+      contacto_telefono: null,
+    },
+    destino: {
+      direccion: 'Casco',
+      referencia: null,
+      barrio: 'Casco Antiguo',
+      lat: 8.95,
+      lng: -79.53,
+      h3: null,
+      contacto_nombre: null,
+      contacto_telefono: null,
+    },
+    destinatario_nombre: 'Luis Gómez',
+    destinatario_telefono: '+50760003333',
+    contenido: 'Caja',
+    notas: null,
+    tamano: 'mediano',
+    valor_declarado: null,
+    quiere_seguro: false,
+    monto_total: '8.25',
+    moneda: 'PAB',
+    pin_bloqueado: false,
+    pin_intentos: 0,
+    foto_recogida_url: null,
+    foto_entrega_url: null,
+    enlace: null,
+    ubicacion_actual: null,
+    confirmado_en: null,
+    creado_en: '2026-12-15T14:02:00-05:00',
+    actualizado_en: '2026-12-15T14:02:00-05:00',
   };
 }
 
@@ -27,82 +63,80 @@ function respuesta(status: number, cuerpo: unknown) {
 
 describe('cliente HTTP', () => {
   const original = globalThis.fetch;
-
   afterEach(() => {
     globalThis.fetch = original;
   });
 
-  it('no llama al API si el salto no es válido', async () => {
-    const llamadas: string[] = [];
-    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL) => {
-      const url = String(entrada);
-      llamadas.push(url);
-      return respuesta(200, envio('aceptado'));
-    }) as unknown as typeof fetch;
-
-    const api = crearHttp('http://localhost:3000');
-    await expect(api.iniciarRuta('env_ana')).rejects.toBeInstanceOf(ErrorYvo);
-    await expect(api.enviarPosicion({ envioId: 'env_ana', lat: 1, lng: 1, rumbo: 0, velocidad: 0 })).rejects.toMatchObject({
-      codigo: 'estado_invalido',
-    });
-    await expect(api.confirmarEntrega('env_ana', '4821', 'foto')).rejects.toMatchObject({ codigo: 'estado_invalido' });
-    await expect(api.confirmarRecogida('env_ana', '')).rejects.toMatchObject({ codigo: 'datos' });
-
-    expect(llamadas.every((url) => new URL(url).pathname.startsWith(`${PREFIJO_API}/`))).toBe(true);
-    expect(llamadas.some((url) => new URL(url).pathname.startsWith('/v1/'))).toBe(false);
-    expect(llamadas.some((url) => url.includes('/en-camino'))).toBe(false);
-    expect(llamadas.some((url) => url.includes('/posiciones'))).toBe(false);
-  });
-
-  it('publica en /api/v1 solo después de la recogida', async () => {
-    const llamadas: { url: string; method: string }[] = [];
-    let estado: Envio['estado'] = 'recogido';
-    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(entrada);
-      llamadas.push({ url, method: init?.method ?? 'GET' });
-      if (url.endsWith('/en-camino')) {
-        estado = 'en_camino';
-        return respuesta(200, envio(estado));
-      }
-      if (url.endsWith('/posiciones')) {
-        return respuesta(200, { envioId: 'env_ana', lat: 8.99, lng: -79.5, rumbo: 10, velocidad: 8, ts: 1 });
-      }
-      return respuesta(200, envio(estado, { fotoRecogida: 'foto' }));
-    }) as unknown as typeof fetch;
-
-    const api = crearHttp('http://localhost:3000');
-    expect((await api.iniciarRuta('env_ana')).estado).toBe('en_camino');
-    await api.enviarPosicion({ envioId: 'env_ana', lat: 8.99, lng: -79.5, rumbo: 10, velocidad: 8 });
-
-    const caminos = llamadas.map((llamada) => new URL(llamada.url).pathname);
-    expect(caminos).toContain(caminoEnvio('env_ana'));
-    expect(caminos).toContain(caminoEnvio('env_ana', '/en-camino'));
-    expect(caminos).toContain(caminoEnvio('env_ana', '/posiciones'));
-    expect(caminos.every((camino) => camino.startsWith('/api/v1/'))).toBe(true);
-  });
-
-  it('no reenvía la salida si ya va en camino', async () => {
+  it('no llama a en-camino si el envío solo está aceptado', async () => {
     const llamadas: string[] = [];
     globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL) => {
       llamadas.push(String(entrada));
-      return respuesta(200, envio('en_camino'));
+      return respuesta(200, { datos: envio('aceptado') });
     }) as unknown as typeof fetch;
 
     const api = crearHttp('http://localhost:3000');
-    expect((await api.iniciarRuta('env_ana')).estado).toBe('en_camino');
-    expect(llamadas).toHaveLength(1);
+    await expect(api.iniciarRuta(envio('aceptado').id)).rejects.toBeInstanceOf(ErrorYvo);
+    await expect(api.confirmarRecogida(envio('aceptado').id, '')).rejects.toMatchObject({ codigo: 'datos' });
+    expect(llamadas.some((url) => url.includes('/en-camino'))).toBe(false);
+    expect(llamadas.every((url) => new URL(url).pathname.startsWith('/api/v1/'))).toBe(true);
+    expect(llamadas.some((url) => new URL(url).pathname.startsWith('/v1/'))).toBe(false);
+  });
+
+  it('acepta la oferta y publica ubicación en /api/v1', async () => {
+    const llamadas: string[] = [];
+    let estado: Envio['estado'] = 'asignado';
+    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL) => {
+      const url = String(entrada);
+      llamadas.push(url);
+      if (url.endsWith('/aceptar')) {
+        estado = 'aceptado';
+        return respuesta(200, { datos: envio(estado) });
+      }
+      if (url.endsWith('/ubicacion')) {
+        return respuesta(200, {
+          datos: {
+            guardada: true,
+            ubicacion: {
+              lat: 8.98,
+              lng: -79.52,
+              rumbo: 10,
+              velocidad_kmh: 20,
+              precision_m: 8,
+              registrado_en: '2026-12-16T10:00:00-05:00',
+            },
+          },
+        });
+      }
+      return respuesta(200, { datos: envio(estado) });
+    }) as unknown as typeof fetch;
+
+    const api = crearHttp('http://localhost:3000');
+    expect((await api.aceptarTarea(envio('asignado').id)).estado).toBe('aceptado');
+    await api.enviarPosicion({
+      envioId: envio('asignado').id,
+      lat: 8.98,
+      lng: -79.52,
+      rumbo: 10,
+      velocidad_kmh: 20,
+    });
+    const caminos = llamadas.map((url) => new URL(url).pathname);
+    expect(caminos).toContain(camino(`/repartidor/ofertas/${envio('asignado').id}/aceptar`));
+    expect(caminos).toContain(camino(`/envios/${envio('asignado').id}/ubicacion`));
+    expect(caminos.every((item) => item.startsWith('/api/v1/'))).toBe(true);
   });
 });
 
 describe('errores HTTP', () => {
-  it('distingue sesión, estado, pin, servidor y datos', () => {
-    expect(interpretarFallo(404, { mensaje: 'no' }).codigo).toBe('no_encontrado');
-    expect(interpretarFallo(401, {}).codigo).toBe('sesion');
-    expect(interpretarFallo(403, {}).codigo).toBe('sesion');
-    expect(interpretarFallo(422, { mensaje: 'paso' }).codigo).toBe('estado_invalido');
-    expect(interpretarFallo(400, { codigo: 'pin_incorrecto', mensaje: 'mal' }).codigo).toBe('pin_incorrecto');
-    expect(interpretarFallo(500, { mensaje: 'falló' }).codigo).toBe('servidor');
-    expect(interpretarFallo(400, { mensaje: 'revisa' }).codigo).toBe('datos');
-    expect(interpretarFallo(400, { mensaje: 'revisa' }).message).toBe('revisa');
+  it('lee el sobre error del contrato', () => {
+    expect(interpretarFallo(404, { error: { codigo: 'NO_ENCONTRADO', mensaje: 'No está.' } }).codigo).toBe('no_encontrado');
+    expect(interpretarFallo(401, { error: { codigo: 'NO_AUTENTICADO', mensaje: 'Entra de nuevo.' } }).codigo).toBe('sesion');
+    expect(interpretarFallo(409, { error: { codigo: 'TRANSICION_INVALIDA', mensaje: 'No.' } }).codigo).toBe('estado_invalido');
+    expect(interpretarFallo(422, { error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es.' } }).codigo).toBe(
+      'pin_incorrecto',
+    );
+    expect(interpretarFallo(500, { error: { mensaje: 'Se cayó.' } }).codigo).toBe('servidor');
+    expect(interpretarFallo(422, { error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es.' } }).message).toBe(
+      'Ese PIN no es.',
+    );
   });
 });
