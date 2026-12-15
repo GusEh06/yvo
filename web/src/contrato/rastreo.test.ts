@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/errors'
 import { apiPaths } from '@/api/http/paths'
-import { obtenerRastreo, resetContratoForTests, suscribirRastreo } from '@/contrato/envios'
+import { confirmarEnvio, crearEnvio, obtenerRastreo, pedirCotizacion, resetContratoForTests, suscribirRastreo } from '@/contrato/envios'
 import type { Direccion, Envio } from '@/contrato/tipos'
 
 const CLAVE = 'yvo.contrato.v1'
@@ -70,7 +70,13 @@ describe('obtenerRastreo', () => {
     expect(rastreo.estado).toBe('en_camino')
     expect(rastreo.repartidor).toEqual({ nombre: 'José', vehiculo: 'moto' })
     expect(rastreo.ubicacion_actual).not.toBeNull()
-    expect(rastreo.linea_de_tiempo.length).toBeGreaterThan(0)
+    expect(rastreo.linea_de_tiempo.map((evento) => evento.tipo)).toEqual([
+      'confirmado',
+      'asignado',
+      'aceptado',
+      'recogido',
+      'en_camino',
+    ])
     const plano = JSON.stringify(rastreo)
     expect(plano).not.toContain('monto')
     expect(plano).not.toContain('+507')
@@ -149,6 +155,34 @@ describe('suscribirRastreo', () => {
     const persistido = JSON.parse(memory.get(CLAVE) ?? '{}') as { envios: Envio[]; pines: Record<string, string> }
     expect(persistido.envios.find((item) => item.id === quieto.id)?.estado).toBe('confirmado')
     expect(persistido.pines[quieto.id]).toBe('4821')
+  })
+})
+
+describe('ruta cotizada', () => {
+  it('sigue siendo la de la cotización después de recargar', () => {
+    installStorage()
+    const cotizacion = pedirCotizacion({
+      origen: puerta('Obarrio', 8.9824, -79.5196),
+      destino: puerta('Casco Antiguo', 8.9521, -79.5347),
+      tamano: 'sobre',
+      valor_declarado: '0.00',
+      quiere_seguro: false,
+    })
+    const creado = crearEnvio({
+      cotizacion_id: cotizacion.id,
+      destinatario_nombre: 'Ana Pérez',
+      destinatario_telefono: '61234567',
+      contenido: 'Sobre',
+      notas: null,
+    })
+    const confirmado = confirmarEnvio(creado.id)
+    const token = confirmado.envio.token_rastreo
+    if (!token) throw new Error('falta el token')
+    resetContratoForTests()
+    const rastreo = obtenerRastreo(token)
+    expect(rastreo.ruta).toEqual(cotizacion.ruta)
+    const guardado = JSON.parse(memory.get(CLAVE) ?? '{}') as { envios: Array<Record<string, unknown>> }
+    expect(guardado.envios.every((envio) => !('ruta' in envio))).toBe(true)
   })
 })
 

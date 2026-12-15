@@ -9,16 +9,19 @@ const DEMO_TOKEN = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
 
 const CLAVE = 'yvo.contrato.v1'
 
+type Punto = { lat: number; lng: number }
+
 type Base = {
   cotizaciones: Cotizacion[]
   envios: Envio[]
   pines: Record<string, string>
+  rutas: Record<string, Punto[]>
 }
 
 let base: Base | null = null
 
 function vacia(): Base {
-  return { cotizaciones: [], envios: [], pines: {} }
+  return { cotizaciones: [], envios: [], pines: {}, rutas: {} }
 }
 
 function cargar(): Base {
@@ -28,6 +31,7 @@ function cargar(): Base {
     if (!crudo) return vacia()
     const parsed = JSON.parse(crudo) as Base
     if (!parsed.cotizaciones || !parsed.envios) return vacia()
+    if (!parsed.rutas) parsed.rutas = {}
     return parsed
   } catch {
     return vacia()
@@ -36,10 +40,23 @@ function cargar(): Base {
 
 function guardar() {
   if (!base || typeof localStorage === 'undefined') return
+  base.rutas = Object.fromEntries(rutas)
   try {
     localStorage.setItem(CLAVE, JSON.stringify(base))
   } catch {
     /* seguimos en memoria */
+  }
+}
+
+function sincronizarRutas(data: Base) {
+  rutas.clear()
+  for (const [idRuta, puntos] of Object.entries(data.rutas)) {
+    if (puntos.length > 0) rutas.set(idRuta, puntos)
+  }
+  for (const envio of data.envios) {
+    if (rutas.has(envio.id) || !envio.cotizacion_id) continue
+    const cotizacion = data.cotizaciones.find((item) => item.id === envio.cotizacion_id)
+    if (cotizacion && cotizacion.ruta.length > 0) rutas.set(envio.id, cotizacion.ruta)
   }
 }
 
@@ -101,20 +118,30 @@ function sembrarDemo(data: Base) {
 }
 
 /** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
+function minutosAntes(momento: string, minutos: number) {
+  return new Date(Date.parse(momento) - minutos * 60_000).toISOString()
+}
+
 function reiniciarDemo(envio: Envio, momento: string) {
   envio.estado = 'en_camino'
   envio.estado_texto = 'José va en camino a Casco Antiguo.'
   envio.repartidor = { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' }
+  if (!rutas.has(envio.id)) rutas.set(envio.id, buildRoute(envio.origen, envio.destino))
   recorridos.set(envio.id, { progress: 0.42 })
-  lineasPublicas.set(envio.id, [
-    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: momento },
-    { id: 'tl_2', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
-  ])
+  const linea = [
+    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: minutosAntes(momento, 4) },
+    { id: 'tl_2', tipo: 'asignado', mensaje: 'Le ofrecimos el envío a José.', publico: true, actor_rol: 'soporte', metadatos: {}, ocurrido_en: minutosAntes(momento, 3) },
+    { id: 'tl_3', tipo: 'aceptado', mensaje: 'José aceptó el envío.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 2) },
+    { id: 'tl_4', tipo: 'recogido', mensaje: 'José ya tiene el paquete.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: minutosAntes(momento, 1) },
+    { id: 'tl_5', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
+  ]
+  lineasPublicas.set(envio.id, linea)
 }
 
 function db() {
   if (!base) {
     base = cargar()
+    sincronizarRutas(base)
     sembrarDemo(base)
     guardar()
   }
