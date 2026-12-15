@@ -80,7 +80,7 @@ Historias del prototipo. Cada criterio se puede probar contra [api.md](api.md) y
 
 **AC-31.** Dado un envío `recogido`, cuando llega la primera ubicación, entonces el estado pasa a `en_camino` y el canal del enlace recibe `envio.ubicacion`.
 
-**AC-32.** Dado un envío `en_camino`, cuando José entrega con el PIN `4821` y una foto, entonces el estado es `entregado`.
+**AC-32.** Dado un envío `en_camino`, cuando Ricardo entrega con el PIN `4821` y una foto, entonces el estado es `entregado`.
 
 **AC-33.** Dado un PIN distinto, cuando intenta entregar, entonces la respuesta es `422` `PIN_INVALIDO` y el estado no cambia.
 

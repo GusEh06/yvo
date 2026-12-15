@@ -2,8 +2,8 @@
   "datos": [
     {
       "repartidor": {
-        "id": "a1000004-0000-4000-8000-000000000004",
-        "nombre": "José",
+        "id": "a1000008-0000-4000-8000-000000000008",
+        "nombre": "Ricardo",
         "vehiculo": "moto"
       },
       "notas": null,
@@ -27,7 +27,7 @@
       "tarifa_version": 1,
       "estado": "en_camino",
       "fase_mapa": "en_camino",
-      "estado_texto": "José va en camino a Casco Antiguo.",
+      "estado_texto": "Ricardo va en camino a Casco Antiguo.",
       "usuario_id": "a1000002-0000-4000-8000-000000000002",
       "negocio_id": "b2000001-0000-4000-8000-000000000001",
       "sucursal_id": "c3000001-0000-4000-8000-000000000001",
