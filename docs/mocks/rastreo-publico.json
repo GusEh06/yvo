@@ -3,7 +3,7 @@
     "codigo": "YVO-4K7M",
     "estado": "en_camino",
     "fase_mapa": "en_camino",
-    "estado_texto": "José va en camino a Casco Antiguo.",
+    "estado_texto": "Ricardo va en camino a Casco Antiguo.",
     "origen": {
       "barrio": "Obarrio",
       "lat": 8.9824,
@@ -15,7 +15,7 @@
       "lng": -79.5347
     },
     "repartidor": {
-      "nombre": "José",
+      "nombre": "Ricardo",
       "vehiculo": "moto"
     },
     "ubicacion_actual": {
@@ -201,7 +201,7 @@
       {
         "id": "3",
         "tipo": "asignado",
-        "mensaje": "Le ofrecimos el envío a José.",
+        "mensaje": "Le ofrecimos el envío a Ricardo.",
         "publico": true,
         "actor_rol": "sistema",
         "ocurrido_en": "2026-12-15T14:06:00-05:00",
@@ -212,7 +212,7 @@
       {
         "id": "4",
         "tipo": "aceptado",
-        "mensaje": "José va hacia el punto de recogida.",
+        "mensaje": "Ricardo va hacia el punto de recogida.",
         "publico": true,
         "actor_rol": "repartidor",
         "ocurrido_en": "2026-12-15T14:07:00-05:00",
@@ -221,7 +221,7 @@
       {
         "id": "5",
         "tipo": "recogido",
-        "mensaje": "José ya recogió el paquete.",
+        "mensaje": "Ricardo ya recogió el paquete.",
         "publico": true,
         "actor_rol": "repartidor",
         "ocurrido_en": "2026-12-15T14:18:00-05:00",
@@ -230,7 +230,7 @@
       {
         "id": "6",
         "tipo": "en_camino",
-        "mensaje": "José va en camino a Casco Antiguo.",
+        "mensaje": "Ricardo va en camino a Casco Antiguo.",
         "publico": true,
         "actor_rol": "repartidor",
         "ocurrido_en": "2026-12-15T14:19:00-05:00",

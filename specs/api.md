@@ -366,13 +366,13 @@ Mock literal del que va en camino: [envio-en-camino.json](../docs/mocks/envio-en
   "tarifa_version": 1,
   "estado": "en_camino",
   "fase_mapa": "en_camino",
-  "estado_texto": "José va en camino a Casco Antiguo.",
+  "estado_texto": "Ricardo va en camino a Casco Antiguo.",
   "usuario_id": "a1000002-0000-4000-8000-000000000002",
   "negocio_id": "b2000001-0000-4000-8000-000000000001",
   "sucursal_id": "c3000001-0000-4000-8000-000000000001",
   "repartidor": {
-    "id": "a1000004-0000-4000-8000-000000000004",
-    "nombre": "José",
+    "id": "a1000008-0000-4000-8000-000000000008",
+    "nombre": "Ricardo",
     "vehiculo": "moto"
   },
   "origen": {},
@@ -823,7 +823,7 @@ Si el negocio es mensual, o el pago ya está `pagado`:
     {
       "id": "1",
       "tipo": "en_camino",
-      "mensaje": "José va en camino a Casco Antiguo.",
+      "mensaje": "Ricardo va en camino a Casco Antiguo.",
       "publico": true,
       "actor_rol": "repartidor",
       "ocurrido_en": "2026-12-15T14:19:00-05:00",
@@ -964,10 +964,10 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
     "codigo": "YVO-4K7M",
     "estado": "en_camino",
     "fase_mapa": "en_camino",
-    "estado_texto": "José va en camino a Casco Antiguo.",
+    "estado_texto": "Ricardo va en camino a Casco Antiguo.",
     "origen": { "barrio": "Obarrio", "lat": 8.9824, "lng": -79.5196 },
     "destino": { "barrio": "Casco Antiguo", "lat": 8.9521, "lng": -79.5347 },
-    "repartidor": { "nombre": "José", "vehiculo": "moto" },
+    "repartidor": { "nombre": "Ricardo", "vehiculo": "moto" },
     "ubicacion_actual": {
       "lat": 8.9748,
       "lng": -79.5382,
@@ -997,7 +997,7 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
     "nombre": "José",
     "vehiculo": "moto",
     "placa": "M123456",
-    "estado_operativo": "ocupado",
+    "estado_operativo": "disponible",
     "es_simulado": true
   }
 }
@@ -1406,7 +1406,21 @@ No se commitean valores reales. `MAIL_*` de Goravel no se usa: el correo sale po
 | José Mendoza, repartidor simulado | `a1000004-0000-4000-8000-000000000004` | `jose.mendoza@yvo.pa` |
 | Carla Ruiz, soporte | `a1000005-0000-4000-8000-000000000005` | `carla@yvo.pa` |
 | Admin de la demo | `a1000006-0000-4000-8000-000000000006` | `admin@yvo.pa` |
+| Pedro Castillo, repartidor | `a1000007-0000-4000-8000-000000000007` | `pedro.castillo@yvo.pa` |
+| Ricardo Vega, repartidor | `a1000008-0000-4000-8000-000000000008` | `ricardo.vega@yvo.pa` |
 
 Negocio Ferretería El Puente: `b2000001-0000-4000-8000-000000000001`. Sucursal Obarrio: `c3000001-0000-4000-8000-000000000001`. Sucursal San Francisco: `c3000002-0000-4000-8000-000000000002`.
 
-Envíos: `YVO-4K7M` en camino (`8.25`), `YVO-2B9Q` cotizado de María (`3.50`), `YVO-8H2C` entregado (`4.75`).
+Repartidores: José es el simulado (`es_simulado`) y el simulador de ruta lo usa, así que `make seed` lo deja `disponible`, sin envío activo y en Obarrio. Ricardo, que no es simulado, lleva `YVO-4K7M` y queda `ocupado`. Pedro queda `disponible` cerca de Obarrio para asignarle un envío a mano. `YVO-8H2C` lo entregó José.
+
+Envíos del contrato: `YVO-4K7M` en camino con Ricardo (`8.25`, PIN `4821`), `YVO-2B9Q` cotizado de María (`3.50`), `YVO-8H2C` entregado por José (`4.75`).
+
+Envíos extra del mes, que no cambian el resumen mensual (`13.00`, 2 envíos):
+
+| Código | Estado | Monto | De quién | Repartidor |
+| --- | --- | --- | --- | --- |
+| `YVO-7R3D` | `confirmado`, sin asignar, PIN `3917` | `4.25` | María, San Francisco a Obarrio | ninguno: es el que el simulador le ofrece a José |
+| `YVO-5N8W` | `cotizado` | `4.25` | Ana, sucursal San Francisco | ninguno |
+| `YVO-3T6P` | `cancelado` | `4.75` | Ana, sucursal Obarrio | ninguno |
+
+Las cotizaciones de `YVO-2B9Q` y `YVO-5N8W` se reabren 24 horas en cada `make seed`, para poder confirmarlos en la demo.
