@@ -26,7 +26,7 @@ Diagrama original aprobado: [docs/architecture/](docs/architecture/README.md). E
 
 | Ruta | Qué hay |
 | --- | --- |
-| `routes/api.go` | Rutas registradas. Hoy: `/health`, `/config/publica`, `/auth/*`, `/geo/ruta`, `/cotizaciones`, `/admin/tarifas*` |
+| `routes/api.go` | Rutas registradas. Hoy: `/health`, `/config/publica`, `/auth/*`, `/geo/ruta`, `/geo/geocodificar`, `/negocios/mio`, `/negocios/mio/resumen`, `/cotizaciones`, `/admin/tarifas*` |
 | `app/http/controllers/` | `auth`, `health`, `quote`. Faltan envíos, repartidor, rastreo, tickets, pagos, facturas, demo y admin |
 | `app/http/middleware/` | `Authenticate`, `Access` (roles y cuenta activa) |
 | `app/http/respond/` | Sobre `{"datos": …}` / `{"error": {"codigo","mensaje","detalles"}}` |
