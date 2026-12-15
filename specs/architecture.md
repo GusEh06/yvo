@@ -2,7 +2,7 @@
 
 Yvo es un monorepo. El prototipo usa el stack que cerró Gus: backend en Go con Goravel, web en React + Vite + shadcn/ui, móvil en Expo, PostgreSQL, WebSockets en el mismo proceso Go, Google Maps con Map ID. No hay Rust.
 
-El dibujo aprobado se conserva tal cual en [docs/architecture/](../docs/architecture/README.md). Este documento es la arquitectura con la que se construye. Donde el dibujo y este texto difieren, manda este texto.
+El dibujo aprobado se conserva tal cual en [docs/architecture/](../docs/architecture/README.md), junto con el diagrama final de lo construido. Este documento es la arquitectura con la que se construye. Donde el dibujo y este texto difieren, manda este texto.
 
 ## Diagrama original
 
@@ -28,6 +28,30 @@ Ese dibujo ya separaba clientes, API Go, PostgreSQL, WebSockets, mapas y un pago
 | Pagos opcionales y punteados | Entran: Stripe en modo prueba y un seguro ficticio |
 | Solo negocios y mensajeros | También persona, sucursales, soporte y admin |
 | Vercel, Netlify, Fly, Railway o Render | Sin decisión de hospedaje. En local la API escucha en el puerto 3000 |
+
+## Diagrama final y qué cambió
+
+Lo que de verdad quedó en `main`, dibujado después de construirlo. Lo que todavía no está hecho va punteado.
+
+![Arquitectura final de Yvo](../docs/architecture/arquitectura-yvo-final.png)
+
+Fuente editable: [arquitectura-yvo-final.drawio](../docs/architecture/arquitectura-yvo-final.drawio). La tabla de arriba es el plan con el que se empezó. Esta es la comparación con lo construido:
+
+| En el plan de arriba | En el diagrama final |
+| --- | --- |
+| Web con React, Vite y shadcn/ui | Hecho. Rutas `/entrar`, `/registro`, `/enviar`, `/envios/:id`, `/negocio`, `/soporte` y `/admin`. Mapa de Google (con Map ID) o Leaflet. La sesión va en `sessionStorage` y el `Bearer` en cada pedido |
+| Ruta pública `/r/:token` y enlace a Expo | Hecho. `/r/:token` en la web y `yvo://rastreo/{token}` en la app. Sin sesión, con `GET /rastreo/{token}` y el WebSocket con `?token_rastreo=`. El recorte público no trae monto, PIN ni teléfonos |
+| App Expo para persona, negocio y repartidor | Hecho. Expo SDK 58 con Expo Router. GPS, foto de recogida y de entrega y PIN. El token va en `expo-secure-store` |
+| REST y WebSockets en el mismo proceso Go | Se mantiene: un solo proceso (`backend/`, puerto 3000). Dentro hay rutas y middleware (`Authenticate` con JWT HS256, `RequireActive`, `RequireRoles`, sobre `datos` / `error`, `Idempotency-Key` al crear), los servicios de `app/services/`, el hub de WebSocket en memoria (una sola instancia) y el simulador de ruta de `/demo` |
+| JWT propio con roles en la API | Se mantiene. No hay Supabase Auth |
+| PostgreSQL 16 | Se mantiene. Las migraciones y los datos de demo corren al arrancar la API. Las tablas están en [data-model.md](data-model.md); `facturas` y `lineas_factura` siguen sin migración (issue #21) |
+| No estaba en el dibujo | Fotos de recogida y entrega en disco local (`ARCHIVOS_DIR`, servidas por `GET /archivos/fotos/{nombre}`) |
+| Google Maps con Map ID | `MAPS_PROVIDER=mock` por defecto. Con `google`, Routes y Geocoding con la clave de servidor |
+| Stripe en modo prueba | **Todavía no.** Con `PAYMENTS_PROVIDER=mock` el pago nace `pagado`. El cobro con Stripe es la issue #20, punteado en el diagrama |
+| Correo con Resend para facturas | **Todavía no.** Con `EMAIL_PROVIDER=log` hay una bandeja simulada. Resend y las facturas son la issue #21, punteado en el diagrama |
+| No estaba en el dibujo | Demo con un solo comando: `docker compose` con Postgres, API y web, todo en mock y sin claves (`scripts/demo.sh` y `scripts/demo.ps1`) |
+
+Web Push sigue fuera, y el hospedaje sigue sin decidirse.
 
 ## Vista del prototipo
 
@@ -70,7 +94,7 @@ flowchart TB
 
 | Pieza | Carpeta | Responsabilidad |
 | --- | --- | --- |
-| API | `backend/` | Tarifa, envíos, auth, asignación, fotos, PIN, tickets, pagos, facturas, simulador y WebSockets. Dueño: Asiscode 1 |
+| API | `backend/` | Tarifa, envíos, auth, asignación, fotos, PIN, tickets, pagos (en mock), simulador y WebSockets. Las facturas están pendientes (issue #21). Dueño: Asiscode 1 |
 | Web | `web/` | Persona, negocio, soporte, admin y la página pública del enlace. Dueño: Asiscode 2 |
 | Móvil | `mobile/` | Persona, negocio y repartidor. Dispara el simulador y dibuja el GPS. Dueño: Asiscode 3 |
 | Contrato y mocks | `specs/`, `docs/` | Lo que web y móvil pueden construir hoy. Dueño: Asistech |
@@ -167,13 +191,13 @@ Conexión: `GET /api/v1/ws`, con el JWT o con el token del enlace. El servidor e
 
 ## Integraciones
 
-Por defecto todo va simulado. Los interruptores y la guía para conseguir las claves están en [docs/api-keys-setup.md](../docs/api-keys-setup.md) (PR #30). Este documento no trae `.env.example`.
+Por defecto todo va simulado. Los interruptores y la guía para conseguir las claves están en [docs/api-keys-setup.md](../docs/api-keys-setup.md) (PR #30). Cada carpeta trae su `.env.example`: `backend/`, `web/` y `mobile/`.
 
 | Interruptor | Defecto | Si se apaga el simulado |
 | --- | --- | --- |
 | `MAPS_PROVIDER` | `mock` | `google`: Routes API y Geocoding con `GOOGLE_MAPS_SERVER_KEY`. En mock, la ruta de un par nuevo es la recta × `MAPS_MOCK_DETOUR_FACTOR` (`1.3`) y la demo de Obarrio a Casco usa la polilínea guardada |
 | `PAYMENTS_PROVIDER` | `mock` | `stripe`: solo claves de prueba. En mock, confirmar deja el pago `pagado` sin llamar a Stripe |
-| `EMAIL_PROVIDER` | `log` | `resend`: factura por correo. En `log`, el texto sale en el log y el correo queda `omitido` |
+| `EMAIL_PROVIDER` | `log` | `resend`: factura por correo. En `log`, el correo queda `omitido`. El enlace de restablecer contraseña no se escribe en el log: queda en una bandeja simulada en memoria |
 | `VITE_USE_MOCKS` | `true` | La web lee `docs/mocks/` y no llama a la API |
 | `EXPO_PUBLIC_USE_MOCKS` | `true` | El móvil hace lo mismo |
 
@@ -183,7 +207,7 @@ Ninguna integración puede meter tráfico en el precio. H3 es una librería del 
 
 PostgreSQL es la fuente de los envíos, la tarifa versionada, los pares de celdas, el PIN hasheado y la línea de tiempo. El modelo está en [data-model.md](data-model.md).
 
-El scaffold del PR #28 ya crea la tabla `jobs` de Goravel. No es del dominio. Las tablas de este documento llegan con las migraciones de F1.
+El scaffold del PR #28 ya crea la tabla `jobs` de Goravel. No es del dominio. Las tablas del dominio ya están en las migraciones de `backend/database/migrations/`. Faltan `facturas` y `lineas_factura` (issue #21).
 
 ## Hospedaje
 
@@ -191,17 +215,17 @@ F0 no elige proveedor. Para desarrollar:
 
 - API en `http://localhost:3000`, como el `APP_PORT` del scaffold.
 - Postgres 16 en `localhost:5432`, base `yvo`.
-- Web, cuando exista, en el puerto de Vite.
+- Web en el puerto de Vite (`5173`).
 - Expo en el puerto de su dev server.
 
 ## Carpetas
 
 ```
-backend/     API. No la toca este PR de specs
+backend/     API
 web/         cliente web
 mobile/      cliente Expo y el botón del simulador
 specs/       contrato y reglas
-docs/        diagrama original y mocks
+docs/        diagramas, mocks y guías
 branding/    marca
 ```
 
