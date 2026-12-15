@@ -15,5 +15,6 @@ func Migrations() []schema.Migration {
 		&migrations.M20261215150000CreateCourierTables{},
 		&migrations.M20261215170000AddUbicacionesRecibidoEn{},
 		&migrations.M20261215190000CreateSesionesSimulador{},
+		&migrations.M20261215210000CreateTicketTables{},
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/shipment"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/ticket"
 	trackinghttp "github.com/GusEh06/yvo/backend/app/http/controllers/tracking"
 	"github.com/GusEh06/yvo/backend/app/http/middleware"
 )
@@ -27,6 +28,7 @@ func Api() {
 	reparto := repartidor.NewController()
 	rastreo := trackinghttp.NewController()
 	demoCtrl := demo.NewController()
+	ayuda := ticket.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -60,6 +62,12 @@ func Api() {
 	cuenta.Post("/envios/{envio_id}/confirmar", envios.Confirm)
 	cuenta.Post("/envios/{envio_id}/cancelar", envios.Cancel)
 	cuenta.Get("/envios/{envio_id}/linea-de-tiempo", envios.Timeline)
+
+	// Tickets de ayuda (#19). Abrir, leer y escribir: quien participa. Mover: la mesa.
+	cuenta.Post("/envios/{envio_id}/ayuda", ayuda.Help)
+	cuenta.Get("/tickets", ayuda.Index)
+	cuenta.Get("/tickets/{ticket_id}", ayuda.Show)
+	cuenta.Post("/tickets/{ticket_id}/mensajes", ayuda.Message)
 	mesa := api.Middleware(middleware.Authenticate(), middleware.RequireActive(), middleware.RequireRoles(domain.RoleSoporte, domain.RoleAdmin))
 	mesa.Get("/admin/envios", envios.AdminIndex)
 
@@ -68,6 +76,7 @@ func Api() {
 	mesa.Get("/admin/repartidores/disponibles", reparto.Available)
 	mesa.Post("/envios/{envio_id}/pin/regenerar", reparto.RegeneratePin)
 	mesa.Post("/envios/{envio_id}/incidencia/resolver", reparto.ResolveIncident)
+	mesa.Patch("/tickets/{ticket_id}", ayuda.Update)
 
 	// /repartidor/yo also answers a pendiente courier, so the app can say so.
 	api.Middleware(middleware.Authenticate(), middleware.RequireRoles(domain.RoleRepartidor)).Get("/repartidor/yo", reparto.Me)

@@ -544,14 +544,23 @@ func (s *Service) Transicionar(ctx context.Context, actor Actor, system bool, id
 	})
 }
 
+// MensajeTicketAbierto is the phrase of the ticket_abierto timeline row.
+const MensajeTicketAbierto = "Se pidió ayuda con este envío."
+
 // registrar writes the timeline row with the phrase shown at that moment.
 func registrar(ctx context.Context, tx *sql.Tx, id string, desde, hacia domain.ShipmentStatus, tipo string, actor Actor, metadatos map[string]any, now time.Time) (Cambio, error) {
 	envio, err := loadEnvio(ctx, tx, id)
 	if err != nil {
 		return Cambio{}, err
 	}
-	publico := tipo != domain.EventoPinRegenerado
-	evento, err := insertarEvento(ctx, tx, id, tipo, actor, envio.EstadoTexto, publico, metadatos, now)
+	// A regenerated PIN and an opened ticket are for the participants and the
+	// desk: the public link does not show them.
+	publico := tipo != domain.EventoPinRegenerado && tipo != domain.EventoTicketAbierto
+	mensaje := envio.EstadoTexto
+	if tipo == domain.EventoTicketAbierto {
+		mensaje = MensajeTicketAbierto
+	}
+	evento, err := insertarEvento(ctx, tx, id, tipo, actor, mensaje, publico, metadatos, now)
 	if err != nil {
 		return Cambio{}, err
 	}
