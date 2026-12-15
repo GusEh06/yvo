@@ -123,7 +123,7 @@ La sonda de salud no usa esta tabla. Su fallo es HTTP 503 con el JSON plano de a
 | `GET /api/v1/negocios/mio/miembros` | negocio |
 | `POST /api/v1/negocios/mio/miembros` | negocio |
 | `DELETE /api/v1/negocios/mio/miembros/{usuario_id}` | negocio |
-| `GET /api/v1/negocios/mio/resumen` | negocio, sucursal, soporte, admin |
+| `GET /api/v1/negocios/mio/resumen` | negocio, sucursal. Soporte y admin: `404` `NO_ENCONTRADO` (no tienen negocio) |
 | `POST /api/v1/geo/geocodificar` | cualquier autenticado menos repartidor, que recibe `403` `PROHIBIDO` |
 | `POST /api/v1/geo/ruta` | igual que geocodificar: el repartidor recibe `403` `PROHIBIDO` |
 | `POST /api/v1/cotizaciones` | persona, negocio, sucursal, soporte, admin |
