@@ -1,0 +1,123 @@
+import { enviosDeMocks } from './fixtures';
+import { crearMock } from './mock';
+import { ErrorYvo } from './tipos';
+
+const FOTO = 'file:///paquete.jpg';
+const EN_CAMINO = 'f6000001-0000-4000-8000-000000000001';
+
+async function codigo(accion: () => Promise<unknown>) {
+  try {
+    await accion();
+  } catch (error) {
+    expect(error).toBeInstanceOf(ErrorYvo);
+    return (error as ErrorYvo).codigo;
+  }
+  throw new Error('la acción debía fallar');
+}
+
+describe('mock alineado a docs/mocks', () => {
+  it('carga los envíos de ejemplo y los reparte por rol', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    const deJose = await api.listarEnvios();
+    expect(deJose.map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
+    expect(deJose.every((envio) => !('pin' in envio))).toBe(true);
+
+    await api.entrar('persona');
+    expect((await api.listarEnvios()).map((envio) => envio.codigo)).toEqual(['YVO-2B9Q']);
+
+    await api.entrar('negocio');
+    expect((await api.listarEnvios()).map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
+  });
+
+  it('la persona también ve el envío donde es quien recibe', async () => {
+    const recibido = {
+      ...enviosDeMocks[0],
+      id: 'f6000098-0000-4000-8000-000000000098',
+      codigo: 'YVO-RECI',
+      usuario_id: 'a1000002-0000-4000-8000-000000000002',
+      negocio_id: null,
+      destinatario_telefono: '+50760001111',
+    };
+    const api = crearMock({ envios: [recibido] });
+    await api.entrar('persona');
+    expect((await api.listarEnvios()).map((envio) => envio.codigo)).toEqual(['YVO-RECI']);
+  });
+
+  it('no deja saltar de en_camino ni entregar sin foto o con PIN malo', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    const antes = await api.obtenerEnvio(EN_CAMINO);
+    expect(antes.estado).toBe('en_camino');
+    expect(antes.estado_texto).toContain('Casco Antiguo');
+
+    expect(await codigo(() => api.aceptarTarea(EN_CAMINO))).toBe('estado_invalido');
+    expect(await codigo(() => api.confirmarRecogida(EN_CAMINO, FOTO))).toBe('estado_invalido');
+    expect(await codigo(() => api.confirmarEntrega(EN_CAMINO, '4821', ''))).toBe('datos');
+    expect(await codigo(() => api.confirmarEntrega(EN_CAMINO, '0000', FOTO))).toBe('pin_incorrecto');
+    expect((await api.obtenerEnvio(EN_CAMINO)).estado).toBe('en_camino');
+
+    const entregado = await api.confirmarEntrega(EN_CAMINO, '4821', FOTO);
+    expect(entregado.estado).toBe('entregado');
+    expect(entregado.foto_entrega_url).toBe(FOTO);
+    expect(await codigo(() => api.iniciarRuta(EN_CAMINO))).toBe('estado_invalido');
+  });
+
+  it('exige foto para recoger y no pasa a en_camino desde aceptado', async () => {
+    const base = crearMock();
+    await base.entrar('persona');
+    const creado = await base.crearEnvio({
+      contenido: 'Caja con tornillos',
+      destinatario_nombre: 'Luis Gómez',
+      destinatario_telefono: '+50760003333',
+    });
+    expect(creado.estado).toBe('borrador');
+
+    const plantilla = await base.obtenerEnvio(EN_CAMINO);
+    const oferta = {
+      ...plantilla,
+      id: 'f6000099-0000-4000-8000-000000000099',
+      codigo: 'YVO-OFER',
+      estado: 'asignado' as const,
+      foto_recogida_url: null,
+      foto_entrega_url: null,
+      ubicacion_actual: null,
+      repartidor: null,
+      token_rastreo: null,
+    };
+    const api = crearMock({ envios: [oferta], pines: { [oferta.id]: '4821' } });
+    await api.entrar('repartidor');
+
+    expect(await codigo(() => api.iniciarRuta(oferta.id))).toBe('estado_invalido');
+    expect(await codigo(() => api.confirmarRecogida(oferta.id, FOTO))).toBe('estado_invalido');
+    expect((await api.aceptarTarea(oferta.id)).estado).toBe('aceptado');
+    expect(await codigo(() => api.confirmarRecogida(oferta.id, ' '))).toBe('datos');
+    expect(await codigo(() => api.iniciarRuta(oferta.id))).toBe('estado_invalido');
+
+    const punto = await api.enviarPosicion({
+      envioId: oferta.id,
+      lat: 8.98,
+      lng: -79.52,
+      rumbo: 10,
+      velocidad_kmh: 20,
+      registrado_en: '2026-12-16T10:00:00-05:00',
+    });
+    expect(punto.guardada).toBe(true);
+    expect((await api.obtenerEnvio(oferta.id)).estado).toBe('aceptado');
+
+    expect((await api.confirmarRecogida(oferta.id, FOTO)).estado).toBe('recogido');
+    expect((await api.iniciarRuta(oferta.id)).estado).toBe('en_camino');
+    expect((await api.iniciarRuta(oferta.id)).estado).toBe('en_camino');
+    const segunda = await api.enviarPosicion({
+      envioId: oferta.id,
+      lat: 8.97,
+      lng: -79.53,
+      rumbo: 20,
+      velocidad_kmh: 18,
+      registrado_en: '2026-12-16T10:00:00-05:00',
+    });
+    expect(segunda.guardada).toBe(false);
+    expect(segunda.motivo).toBe('demasiado_pronto');
+    expect((await api.obtenerEnvio(oferta.id)).estado).toBe('en_camino');
+  });
+});
