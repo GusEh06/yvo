@@ -170,6 +170,9 @@ func (s *Service) paso(ctx context.Context, c *corrida) (bool, error) {
 	}); err != nil {
 		return false, err
 	}
+	// Si el apagado cancela ctx entre UbicarSimulado (ya guardado) y avanzar,
+	// indice_actual queda un punto atrás y al reanudar se emite otra vez el
+	// mismo punto; es inofensivo para la demo.
 	c.indice = i + 1
 	if c.indice >= len(s.ruta) {
 		return true, s.cerrar(ctx, c, EstadoCompletado)

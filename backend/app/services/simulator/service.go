@@ -140,6 +140,17 @@ func (s *Service) Iniciar(ctx context.Context, actor shipments.Actor, in Iniciar
 	if err := s.guardarSesion(ctx, c); err != nil {
 		return fallo(err)
 	}
+	// A detener (or a shutdown) that came in since reservar cancelled the
+	// session: do not leave its row corriendo, nor accept the offer for it.
+	if c.ctx.Err() != nil {
+		if s.base.Err() != nil {
+			s.soltar(c) // shutdown: the row stays corriendo and Reanudar takes it up
+			return Inicio{}, errConflicto("El simulador se está apagando.")
+		}
+		_ = s.cerrar(ctx, c, EstadoDetenido)
+		s.soltar(c)
+		return Inicio{EnvioID: p.EnvioID, Estado: EstadoDetenido, IntervaloMS: p.IntervaloMS, Hasta: p.Hasta, Puntos: len(s.ruta)}, nil
+	}
 	if c.auto {
 		if err := s.preparar(ctx, c); err != nil {
 			_ = s.cerrar(ctx, c, EstadoDetenido)
@@ -176,8 +187,11 @@ func (s *Service) repartidorDe(ctx context.Context, envio shipments.Envio) (ship
 	return shipments.Actor{}, false, errConflicto("El envío tiene que estar confirmado o asignado al repartidor simulado.")
 }
 
-// Detener stops a running session. A session that already ended answers with
-// its own estado (completado or detenido).
+// Detener stops a running session and always answers detenido (idempotent,
+// as specs/api.md says): a session that already ended (detenido or
+// completado) answers the same. The stored row of a completado session is
+// left as it is, so GET /demo/simulador/{envio_id} keeps telling how it ended.
+// Without a session it is a 404.
 func (s *Service) Detener(ctx context.Context, in DetenerInput) (Detenida, error) {
 	id, err := in.Validar()
 	if err != nil {
@@ -193,11 +207,10 @@ func (s *Service) Detener(ctx context.Context, in DetenerInput) (Detenida, error
 	if err := s.detenerFila(ctx, id); err != nil {
 		return Detenida{}, err
 	}
-	ses, err := s.Estado(ctx, id)
-	if err != nil {
+	if _, err := s.Estado(ctx, id); err != nil {
 		return Detenida{}, err
 	}
-	return Detenida{Estado: ses.Estado}, nil
+	return Detenida{Estado: EstadoDetenido}, nil
 }
 
 // Estado is GET /demo/simulador/{envio_id}.

@@ -276,6 +276,37 @@ func (s *DemoSuite) TestSimuladorRecorreYLlegaPorWebSocket() {
 	s.Equal([]string{"cotizado", "confirmado", "asignado", "aceptado", "recogido", "en_camino"}, tipos)
 }
 
+// Detener always answers detenido (specs/api.md): on a running session and
+// again on the one already stopped.
+func (s *DemoSuite) TestDetenerSiempreResponderDetenido() {
+	corriendo := s.confirmado()
+	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": corriendo, "intervalo_ms": 5000})
+	s.Require().Equal(http.StatusAccepted, status, body)
+	_, body = s.sesion(corriendo)
+	s.Equal("corriendo", envDatos(body)["estado"])
+	for range 2 { // running, then already detenido
+		status, body = s.detener(corriendo)
+		s.Require().Equal(http.StatusOK, status, body)
+		s.Equal(map[string]any{"estado": "detenido"}, envDatos(body))
+	}
+	_, body = s.sesion(corriendo)
+	s.Equal("detenido", envDatos(body)["estado"])
+
+}
+
+// A session that completed still answers detenido, and stays completado.
+func (s *DemoSuite) TestDetenerUnaSesionCompletadaResponderDetenido() {
+	hecho := s.confirmado()
+	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": hecho, "hasta": "recogido", "intervalo_ms": 100})
+	s.Require().Equal(http.StatusAccepted, status, body)
+	s.esperarSesion(hecho, "completado", 5*time.Second)
+	status, body = s.detener(hecho)
+	s.Require().Equal(http.StatusOK, status, body)
+	s.Equal(map[string]any{"estado": "detenido"}, envDatos(body))
+	_, body = s.sesion(hecho)
+	s.Equal("completado", envDatos(body)["estado"])
+}
+
 func (s *DemoSuite) TestSimuladorNoSufreElMinimoDeCuatroSegundos() {
 	id := s.confirmado()
 	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "intervalo_ms": 100})
