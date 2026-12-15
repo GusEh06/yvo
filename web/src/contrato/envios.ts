@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
-import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, EventoTimeline, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
 import { buildRoute, haversineMeters, pointAlong } from '@/domain/geo'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
@@ -437,6 +437,24 @@ export function obtenerEnvio(envioId: string): Envio {
   return structuredClone(envio)
 }
 
+/** Lo que se ve en el detalle del envío: lo guardado si hay y, si no, lo que cuentan las fechas y el estado. */
+export function lineaDelEnvio(envioId: string): EventoTimeline[] {
+  const envio = db().envios.find((item) => item.id === envioId)
+  if (!envio) throw new ApiError('NO_ENCONTRADO: Ese envío no está.')
+  const guardada = lineasPublicas.get(envio.id)
+  if (guardada && guardada.length > 0) return structuredClone(guardada)
+  const eventos: EventoTimeline[] = [
+    { id: 'creado', tipo: 'creado', mensaje: 'Creaste el envío.', publico: false, actor_rol: 'persona', ocurrido_en: envio.creado_en },
+  ]
+  if (envio.confirmado_en) {
+    eventos.push({ id: 'confirmado', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'persona', ocurrido_en: envio.confirmado_en })
+  }
+  if (envio.estado !== 'borrador' && envio.estado !== 'cotizado' && envio.estado !== 'confirmado') {
+    eventos.push({ id: envio.estado, tipo: envio.estado, mensaje: envio.estado_texto, publico: true, actor_rol: 'sistema', ocurrido_en: envio.actualizado_en })
+  }
+  return eventos
+}
+
 function recortePublico(envio: Envio): RastreoPublico {
   const recorrido = recorridos.get(envio.id)
   const punto = recorrido ? pointAlong(rutaDe(envio), recorrido.progress) : null
@@ -611,17 +629,4 @@ export function asignarRepartidor(envioId: string, repartidorId: string): Envio 
   return structuredClone(envio)
 }
 
-export function direccionDesde(lugar: {
-  label: string
-  address: string
-  lat: number
-  lng: number
-}): Direccion {
-  return {
-    barrio: lugar.label,
-    direccion: lugar.address,
-    referencia: null,
-    lat: lugar.lat,
-    lng: lugar.lng,
-  }
-}
+export { direccionDesde } from '@/contrato/direccion'

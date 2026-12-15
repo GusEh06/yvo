@@ -1,5 +1,7 @@
+import { ApiError } from '@/api/errors'
 import type { MapPoint, Place, Stop } from '@/api/types'
-import { haversineMeters } from '@/domain/geo'
+import type { Direccion } from '@/contrato/tipos'
+import { haversineMeters, withinCity } from '@/domain/geo'
 
 export const places: Place[] = [
   {
@@ -168,4 +170,29 @@ export function nearestPlace(point: MapPoint, maxMeters = 500) {
     }
   }
   return best
+}
+
+/** El lugar conocido a menos de 500 m, o el punto tal cual si no hay ninguno. Fuera de la ciudad no se acepta. */
+export function stopEnPunto(point: MapPoint): Stop {
+  if (!withinCity(point)) throw new ApiError('Ese punto queda fuera de la ciudad.')
+  const cerca = nearestPlace(point)
+  if (cerca) return stopFromPlace(cerca)
+  return {
+    label: 'Punto en el mapa',
+    address: point.lat.toFixed(4) + ', ' + point.lng.toFixed(4),
+    lat: point.lat,
+    lng: point.lng,
+  }
+}
+
+/** Una dirección geocodificada por el API, con la forma de un lugar de la lista. */
+export function lugarDeDireccion(direccion: Direccion): Place {
+  return {
+    id: 'geo-' + direccion.lat.toFixed(5) + '_' + direccion.lng.toFixed(5),
+    label: direccion.barrio || direccion.direccion,
+    address: direccion.direccion,
+    area: direccion.barrio,
+    lat: direccion.lat,
+    lng: direccion.lng,
+  }
 }

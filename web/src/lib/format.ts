@@ -46,6 +46,17 @@ export function formatWhen(iso: string) {
   }).format(new Date(iso))
 }
 
+/** Día y hora en Panamá, por ejemplo «15 dic, 2:24 p. m.». */
+export function formatDateTime(iso: string) {
+  return new Intl.DateTimeFormat('es-PA', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Panama',
+  }).format(new Date(iso))
+}
+
 export function formatMonth(date: Date) {
   return new Intl.DateTimeFormat('es-PA', {
     month: 'long',

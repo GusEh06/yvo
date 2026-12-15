@@ -1,36 +1,26 @@
-/**
- * Rutas supuestas hasta que llegue specs/api.md.
- * El prefijo /api/v1 coincide con el health del backend (GET /api/v1/health).
- * El cliente móvil, por ahora, anota las mismas rutas sin el segmento /api.
- */
+/** Solo rutas de specs/api.md. Todas viven bajo /api/v1, incluido el WebSocket. */
 const root = '/api/v1'
 
+const id = encodeURIComponent
+
 export const apiPaths = {
-  rates: `${root}/rates`,
-  places: (query: string) => `${root}/places?q=${encodeURIComponent(query)}`,
-  resolve: `${root}/places/resolve`,
-  quotes: `${root}/quotes`,
-  shipments: `${root}/shipments`,
-  shipment: (id: string) => `${root}/shipments/${id}`,
-  tracking: (code: string) => `${root}/tracking/${encodeURIComponent(code)}`,
-  couriers: `${root}/couriers`,
-  assign: (id: string) => `${root}/shipments/${id}/assign`,
-  business: `${root}/business/summary`,
-  tickets: `${root}/tickets`,
-  ticket: (id: string) => `${root}/tickets/${encodeURIComponent(id)}`,
-  ticketMensajes: (id: string) => `${root}/tickets/${encodeURIComponent(id)}/mensajes`,
-  ayuda: (envioId: string) => `${root}/envios/${encodeURIComponent(envioId)}/ayuda`,
-  socket: (code: string) => `${root}/tracking?code=${encodeURIComponent(code)}`,
-  cotizaciones: `${root}/cotizaciones`,
-  enviosContrato: `${root}/envios`,
-  envioContrato: (id: string) => `${root}/envios/${id}`,
-  confirmarEnvio: (id: string) => `${root}/envios/${id}/confirmar`,
-  adminEnvios: `${root}/admin/envios`,
-  login: `${root}/auth/login`,
-  negocioMio: `${root}/negocios/mio`,
-  resumenNegocio: (mes: string) => `${root}/negocios/mio/resumen?mes=${encodeURIComponent(mes)}`,
+  login: root + '/auth/login',
+  negocioMio: root + '/negocios/mio',
+  resumenNegocio: (mes: string) => root + '/negocios/mio/resumen?mes=' + id(mes),
+  geocodificar: root + '/geo/geocodificar',
+  cotizaciones: root + '/cotizaciones',
+  envios: root + '/envios',
+  envio: (envioId: string) => root + '/envios/' + id(envioId),
+  confirmarEnvio: (envioId: string) => root + '/envios/' + id(envioId) + '/confirmar',
+  asignarEnvio: (envioId: string) => root + '/envios/' + id(envioId) + '/asignar',
+  lineaDeTiempo: (envioId: string) => root + '/envios/' + id(envioId) + '/linea-de-tiempo',
+  ayuda: (envioId: string) => root + '/envios/' + id(envioId) + '/ayuda',
+  adminEnvios: root + '/admin/envios',
   repartidores: (lat: number, lng: number) =>
-    `${root}/admin/repartidores/disponibles?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`,
-  rastreo: (token: string) => `${root}/rastreo/${encodeURIComponent(token)}`,
-  ws: (token: string) => `${root}/ws?token_rastreo=${encodeURIComponent(token)}`,
+    root + '/admin/repartidores/disponibles?lat=' + id(String(lat)) + '&lng=' + id(String(lng)),
+  rastreo: (token: string) => root + '/rastreo/' + id(token),
+  ws: (token: string) => root + '/ws?token_rastreo=' + id(token),
+  tickets: root + '/tickets',
+  ticket: (ticketId: string) => root + '/tickets/' + id(ticketId),
+  ticketMensajes: (ticketId: string) => root + '/tickets/' + id(ticketId) + '/mensajes',
 }

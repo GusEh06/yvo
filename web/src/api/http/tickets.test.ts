@@ -64,9 +64,9 @@ describe('tickets con el API real', () => {
     await api.listarTickets({ estado: '' })
     await api.listarTickets()
     expect(fetchMock.mock.calls.map((llamada) => llamada[0])).toEqual([
-      'http://api.test/api/v1/tickets?estado=abierto',
-      'http://api.test/api/v1/tickets',
-      'http://api.test/api/v1/tickets',
+      'http://api.test/api/v1/tickets?estado=abierto&pagina=1&por_pagina=100',
+      'http://api.test/api/v1/tickets?pagina=1&por_pagina=100',
+      'http://api.test/api/v1/tickets?pagina=1&por_pagina=100',
     ])
   })
 

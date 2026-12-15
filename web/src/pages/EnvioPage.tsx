@@ -5,6 +5,7 @@ import { YvoAvatar } from '@/brand/avatar/YvoAvatar'
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
 import { EstadoVacio } from '@/components/brand/EstadoVacio'
+import { LineaDeTiempo } from '@/components/envio/LineaDeTiempo'
 import { AyudaEnvio } from '@/components/tickets/AyudaEnvio'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import type { Envio } from '@/contrato/tipos'
@@ -98,6 +99,7 @@ export function EnvioPage() {
               </Link>
             </p>
           ) : null}
+          <LineaDeTiempo envioId={envio.id} />
           <AyudaEnvio envioId={envio.id} codigo={envio.codigo} />
         </>
       ) : null}

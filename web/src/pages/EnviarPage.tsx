@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { textoDeError } from '@/api/errors'
+import { esErrorDe, textoDeError } from '@/api/errors'
 import type { Stop } from '@/api/types'
 import { useApi } from '@/components/api/ApiProvider'
 import { CityMap } from '@/components/map/CityMap'
@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { direccionDesde } from '@/contrato/envios'
-import type { Cotizacion, Tamano } from '@/contrato/tipos'
+import { direccionDesde } from '@/contrato/direccion'
+import type { Cotizacion, Envio, Tamano } from '@/contrato/tipos'
 import { withinCity } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney, formatPhone, isPanamaMobile } from '@/lib/format'
@@ -45,6 +45,8 @@ export function EnviarPage() {
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pendiente, setPendiente] = useState<'cotizar' | 'confirmar' | null>(null)
+  // El envío ya creado y con qué datos. Si confirmar falla, el reintento no deja otro borrador.
+  const [creado, setCreado] = useState<{ envio: Envio; huella: string } | null>(null)
 
   const markers = useMemo<MapMarker[]>(() => {
     const next: MapMarker[] = []
@@ -60,10 +62,13 @@ export function EnviarPage() {
     }
     setError(null)
     setCotizacion(null)
-    void api.resolvePoint(punto).then((stop) => {
-      if (eligiendo === 'origen') setOrigen(stop)
-      else setDestino(stop)
-    })
+    api
+      .resolvePoint(punto)
+      .then((stop) => {
+        if (eligiendo === 'origen') setOrigen(stop)
+        else setDestino(stop)
+      })
+      .catch((reason: unknown) => setError(textoDeError(reason, 'No pudimos ubicar ese punto.')))
   }
 
   async function calcular() {
@@ -87,6 +92,7 @@ export function EnviarPage() {
         quiere_seguro: seguro,
       })
       setCotizacion(next)
+      setCreado(null)
     } catch (reason) {
       setCotizacion(null)
       setError(textoDeError(reason, 'No pudimos calcular la tarifa.'))
@@ -119,19 +125,32 @@ export function EnviarPage() {
     setError(null)
     setPendiente('confirmar')
     try {
-      const envio = await api.crearEnvio({
+      const pedido = {
         cotizacion_id: cotizacion.id,
         destinatario_nombre: nombre.trim(),
         destinatario_telefono: `+507${telefono}`,
         contenido: contenido.trim(),
         notas: notas.trim() || null,
-      })
+      }
+      const huella = JSON.stringify(pedido)
+      let envio = creado && creado.huella === huella ? creado.envio : null
+      if (!envio) {
+        envio = await api.crearEnvio(pedido)
+        setCreado({ envio, huella })
+      }
       const confirmacion = await api.confirmarEnvio(envio.id)
       navigate(`/envios/${confirmacion.envio.id}`, {
         state: { pin: confirmacion.pin, aviso: confirmacion.pin_aviso },
       })
     } catch (reason) {
-      setError(textoDeError(reason, 'No pudimos confirmar el envío.'))
+      if (esErrorDe(reason, 'COTIZACION_VENCIDA', 'COTIZACION_DESACTUALIZADA')) {
+        // La cotización ya no vale: se pide otra para no confirmar con un precio viejo.
+        setCotizacion(null)
+        setCreado(null)
+        setError('Esa cotización ya no vale. Calcula la tarifa otra vez.')
+      } else {
+        setError(textoDeError(reason, 'No pudimos confirmar el envío.'))
+      }
     } finally {
       setPendiente(null)
     }

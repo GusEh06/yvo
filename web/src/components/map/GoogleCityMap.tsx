@@ -34,17 +34,22 @@ export function GoogleCityMap({
 
   useEffect(() => {
     let cancelled = false
+    const fallar = () => {
+      if (cancelled || gaveUp.current) return
+      gaveUp.current = true
+      onUnavailable()
+    }
+    // Google avisa así cuando la llave no sirve para este dominio: se cae al mapa abierto en vez de dejar un cuadro gris.
+    const puente = window as unknown as { gm_authFailure?: () => void }
+    puente.gm_authFailure = fallar
     loadGoogleMaps(key)
       .then(() => {
         if (!cancelled) setReady(true)
       })
-      .catch(() => {
-        if (cancelled || gaveUp.current) return
-        gaveUp.current = true
-        onUnavailable()
-      })
+      .catch(fallar)
     return () => {
       cancelled = true
+      if (puente.gm_authFailure === fallar) delete puente.gm_authFailure
     }
   }, [key, onUnavailable])
 
@@ -55,6 +60,7 @@ export function GoogleCityMap({
       center,
       zoom,
       mapId,
+      colorScheme: theme === 'dark' ? google.maps.ColorScheme.DARK : google.maps.ColorScheme.LIGHT,
       clickableIcons: false,
       gestureHandling: 'cooperative',
     })
@@ -63,7 +69,7 @@ export function GoogleCityMap({
       onPickRef.current({ lat: event.latLng.lat(), lng: event.latLng.lng() })
     })
     mapRef.current = map
-  }, [center, mapId, ready, zoom])
+  }, [center, mapId, ready, theme, zoom])
 
   useEffect(() => {
     const map = mapRef.current

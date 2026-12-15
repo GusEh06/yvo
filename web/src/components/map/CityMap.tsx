@@ -4,6 +4,7 @@ import { GoogleCityMap } from '@/components/map/GoogleCityMap'
 import { hasGoogleMaps } from '@/components/map/googleLoader'
 import { LeafletCityMap } from '@/components/map/LeafletCityMap'
 import type { CityMapProps } from '@/components/map/types'
+import { useTheme } from '@/components/theme/ThemeProvider'
 
 type BoundaryProps = {
   children: ReactNode
@@ -33,11 +34,12 @@ class MapErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 
 export function CityMap(props: CityMapProps) {
   const [mode, setMode] = useState<'google' | 'leaflet'>(hasGoogleMaps() ? 'google' : 'leaflet')
+  const { theme } = useTheme()
 
   if (mode === 'google') {
     return (
       <MapErrorBoundary onError={() => setMode('leaflet')}>
-        <GoogleCityMap {...props} onUnavailable={() => setMode('leaflet')} />
+        <GoogleCityMap key={theme} {...props} onUnavailable={() => setMode('leaflet')} />
       </MapErrorBoundary>
     )
   }
