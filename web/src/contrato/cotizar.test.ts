@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calcularMontos, FueraDeCobertura, SeguroInvalido } from '@/contrato/cotizar'
+import { calcularMontos, FueraDeCobertura, SeguroInvalido, totalAlCuarto } from '@/contrato/cotizar'
 
 describe('calcularMontos', () => {
   it('reproduce el ejemplo normativo de Obarrio a Casco Antiguo', () => {
@@ -77,6 +77,9 @@ describe('calcularMontos', () => {
       quiereSeguro: true,
     })
     expect(empate.total).toBe(8.25)
+    expect(totalAlCuarto(8.125)).toBe(8.25)
+    expect(totalAlCuarto(8.4)).toBe(8.5)
+    expect(totalAlCuarto(8.1)).toBe(8)
     expect(
       calcularMontos({
         kmRecta: 10.001,

@@ -45,6 +45,12 @@ export function halfUp(valor: number, decimales: number) {
   return Math.round(valor * factor) / factor
 }
 
+/** El total cobrado es un múltiplo de 0.25. 8.125 (32.5 cuartos) queda en 8.25. */
+export function totalAlCuarto(crudo: number) {
+  const pasos = Math.round(crudo / 0.25)
+  return halfUp(pasos * 0.25, 2)
+}
+
 /** 0–3 inclusive 3.50; >3–6 4.50; >6–10 6.00; >10–15 8.00. */
 export function anilloPorKm(kmRecta: number) {
   const km = halfUp(kmRecta, 3)
@@ -83,8 +89,7 @@ export function calcularMontos(input: {
     seguro = Math.min(15, Math.max(0.5, prima))
   }
   const crudo = halfUp(montoTamano + seguro, 4)
-  const pasos = Math.round(crudo / 0.25)
-  const total = halfUp(pasos * 0.25, 2)
+  const total = totalAlCuarto(crudo)
   return {
     kmRecta,
     kmRuta,
