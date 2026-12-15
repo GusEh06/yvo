@@ -37,6 +37,8 @@ services:
       DB_PASSWORD: yvo
       DB_SSLMODE: disable
       JWT_SECRET: fedcba9876543210fedcba9876543210
+      EMAIL_PROVIDER: log
+      SEED_USER_PASSWORD: clave-demo-123
     ports:
       - "3000:3000"
     depends_on:
