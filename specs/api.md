@@ -141,6 +141,8 @@ La sonda de salud no usa esta tabla. Su fallo es HTTP 503 con el JSON plano de a
 | `POST /api/v1/envios/{envio_id}/en-camino` | repartidor asignado |
 | `POST /api/v1/envios/{envio_id}/ubicacion` | repartidor asignado |
 | `POST /api/v1/envios/{envio_id}/entrega` | repartidor asignado |
+| `POST /api/v1/envios/{envio_id}/incidencia` | repartidor asignado, soporte, admin |
+| `POST /api/v1/envios/{envio_id}/incidencia/resolver` | soporte, admin |
 | `POST /api/v1/envios/{envio_id}/pin/regenerar` | soporte, admin |
 | `POST /api/v1/envios/{envio_id}/ayuda` | participantes |
 | `GET /api/v1/rastreo/{token}` | no |
@@ -150,6 +152,7 @@ La sonda de salud no usa esta tabla. Su fallo es HTTP 503 con el JSON plano de a
 | `POST /api/v1/repartidor/ofertas/{envio_id}/aceptar` | ese repartidor |
 | `POST /api/v1/repartidor/ofertas/{envio_id}/rechazar` | ese repartidor |
 | `GET /api/v1/repartidor/envio-activo` | repartidor |
+| `GET /api/v1/archivos/fotos/{nombre}` | no. El nombre es un UUID aleatorio |
 | `GET /api/v1/tickets` | según visibilidad |
 | `GET /api/v1/tickets/{ticket_id}` | participantes del envío, soporte, admin |
 | `POST /api/v1/tickets/{ticket_id}/mensajes` | igual |
@@ -850,7 +853,7 @@ o
 
 `multipart/form-data`: campo `foto` (jpeg o png, máximo 5 MB), `lat`, `lng`.
 
-`200` Envio `recogido` con `foto_recogida_url`.
+`200` Envio `recogido` con `foto_recogida_url`, que apunta a [`GET /api/v1/archivos/fotos/{nombre}`](#get-apiv1archivosfotosnombre). Si la foto no es jpeg ni png, pesa más de 5 MB o falta, `422` `VALIDACION` con el campo `foto`.
 
 ### `POST /api/v1/envios/{envio_id}/en-camino`
 
@@ -875,7 +878,11 @@ Cuerpo vacío. `200` Envio `en_camino`. También ocurre solo con la primera ubic
 { "datos": { "guardada": true, "ubicacion": {} } }
 ```
 
-Si el punto anterior tiene menos de 4 segundos, `guardada` es false y `motivo` es `demasiado_pronto`. No se emite evento. El cliente reparte envía como mucho cada 4 segundos y como poco cada 15, mientras el envío está `aceptado`, `recogido` o `en_camino`. El simulador no usa este límite.
+`lat` y `lng` son obligatorios. `registrado_en` es opcional y por defecto es la hora del servidor. Es la hora que el cliente dice que tomó el punto: solo etiqueta el punto. Si viene más de 30 segundos en el futuro, `422` `VALIDACION` con el campo `registrado_en`.
+
+Si el punto anterior se guardó hace menos de 4 segundos, `guardada` es false y `motivo` es `demasiado_pronto`. El intervalo se mide con la hora del servidor, contra la hora en que llegó el último punto guardado. `registrado_en` no lo cambia. No se emite evento. El cliente reparte envía como mucho cada 4 segundos y como poco cada 15, mientras el envío está `aceptado`, `recogido` o `en_camino`. El simulador no usa este límite.
+
+`409` `TRANSICION_INVALIDA` (con `desde` igual a `hacia`) si el envío no está en uno de esos tres estados. Para un repartidor que no es el asignado, el envío no existe: `404`. La primera ubicación guardada con el envío `recogido` lo pasa a `en_camino`.
 
 ### `POST /api/v1/envios/{envio_id}/entrega`
 
@@ -897,9 +904,29 @@ Si el punto anterior tiene menos de 4 segundos, `guardada` es false y `motivo` e
 
 `423` `PIN_BLOQUEADO` al quinto fallo. Mock: [error-pin-invalido.json](../docs/mocks/error-pin-invalido.json).
 
+### `POST /api/v1/envios/{envio_id}/incidencia`
+
+```json
+{ "motivo": "Se pinchó la llanta" }
+```
+
+`motivo` es opcional y llega a 280 caracteres (más, `422` `VALIDACION`). Lo puede mandar el repartidor asignado, soporte o admin. Un repartidor que no es el asignado no ve el envío: `404`. Persona, negocio y sucursal reciben `403` `PROHIBIDO`.
+
+`200` Envio `incidencia` (`fase_mapa` `retraso`). Solo desde `recogido` o `en_camino`: desde otro estado, `409` `TRANSICION_INVALIDA`. El precio no cambia. El repartidor sigue `ocupado` con el mismo envío. La línea de tiempo suma un evento `incidencia` con `metadatos.motivo`, si lo hubo. Mientras dure, no se aceptan ubicaciones.
+
+### `POST /api/v1/envios/{envio_id}/incidencia/resolver`
+
+```json
+{ "motivo": "Cambió la llanta" }
+```
+
+Solo soporte o admin (los demás, `403` `PROHIBIDO`). `motivo` es opcional, hasta 280 caracteres.
+
+`200` Envio `en_camino`, con el mismo repartidor. No hay reasignación después de recoger. Solo desde `incidencia`: desde otro estado, `409` `TRANSICION_INVALIDA`. La línea de tiempo suma un evento `incidencia_resuelta` con `metadatos.motivo`, si lo hubo.
+
 ### `POST /api/v1/envios/{envio_id}/pin/regenerar`
 
-Cuerpo vacío. `200`:
+Cuerpo vacío. Solo soporte o admin (los demás, `403` `PROHIBIDO`). Se puede desde `confirmado` hasta `en_camino`, incluidos `asignado`, `aceptado`, `recogido` e `incidencia`. Desde `borrador`, `cotizado`, `entregado` o `cancelado`, `409` `TRANSICION_INVALIDA`. `200`:
 
 ```json
 {
@@ -910,7 +937,7 @@ Cuerpo vacío. `200`:
 }
 ```
 
-Pone `pin_bloqueado` en false e intentos en 0.
+Pone `pin_bloqueado` en false e intentos en 0. El PIN anterior deja de servir. El PIN nuevo se muestra solo aquí: no sale en ninguna lectura del envío ni en el enlace público. La línea de tiempo suma un evento `pin_regenerado` con `publico` false, sin el PIN en `metadatos`.
 
 ### `POST /api/v1/envios/{envio_id}/ayuda`
 
@@ -977,10 +1004,14 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
 ### `PATCH /api/v1/repartidor/disponibilidad`
 
 ```json
-{ "estado_operativo": "disponible" }
+{ "estado_operativo": "disponible", "lat": 8.9830, "lng": -79.5190 }
 ```
 
-Valores que él puede poner: `disponible` o `fuera_de_turno`. `ocupado` lo pone el servidor. `409` si tiene un envío activo e intenta ponerse `fuera_de_turno`.
+Valores que él puede poner: `disponible` o `fuera_de_turno`. `ocupado` lo pone el servidor. Otro valor, `422` `VALIDACION`.
+
+`lat` y `lng` son opcionales y van juntos. Guardan su última posición conocida, la que usa la asignación automática. Si solo viene uno, o están fuera de rango, `422` `VALIDACION`. Sin ellos, la posición no cambia.
+
+`200` el mismo perfil de `GET /api/v1/repartidor/yo`. `409` `CONFLICTO` si tiene un envío activo, sea cual sea el valor que pide. `403` `CUENTA_PENDIENTE` si aún no lo aprobaron. Al ponerse `fuera_de_turno` se retiran sus ofertas abiertas: cada envío vuelve a `confirmado` y la oferta queda con motivo `fuera_de_turno`.
 
 ### `GET /api/v1/repartidor/ofertas`
 
@@ -998,9 +1029,21 @@ Cuerpo vacío `{}`. `200` Envio `aceptado`.
 
 `200` `{ "datos": { "rechazada": true } }`. El envío vuelve a `confirmado`.
 
+Si la oferta ya venció (180 segundos), aceptar o rechazar responde `409` `TRANSICION_INVALIDA` con el mensaje "La oferta ya venció.". El servidor retira solo la oferta que vence. En la línea de tiempo queda como un evento de tipo `rechazado` con `metadatos.motivo` `expirada` y `actor_rol` `sistema`. No existe un tipo `vencida`.
+
 ### `GET /api/v1/repartidor/envio-activo`
 
 `200` Envio, o `200` con `"datos": null` si no tiene.
+
+## Archivos
+
+### `GET /api/v1/archivos/fotos/{nombre}`
+
+Sin autenticación: es la URL que traen `foto_recogida_url` y `foto_entrega_url`. El nombre es `recogida-{uuid}.{ext}` o `entrega-{uuid}.{ext}` (`jpg` o `png`), con un UUID aleatorio, así que no se puede adivinar.
+
+`200` el archivo, con su `Content-Type` de imagen. No va envuelto en `datos`. `404` `NO_ENCONTRADO` si el nombre no tiene esa forma o la foto no existe.
+
+Las fotos se suben por `POST /api/v1/envios/{envio_id}/recogida` y `.../entrega`: jpeg o png, máximo 5 MB, y el tipo se comprueba por el contenido, no por el nombre.
 
 ## Tickets
 
