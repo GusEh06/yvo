@@ -87,7 +87,7 @@ export type NuevoEnvio = {
 
 export type EstadoCarga = 'cargando' | 'listo' | 'error';
 
-export type CodigoError = 'no_encontrado' | 'pin_incorrecto' | 'estado_invalido' | 'datos' | 'red';
+export type CodigoError = 'no_encontrado' | 'pin_incorrecto' | 'estado_invalido' | 'datos' | 'red' | 'sesion' | 'servidor';
 
 export class ErrorYvo extends Error {
   codigo: CodigoError;

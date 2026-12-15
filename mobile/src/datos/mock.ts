@@ -1,5 +1,7 @@
+import { TARIFA_FIJA } from '../tema/tokens';
 import type { ClienteYvo } from './contrato';
 import { enviosIniciales, repartidores, usuarios } from './fixtures';
+import { exigirFoto, exigirPin, exigirPosicion, exigirTransicion } from './maquina';
 import { ErrorYvo, type Envio, type NuevoEnvio, type Posicion, type Rol, type Sesion } from './tipos';
 
 const PAUSA_LECTURA = 280;
@@ -11,6 +13,7 @@ function clonar<T>(valor: T): T {
 }
 
 function pausa(ms: number) {
+  if (process.env.NODE_ENV === 'test') return Promise.resolve();
   return new Promise<void>((resolver) => {
     setTimeout(resolver, ms);
   });
@@ -124,7 +127,7 @@ export function crearMock(): ClienteYvo {
         pin: pinNuevo(),
         estado: 'asignado',
         descripcion,
-        tarifa: 'B/. 3.50',
+        tarifa: TARIFA_FIJA,
         ventana: datos.ventana.trim() || 'Hoy, en cuanto salga',
         remitente: {
           id: sesion.usuarioId,
@@ -152,9 +155,7 @@ export function crearMock(): ClienteYvo {
     async aceptarTarea(id) {
       await pausa(PAUSA_ESCRITURA);
       const actual = exigir(id);
-      if (actual.estado !== 'asignado' && actual.estado !== 'creado') {
-        throw new ErrorYvo('estado_invalido', 'Esta entrega ya no está para aceptar.');
-      }
+      exigirTransicion(actual.estado, 'aceptado');
       return reemplazar(id, (envio) => {
         envio.estado = 'aceptado';
       });
@@ -162,13 +163,9 @@ export function crearMock(): ClienteYvo {
 
     async confirmarRecogida(id, fotoUri) {
       await pausa(PAUSA_ESCRITURA);
-      if (!fotoUri) {
-        throw new ErrorYvo('datos', 'Falta la foto de la recogida.');
-      }
+      exigirFoto(fotoUri, 'Falta la foto de la recogida.');
       const actual = exigir(id);
-      if (actual.estado !== 'aceptado') {
-        throw new ErrorYvo('estado_invalido', 'Primero acepta la entrega.');
-      }
+      exigirTransicion(actual.estado, 'recogido');
       return reemplazar(id, (envio) => {
         envio.estado = 'recogido';
         envio.fotoRecogida = fotoUri;
@@ -178,12 +175,8 @@ export function crearMock(): ClienteYvo {
     async iniciarRuta(id) {
       await pausa(120);
       const actual = exigir(id);
-      if (actual.estado === 'en_camino') {
-        return clonar(actual);
-      }
-      if (actual.estado !== 'recogido' && actual.estado !== 'aceptado') {
-        throw new ErrorYvo('estado_invalido', 'Esta entrega todavía no puede salir.');
-      }
+      if (actual.estado === 'en_camino') return clonar(actual);
+      exigirTransicion(actual.estado, 'en_camino');
       return reemplazar(id, (envio) => {
         envio.estado = 'en_camino';
       });
@@ -191,16 +184,10 @@ export function crearMock(): ClienteYvo {
 
     async confirmarEntrega(id, pin, fotoUri) {
       await pausa(PAUSA_ESCRITURA);
-      if (!fotoUri) {
-        throw new ErrorYvo('datos', 'Falta la foto de la entrega.');
-      }
+      exigirFoto(fotoUri, 'Falta la foto de la entrega.');
       const actual = exigir(id);
-      if (actual.estado !== 'en_camino') {
-        throw new ErrorYvo('estado_invalido', 'El envío todavía no va en camino.');
-      }
-      if (pin.trim() !== actual.pin) {
-        throw new ErrorYvo('pin_incorrecto', 'Ese código no coincide. Pídeselo de nuevo.');
-      }
+      exigirTransicion(actual.estado, 'entregado');
+      exigirPin(pin, actual.pin);
       return reemplazar(id, (envio) => {
         envio.estado = 'entregado';
         envio.fotoEntrega = fotoUri;
@@ -209,14 +196,7 @@ export function crearMock(): ClienteYvo {
 
     async enviarPosicion(entrada) {
       const actual = exigir(entrada.envioId);
-      if (actual.estado !== 'en_camino' && actual.estado !== 'recogido' && actual.estado !== 'aceptado') {
-        throw new ErrorYvo('estado_invalido', 'Este envío no está compartiendo ubicación.');
-      }
-      if (actual.estado !== 'en_camino') {
-        reemplazar(actual.id, (envio) => {
-          envio.estado = 'en_camino';
-        });
-      }
+      exigirPosicion(actual.estado);
       const posicion: Posicion = {
         envioId: entrada.envioId,
         lat: entrada.lat,

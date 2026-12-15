@@ -1,4 +1,5 @@
 import type { ClienteYvo } from './contrato';
+import { caminoEnvio, exigirFoto, exigirPin, exigirPosicion, exigirTransicion, PREFIJO_API } from './maquina';
 import { ErrorYvo, type Envio, type NuevoEnvio, type Posicion, type Rol, type Seguimiento, type Sesion } from './tipos';
 
 /**
@@ -45,23 +46,14 @@ export function crearHttp(baseUrl: string): ClienteYvo {
       cuerpo = null;
     }
 
-    if (!respuesta.ok) {
-      const mensaje = mensajeDe(cuerpo) ?? 'El servidor no pudo completar eso.';
-      if (respuesta.status === 404) throw new ErrorYvo('no_encontrado', mensaje);
-      if (respuesta.status === 401) throw new ErrorYvo('datos', mensaje);
-      const codigo = codigoDe(cuerpo);
-      if (codigo === 'pin_incorrecto' || respuesta.status === 422) {
-        throw new ErrorYvo(codigo === 'pin_incorrecto' ? 'pin_incorrecto' : 'estado_invalido', mensaje);
-      }
-      throw new ErrorYvo('red', mensaje);
-    }
+    if (!respuesta.ok) throw interpretarFallo(respuesta.status, cuerpo);
 
     return cuerpo as T;
   }
 
   return {
     async entrar(rol: Rol) {
-      sesion = await pedir<Sesion>('/api/v1/sesion', {
+      sesion = await pedir<Sesion>(`${PREFIJO_API}/sesion`, {
         method: 'POST',
         body: JSON.stringify({ rol }),
       });
@@ -93,51 +85,68 @@ export function crearHttp(baseUrl: string): ClienteYvo {
     },
 
     async listarEnvios() {
-      const cuerpo = await pedir<unknown>('/api/v1/envios');
+      const cuerpo = await pedir<unknown>(`${PREFIJO_API}/envios`);
       return comoLista(cuerpo);
     },
 
     async obtenerEnvio(id) {
-      return pedir<Envio>(`/api/v1/envios/${encodeURIComponent(id)}`);
+      return pedir<Envio>(caminoEnvio(id));
     },
 
     async seguimiento(id) {
-      const datos = await pedir<Seguimiento>(`/api/v1/envios/${encodeURIComponent(id)}/seguimiento`);
+      const datos = await pedir<Seguimiento>(caminoEnvio(id, '/seguimiento'));
       recordar(id, datos.rastro ?? []);
       return datos;
     },
 
     async crearEnvio(datos: NuevoEnvio) {
-      return pedir<Envio>('/api/v1/envios', {
+      return pedir<Envio>(`${PREFIJO_API}/envios`, {
         method: 'POST',
         body: JSON.stringify(datos),
       });
     },
 
     async aceptarTarea(id) {
-      return pedir<Envio>(`/api/v1/envios/${encodeURIComponent(id)}/aceptar`, { method: 'POST' });
+      const actual = await pedir<Envio>(caminoEnvio(id));
+      exigirTransicion(actual.estado, 'aceptado');
+      return pedir<Envio>(caminoEnvio(id, '/aceptar'), { method: 'POST' });
     },
 
     async confirmarRecogida(id, fotoUri) {
-      return pedir<Envio>(`/api/v1/envios/${encodeURIComponent(id)}/recogida`, {
+      exigirFoto(fotoUri, 'Falta la foto de la recogida.');
+      const actual = await pedir<Envio>(caminoEnvio(id));
+      exigirTransicion(actual.estado, 'recogido');
+      return pedir<Envio>(caminoEnvio(id, '/recogida'), {
         method: 'POST',
         body: JSON.stringify({ foto: fotoUri }),
       });
     },
 
     async iniciarRuta(id) {
-      return pedir<Envio>(`/api/v1/envios/${encodeURIComponent(id)}/en-camino`, { method: 'POST' });
+      const actual = await pedir<Envio>(caminoEnvio(id));
+      if (actual.estado === 'en_camino') return actual;
+      exigirTransicion(actual.estado, 'en_camino');
+      return pedir<Envio>(caminoEnvio(id, '/en-camino'), { method: 'POST' });
     },
 
     async confirmarEntrega(id, pin, fotoUri) {
-      return pedir<Envio>(`/api/v1/envios/${encodeURIComponent(id)}/entrega`, {
+      exigirFoto(fotoUri, 'Falta la foto de la entrega.');
+      const actual = await pedir<Envio>(caminoEnvio(id));
+      exigirTransicion(actual.estado, 'entregado');
+      if (actual.pin) exigirPin(pin, actual.pin);
+      else if (!pin.trim()) {
+        throw new ErrorYvo('pin_incorrecto', 'Ese código no coincide. Pídeselo de nuevo.');
+      }
+      return pedir<Envio>(caminoEnvio(id, '/entrega'), {
         method: 'POST',
         body: JSON.stringify({ pin, foto: fotoUri }),
       });
     },
 
     async enviarPosicion(entrada) {
-      const posicion = await pedir<Posicion>(`/api/v1/envios/${encodeURIComponent(entrada.envioId)}/posiciones`, {
+      const actual = await pedir<Envio>(caminoEnvio(entrada.envioId));
+      exigirPosicion(actual.estado);
+      const posicion = await pedir<Posicion>(caminoEnvio(entrada.envioId, '/posiciones'), {
         method: 'POST',
         body: JSON.stringify(entrada),
       });
@@ -151,6 +160,18 @@ export function crearHttp(baseUrl: string): ClienteYvo {
       return [...(rastros.get(envioId) ?? [])];
     },
   };
+}
+
+export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
+  const mensaje = mensajeDe(cuerpo) ?? 'El servidor no pudo completar eso.';
+  const codigo = codigoDe(cuerpo);
+  if (codigo === 'pin_incorrecto') return new ErrorYvo('pin_incorrecto', mensaje);
+  if (codigo === 'estado_invalido') return new ErrorYvo('estado_invalido', mensaje);
+  if (status === 404) return new ErrorYvo('no_encontrado', mensaje);
+  if (status === 401 || status === 403) return new ErrorYvo('sesion', mensaje);
+  if (status === 409 || status === 422) return new ErrorYvo('estado_invalido', mensaje);
+  if (status >= 500) return new ErrorYvo('servidor', mensaje);
+  return new ErrorYvo('datos', mensaje);
 }
 
 function mensajeDe(cuerpo: unknown): string | null {

@@ -20,6 +20,8 @@ function crearCliente(): ClienteYvo {
 
 export const cliente = crearCliente();
 
+export { accionSiguiente, PREFIJO_API } from './maquina';
+export type { AccionEnvio } from './maquina';
 export type { ClienteYvo } from './contrato';
 export { catalogoLugares, repartidores } from './fixtures';
 export { ErrorYvo } from './tipos';

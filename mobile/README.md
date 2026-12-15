@@ -7,6 +7,7 @@ App de envíos a tarifa fija para Ciudad de Panamá. Este paquete es el scaffold
 ```bash
 cd mobile
 npm install
+npm test
 npx expo start
 ```
 
