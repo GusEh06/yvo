@@ -110,7 +110,10 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
     if (sesion.rol === 'negocio') {
       return envios.filter((envio) => envio.negocio_id === sesion?.usuario.negocio_id);
     }
-    return envios.filter((envio) => envio.usuario_id === sesion?.usuarioId);
+    return envios.filter(
+      (envio) =>
+        envio.usuario_id === sesion?.usuarioId || envio.destinatario_telefono === sesion?.usuario.telefono,
+    );
   }
 
   function publico(envio: Envio): RastreoPublico {
@@ -130,9 +133,12 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
   }
 
   return {
-    async entrar(rol) {
+    async entrar(entrada) {
       await pausa(120);
-      const siguiente = sesiones[rol];
+      if (typeof entrada !== 'string') {
+        throw new ErrorYvo('datos', 'En la demo eliges un rol.');
+      }
+      const siguiente = sesiones[entrada];
       if (!siguiente) throw new ErrorYvo('datos', 'Ese rol no entra por esta demo.');
       sesion = clonar(siguiente);
       publicar();

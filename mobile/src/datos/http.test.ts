@@ -124,7 +124,117 @@ describe('cliente HTTP', () => {
     expect(caminos).toContain(camino(`/envios/${envio('asignado').id}/ubicacion`));
     expect(caminos.every((item) => item.startsWith('/api/v1/'))).toBe(true);
   });
+
+  it('entra con correo y contraseña y usa el token de acceso', async () => {
+    const llamadas: { url: string; init?: RequestInit }[] = [];
+    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      llamadas.push({ url: String(entrada), init });
+      const url = String(entrada);
+      if (url.endsWith('/auth/login')) {
+        return respuesta(200, {
+          datos: {
+            token_acceso: 'jwt-demo',
+            token_actualizacion: 'opaco-demo',
+            expira_en: 3600,
+            tipo_token: 'Bearer',
+            usuario: {
+              id: 'a1000002-0000-4000-8000-000000000002',
+              nombre: 'Ana',
+              apellido: 'Pérez',
+              correo: 'ana@ferreteriaelpuente.pa',
+              telefono: '+50760002222',
+              rol: 'negocio',
+              estado: 'activo',
+              negocio_id: 'b2000001-0000-4000-8000-000000000001',
+              sucursal_ids: [],
+              creado_en: '2026-12-01T09:00:00-05:00',
+            },
+          },
+        });
+      }
+      if (url.endsWith('/auth/logout')) return respuesta(200, { datos: { cerrada: true } });
+      return respuesta(200, { datos: [] });
+    }) as unknown as typeof fetch;
+
+    const api = crearHttp('http://localhost:3000');
+    await expect(api.entrar('negocio')).rejects.toMatchObject({ codigo: 'datos' });
+    const sesion = await api.entrar({ correo: 'ana@ferreteriaelpuente.pa', contrasena: 'clave-demo-123' });
+    expect(sesion.rol).toBe('negocio');
+    expect(sesion.usuario.correo).toBe('ana@ferreteriaelpuente.pa');
+    expect('token_acceso' in sesion).toBe(false);
+
+    const login = llamadas.find((llamada) => llamada.url.endsWith('/auth/login'));
+    expect(JSON.parse(String(login?.init?.body))).toEqual({
+      correo: 'ana@ferreteriaelpuente.pa',
+      contrasena: 'clave-demo-123',
+    });
+
+    await api.listarEnvios();
+    const lista = llamadas.find((llamada) => llamada.url.endsWith('/api/v1/envios'));
+    expect((lista?.init?.headers as Record<string, string>).Authorization).toBe('Bearer jwt-demo');
+
+    await api.salir();
+    const salida = llamadas.find((llamada) => llamada.url.endsWith('/auth/logout'));
+    expect(JSON.parse(String(salida?.init?.body))).toEqual({ token_actualizacion: 'opaco-demo' });
+    expect(api.sesionActual()).toBeNull();
+  });
+
+  it('manda la recogida y la entrega como multipart con la foto', async () => {
+    const llamadas: { url: string; init?: RequestInit }[] = [];
+    const partes: unknown[][] = [];
+    const original = FormData.prototype.append;
+    const espia = jest.spyOn(FormData.prototype, 'append').mockImplementation(function (this: FormData, ...args) {
+      partes.push(args);
+      return original.apply(this, args as never);
+    });
+    let estado: Envio['estado'] = 'aceptado';
+    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      llamadas.push({ url: String(entrada), init });
+      const url = String(entrada);
+      if (url.endsWith('/recogida')) {
+        estado = 'recogido';
+        return respuesta(200, { datos: { ...envio('recogido'), foto_recogida_url: 'https://archivos.demo.yvo/recogida.jpg' } });
+      }
+      if (url.endsWith('/en-camino')) {
+        estado = 'en_camino';
+        return respuesta(200, { datos: envio('en_camino') });
+      }
+      if (url.endsWith('/entrega')) return respuesta(200, { datos: envio('entregado') });
+      return respuesta(200, { datos: envio(estado) });
+    }) as unknown as typeof fetch;
+
+    const api = crearHttp('http://localhost:3000');
+    const id = envio('aceptado').id;
+    await api.confirmarRecogida(id, 'file:///paquete.jpg', { lat: 8.9824, lng: -79.5196 });
+    await api.iniciarRuta(id);
+    await api.confirmarEntrega(id, '4821', 'file:///entrega.png', { lat: 8.9521, lng: -79.5347 });
+    espia.mockRestore();
+
+    const recogida = llamadas.find((llamada) => llamada.url.endsWith('/recogida'));
+    const entrega = llamadas.find((llamada) => llamada.url.endsWith('/entrega'));
+    expect(recogida?.init?.body).toBeInstanceOf(FormData);
+    expect(entrega?.init?.body).toBeInstanceOf(FormData);
+    expect(claves(recogida?.init?.headers)).not.toContain('content-type');
+    expect(claves(entrega?.init?.headers)).not.toContain('content-type');
+    expect(partes).toEqual(
+      expect.arrayContaining([
+        ['foto', { uri: 'file:///paquete.jpg', name: 'paquete.jpg', type: 'image/jpeg' }],
+        ['lat', '8.9824'],
+        ['lng', '-79.5196'],
+        ['foto', { uri: 'file:///entrega.png', name: 'entrega.png', type: 'image/png' }],
+        ['lat', '8.9521'],
+        ['lng', '-79.5347'],
+        ['pin', '4821'],
+      ]),
+    );
+  });
 });
+
+function claves(headers: HeadersInit | undefined) {
+  if (!headers || headers instanceof Headers) return [];
+  if (Array.isArray(headers)) return headers.map(([clave]) => clave.toLowerCase());
+  return Object.keys(headers).map((clave) => clave.toLowerCase());
+}
 
 describe('errores HTTP', () => {
   it('lee el sobre error del contrato', () => {

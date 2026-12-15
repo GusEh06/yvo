@@ -1,3 +1,4 @@
+import { enviosDeMocks } from './fixtures';
 import { crearMock } from './mock';
 import { ErrorYvo } from './tipos';
 
@@ -27,6 +28,20 @@ describe('mock alineado a docs/mocks', () => {
 
     await api.entrar('negocio');
     expect((await api.listarEnvios()).map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
+  });
+
+  it('la persona también ve el envío donde es quien recibe', async () => {
+    const recibido = {
+      ...enviosDeMocks[0],
+      id: 'f6000098-0000-4000-8000-000000000098',
+      codigo: 'YVO-RECI',
+      usuario_id: 'a1000002-0000-4000-8000-000000000002',
+      negocio_id: null,
+      destinatario_telefono: '+50760001111',
+    };
+    const api = crearMock({ envios: [recibido] });
+    await api.entrar('persona');
+    expect((await api.listarEnvios()).map((envio) => envio.codigo)).toEqual(['YVO-RECI']);
   });
 
   it('no deja saltar de en_camino ni entregar sin foto o con PIN malo', async () => {
