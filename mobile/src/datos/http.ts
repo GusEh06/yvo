@@ -131,8 +131,14 @@ function formularioFoto(fotoUri: string, punto: PuntoFoto, extra?: Record<string
   return form;
 }
 
+/** Sin respuesta en este tiempo, la petición se corta y cuenta como falta de red. Las fotos tienen más margen. */
+export const TIEMPO_MAX_MS = 20_000;
+export const TIEMPO_MAX_FOTO_MS = 60_000;
+
 export type OpcionesHttp = {
   almacen?: AlmacenSesion;
+  /** Para las pruebas: tiempo máximo de una petición. */
+  tiempoMaxMs?: number;
   /** Para las pruebas: no esperar de verdad entre reintentos. */
   esperar?: (ms: number) => Promise<void>;
   crearSocket?: (url: string) => SocketLike;
@@ -225,25 +231,32 @@ export function crearHttp(baseUrl: string, opciones: OpcionesHttp = {}): Cliente
     return actual;
   }
 
-  /** Un solo refresh a la vez, aunque fallen varias peticiones juntas. */
+  /**
+   * Un solo refresh a la vez, aunque fallen varias peticiones juntas.
+   * Devuelve false solo si el servidor responde 401 (el token de actualización está revocado o vencido).
+   * Si no hay red, hay un timeout o el servidor falla, lanza el error y la sesión se queda como está.
+   */
   function renovar(): Promise<boolean> {
     if (!tokenActualizacion) return Promise.resolve(false);
     if (renovando) return renovando;
     const actual = tokenActualizacion;
     renovando = (async () => {
       try {
+        // Reintenta con la espera de siempre. Si el servidor ya había rotado el token y la respuesta se perdió, el 401 que sigue sí cierra la sesión.
         const cuerpo = await pedir(camino('/auth/refresh'), {
           method: 'POST',
           body: JSON.stringify({ token_actualizacion: actual }),
           sinSesion: true,
+          reintentable: true,
         });
         const datos = desempaquetar<DatosSesion>(cuerpo);
         aplicarSesion(datos);
         await guardarSesion();
         reabrirSocket();
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        if (error instanceof ErrorYvo && error.estado === 401) return false;
+        throw error;
       } finally {
         renovando = null;
       }
@@ -261,9 +274,13 @@ export function crearHttp(baseUrl: string, opciones: OpcionesHttp = {}): Cliente
 
     for (let intento = 0; ; intento += 1) {
       let respuesta: Response;
+      const corte = typeof AbortController === 'undefined' ? null : new AbortController();
+      const limite = base.body instanceof FormData ? TIEMPO_MAX_FOTO_MS : (opciones.tiempoMaxMs ?? TIEMPO_MAX_MS);
+      const reloj = corte ? setTimeout(() => corte.abort(), limite) : null;
       try {
         respuesta = await fetch(`${baseUrl}${ruta}`, {
           ...base,
+          ...(corte ? { signal: corte.signal } : {}),
           headers: {
             Accept: 'application/json',
             ...(token && !sinSesion ? { Authorization: `${esquema} ${token}` } : {}),
@@ -273,6 +290,7 @@ export function crearHttp(baseUrl: string, opciones: OpcionesHttp = {}): Cliente
           },
         });
       } catch {
+        if (reloj) clearTimeout(reloj);
         if (puedeReintentar && intento < REINTENTOS_MAX - 1) {
           await esperar(esperaDeReintento(intento));
           continue;
@@ -282,6 +300,7 @@ export function crearHttp(baseUrl: string, opciones: OpcionesHttp = {}): Cliente
         throw sinRed;
       }
 
+      if (reloj) clearTimeout(reloj);
       if (puedeReintentar && ESTADOS_REINTENTABLES.has(respuesta.status) && intento < REINTENTOS_MAX - 1) {
         await esperar(esperaDeReintento(intento, respuesta.headers?.get?.('Retry-After')));
         continue;
@@ -460,14 +479,15 @@ export function crearHttp(baseUrl: string, opciones: OpcionesHttp = {}): Cliente
         publicar();
         return { ...sesion, usuario: { ...sesion.usuario } };
       } catch (error) {
-        if (error instanceof ErrorYvo && (error.codigo === 'red' || error.codigo === 'servidor')) {
-          // Sin conexión no se pierde la sesión guardada.
-          token = null;
-          sesion = null;
-          throw error;
+        // Solo un rechazo explícito (401) del servidor borra la sesión guardada.
+        if (error instanceof ErrorYvo && error.codigo === 'sesion') {
+          limpiarSesion();
+          return null;
         }
-        limpiarSesion();
-        return null;
+        // Sin red, con timeout o con el servidor caído la sesión guardada se conserva.
+        token = null;
+        sesion = null;
+        throw error;
       }
     },
 

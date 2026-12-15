@@ -235,9 +235,9 @@ describe('cliente HTTP contra el API real', () => {
       expect(llamadas.at(-1)?.cabeceras.Authorization).toBe('Bearer acceso-2');
     });
 
-    it('si el refresh falla, cierra la sesión y borra lo guardado', async () => {
+    it('si el refresh responde 401, cierra la sesión y borra los tokens', async () => {
       const almacen = almacenEnMemoria();
-      const { api } = await entrado(
+      const { api, llamadas } = await entrado(
         (llamada) => {
           if (llamada.ruta.endsWith('/auth/refresh')) {
             return resp(401, { error: { codigo: 'TOKEN_INVALIDO', mensaje: 'Revocado.' } });
@@ -253,7 +253,88 @@ describe('cliente HTTP contra el API real', () => {
       expect(api.sesionActual()).toBeNull();
       expect(await almacen.leer()).toBeNull();
       expect(avisos).toHaveBeenCalled();
+      // Un 401 del refresh es definitivo: no se reintenta.
+      expect(llamadas.filter((llamada) => llamada.ruta.endsWith('/auth/refresh'))).toHaveLength(1);
       dejar();
+    });
+
+    it('si el refresh falla por falta de red, conserva la sesión y los tokens y muestra el error', async () => {
+      const almacen = almacenEnMemoria();
+      let sinRed = false;
+      const { api, llamadas } = await entrado(
+        (llamada) => {
+          if (sinRed && llamada.ruta.endsWith('/auth/refresh')) throw new TypeError('Network request failed');
+          return resp(401, { error: { codigo: 'TOKEN_VENCIDO', mensaje: 'Venció.' } });
+        },
+        { almacen },
+      );
+      const guardado = await almacen.leer();
+      sinRed = true;
+      esperar.mockClear();
+
+      await expect(api.listarEnvios()).rejects.toMatchObject({ codigo: 'red', codigoApi: 'SIN_CONEXION' });
+
+      // Reintenta el refresh con la espera de siempre y se rinde al tercer intento.
+      expect(llamadas.filter((llamada) => llamada.ruta.endsWith('/auth/refresh'))).toHaveLength(3);
+      expect(esperar.mock.calls.map((llamada) => (llamada as unknown[])[0])).toEqual([400, 800]);
+      // Sin cerrar sesión: sigue la sesión, siguen los tokens y no se llamó a logout.
+      expect(api.sesionActual()?.usuarioId).toBe(USUARIO.id);
+      expect(await almacen.leer()).toBe(guardado);
+      expect(llamadas.some((llamada) => llamada.ruta.endsWith('/auth/logout'))).toBe(false);
+
+      // Al volver la red, el mismo cliente renueva y sigue.
+      sinRed = false;
+      let renovado = false;
+      montar((llamada) => {
+        if (llamada.ruta.endsWith('/auth/refresh')) {
+          renovado = true;
+          return resp(200, sesionApi({ token_acceso: 'acceso-2', token_actualizacion: 'opaco-2' }));
+        }
+        if (llamada.ruta.endsWith('/repartidor/envio-activo')) return resp(200, { datos: null });
+        return llamada.cabeceras.Authorization === 'Bearer acceso-2'
+          ? resp(200, { datos: [] })
+          : resp(401, { error: { codigo: 'TOKEN_VENCIDO', mensaje: 'Venció.' } });
+      });
+      await expect(api.listarEnvios()).resolves.toEqual([]);
+      expect(renovado).toBe(true);
+    });
+
+    it('si el refresh no responde a tiempo (timeout), conserva la sesión y los tokens', async () => {
+      jest.useFakeTimers();
+      try {
+        const almacen = almacenEnMemoria();
+        let colgar = false;
+        const llamadas = montar((llamada) => {
+          if (llamada.ruta.endsWith('/auth/login')) return resp(200, sesionApi());
+          if (colgar && llamada.ruta.endsWith('/auth/refresh')) {
+            // No responde nunca: solo termina si la petición se aborta.
+            return new Promise((_resolver, rechazar) => {
+              (llamada.init?.signal as AbortSignal).addEventListener('abort', () => rechazar(new Error('Aborted')));
+            });
+          }
+          return resp(401, { error: { codigo: 'TOKEN_VENCIDO', mensaje: 'Venció.' } });
+        });
+        const api = crearHttp('http://localhost:3000', { esperar, almacen, tiempoMaxMs: 5000 });
+        await api.entrar({ correo: 'ricardo.vega@yvo.pa', contrasena: 'clave-demo-123' });
+        const guardado = await almacen.leer();
+        colgar = true;
+
+        const intento = api.listarEnvios().then(
+          () => null,
+          (error: unknown) => error,
+        );
+        await jest.advanceTimersByTimeAsync(5000 * 3 + 100);
+        const error = await intento;
+
+        expect(error).toBeInstanceOf(ErrorYvo);
+        expect(error).toMatchObject({ codigo: 'red', codigoApi: 'SIN_CONEXION' });
+        expect(llamadas.filter((llamada) => llamada.ruta.endsWith('/auth/refresh'))).toHaveLength(3);
+        expect(api.sesionActual()?.usuarioId).toBe(USUARIO.id);
+        expect(await almacen.leer()).toBe(guardado);
+        expect(llamadas.some((llamada) => llamada.ruta.endsWith('/auth/logout'))).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('un 401 en el login no cuenta como sesión vencida', async () => {
@@ -290,6 +371,18 @@ describe('cliente HTTP contra el API real', () => {
       const nuevo = crearHttp('http://localhost:3000', { esperar, almacen });
       await expect(nuevo.restaurar()).resolves.toBeNull();
       expect(await almacen.leer()).toBeNull();
+    });
+
+    it('si el servidor falla o limita al restaurar, tampoco pierde la sesión guardada', async () => {
+      const almacen = almacenEnMemoria();
+      await entrado(() => resp(200, { datos: [] }), { almacen });
+      const guardado = await almacen.leer();
+      for (const estado of [429, 500, 503]) {
+        montar(() => resp(estado, null));
+        const nuevo = crearHttp('http://localhost:3000', { esperar, almacen });
+        await expect(nuevo.restaurar()).rejects.toBeInstanceOf(ErrorYvo);
+        expect(await almacen.leer()).toBe(guardado);
+      }
     });
 
     it('sin conexión al restaurar no pierde la sesión guardada', async () => {
