@@ -1,6 +1,7 @@
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
 import {
   assignCourier,
+  bootMock,
   createShipment,
   createTicket,
   ensureMockClock,
@@ -20,6 +21,7 @@ import {
 const wait = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export function createMockApi(): YvoApi {
+  bootMock()
   return {
     async getRates() {
       await wait()

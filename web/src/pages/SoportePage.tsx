@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '@/api'
 import type { Shipment } from '@/api/types'
+import { useApi } from '@/components/api/ApiProvider'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function SoportePage() {
   usePageTitle('Mesa')
+  const api = useApi()
   const [shipments, setShipments] = useState<Shipment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,7 +23,7 @@ export function SoportePage() {
     return () => {
       live = false
     }
-  }, [])
+  }, [api])
 
   const waiting = shipments?.filter((shipment) => shipment.status === 'solicitado').length ?? 0
 

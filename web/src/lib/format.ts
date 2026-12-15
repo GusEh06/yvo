@@ -25,6 +25,20 @@ export function normalizeCode(input: string) {
   return `YVO-${match[1]}`
 }
 
+/** El siguiente código público. Solo cuatro dígitos: si no, normalizeCode no lo encuentra. */
+export function nextTrackingCode(existing: string[]) {
+  const max = existing.reduce((best, code) => {
+    const normalized = normalizeCode(code)
+    if (!normalized) return best
+    return Math.max(best, Number(normalized.slice(4)))
+  }, 1000)
+  const next = max + 1
+  if (next > 9999) {
+    throw new Error('No quedan códigos de cuatro dígitos.')
+  }
+  return `YVO-${next}`
+}
+
 export function formatWhen(iso: string) {
   return new Intl.DateTimeFormat('es-PA', {
     hour: 'numeric',

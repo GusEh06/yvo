@@ -11,8 +11,14 @@ export function apiBaseUrl() {
   return value
 }
 
-export function websocketOrigin() {
-  const url = new URL(apiBaseUrl())
+/** Conserva la ruta de la base HTTP para que el socket y el REST coincidan. */
+export function toWebsocketBase(httpBase: string) {
+  const url = new URL(httpBase)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  return url.origin
+  const path = url.pathname.replace(/\/$/, '')
+  return `${url.origin}${path === '/' ? '' : path}`
+}
+
+export function websocketOrigin() {
+  return toWebsocketBase(apiBaseUrl())
 }

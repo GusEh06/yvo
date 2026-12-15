@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
+import { ApiProvider } from '@/components/api/ApiProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { HomePage } from '@/pages/HomePage'
@@ -10,6 +11,7 @@ import { SoportePage } from '@/pages/SoportePage'
 export function App() {
   return (
     <ThemeProvider>
+      <ApiProvider>
       <BrowserRouter>
         <Routes>
           <Route element={<AppShell />}>
@@ -21,6 +23,7 @@ export function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </ApiProvider>
     </ThemeProvider>
   )
 }

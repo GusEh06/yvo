@@ -13,7 +13,7 @@ import type {
 import { buildRoute, haversineMeters, pointAlong, withinCity } from '@/domain/geo'
 import { nearestPlace, searchPlaceList, stopFromPlace } from '@/domain/places'
 import { rateFor } from '@/domain/rates'
-import { digitsOnly, formatMoney, formatMonth, isPanamaMobile, normalizeCode } from '@/lib/format'
+import { digitsOnly, formatMoney, formatMonth, isPanamaMobile, nextTrackingCode, normalizeCode } from '@/lib/format'
 
 const STORAGE_KEY = 'yvo.mock.v1'
 
@@ -33,6 +33,7 @@ function clone<T>(value: T): T {
 
 function load(): Database {
   try {
+    if (typeof localStorage === 'undefined') return buildSeed()
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as { version?: number; data?: Database }
@@ -55,8 +56,12 @@ function getDb() {
 }
 
 function persist() {
-  if (!database) return
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, data: database }))
+  if (!database || typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, data: database }))
+  } catch {
+    /* cuota llena o modo privado: seguimos solo en memoria */
+  }
 }
 
 function commit() {
@@ -121,6 +126,25 @@ function project(shipment: Shipment, now: number) {
   }
 }
 
+const playbackOrder: ShipmentStatus[] = ['asignado', 'recogido', 'en_camino', 'entregado']
+
+function statusesAfter(from: ShipmentStatus, to: ShipmentStatus) {
+  const start = playbackOrder.indexOf(from)
+  const end = playbackOrder.indexOf(to)
+  if (start === -1 || end === -1 || end <= start) return [to]
+  return playbackOrder.slice(start + 1, end + 1)
+}
+
+function instantFor(shipment: Shipment, status: ShipmentStatus, now: number) {
+  const playback = shipment.playback
+  if (!playback) return now
+  if (status === 'asignado') return playback.assignedAt
+  if (status === 'recogido') return playback.pickupAt
+  if (status === 'en_camino') return playback.movingAt
+  if (status === 'entregado') return playback.movingAt + playback.durationMs
+  return now
+}
+
 function projectAll(now: number, notify: boolean) {
   const db = getDb()
   let changed = false
@@ -131,8 +155,10 @@ function projectAll(now: number, notify: boolean) {
     active = true
     const next = project(shipment, now)
     if (next.status !== shipment.status) {
-      shipment.status = next.status
-      pushEvent(shipment, next.status, now)
+      for (const status of statusesAfter(shipment.status, next.status)) {
+        shipment.status = status
+        pushEvent(shipment, status, instantFor(shipment, status, now))
+      }
       changed = true
     }
     if (Math.abs(next.progress - shipment.progress) > 0.0005) {
@@ -165,12 +191,24 @@ function projectAll(now: number, notify: boolean) {
   }
 }
 
+export function advancePlayback(now = Date.now()) {
+  projectAll(now, true)
+}
+
+/** Solo para pruebas: olvida la base en memoria y detiene el reloj. */
+export function resetMockForTests() {
+  if (timer) clearInterval(timer)
+  timer = null
+  database = null
+  listeners.clear()
+}
+
 export function ensureMockClock() {
   if (timer) return
   const db = getDb()
   const active = db.shipments.some((shipment) => shipment.playback && !shipment.playback.settled)
   if (!active) return
-  timer = setInterval(() => projectAll(Date.now(), true), 1200)
+  timer = setInterval(() => advancePlayback(), 1200)
 }
 
 export function bootMock() {
@@ -281,11 +319,12 @@ export function createShipment(input: CreateShipmentInput) {
 }
 
 function nextCode(shipments: Shipment[]) {
-  const max = shipments.reduce((best, shipment) => {
-    const value = Number(shipment.code.replace(/\D/g, ''))
-    return Number.isFinite(value) ? Math.max(best, value) : best
-  }, 1000)
-  return `YVO-${max + 1}`
+  try {
+    return nextTrackingCode(shipments.map((shipment) => shipment.code))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No quedan códigos.'
+    throw new ApiError(message)
+  }
 }
 
 export function readShipments(filter?: ShipmentFilter) {
@@ -400,8 +439,6 @@ export function readTracking(code: string) {
   if (!shipment) throw new ApiError('No encontramos ese código.')
   return clone(shipment)
 }
-
-bootMock()
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {

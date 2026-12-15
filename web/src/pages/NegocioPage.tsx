@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '@/api'
 import type { BusinessSummary } from '@/api/types'
+import { useApi } from '@/components/api/ApiProvider'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
 
 export function NegocioPage() {
   usePageTitle('Negocio')
+  const api = useApi()
   const [summary, setSummary] = useState<BusinessSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -23,7 +24,7 @@ export function NegocioPage() {
     return () => {
       live = false
     }
-  }, [])
+  }, [api])
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-16">

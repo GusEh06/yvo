@@ -31,7 +31,7 @@ Son las de esa guía.
 | `VITE_GOOGLE_MAPS_MAP_ID` | Map ID de Google Maps |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Clave publicable de Stripe, cuando haya pago |
 
-Si no hay llave de mapas, el mapa es Leaflet con teselas de CARTO / OpenStreetMap. El WebSocket del seguimiento real sale de `VITE_API_URL` (`http` pasa a `ws`, `https` a `wss`).
+Si no hay llave de mapas, el mapa es Leaflet con teselas de CARTO / OpenStreetMap. El WebSocket del seguimiento real sale de `VITE_API_URL`: cambia el protocolo (`http` a `ws`, `https` a `wss`) y conserva la ruta base, así que `https://host/yvo` habla con `wss://host/yvo`. El módulo del mock solo se carga si `VITE_USE_MOCKS` no es `false`.
 
 Los colores viven en `src/brand/tokens.css`. Cuando llegue `branding/`, ese archivo es el que se reemplaza. El isotipo provisional está en `src/components/brand/YvoAvatar.tsx`.
 

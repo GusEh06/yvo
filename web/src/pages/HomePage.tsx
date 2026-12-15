@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '@/api'
 import type { Rate } from '@/api/types'
+import { useApi } from '@/components/api/ApiProvider'
 import { CityMap } from '@/components/map/CityMap'
 import { cityPreview } from '@/content/cityPreview'
 import { RATES } from '@/domain/rates'
@@ -28,6 +28,7 @@ const steps = [
 
 export function HomePage() {
   usePageTitle('Yvo')
+  const api = useApi()
   const [rates, setRates] = useState<Rate[]>(RATES)
   const [fallback, setFallback] = useState(false)
 
@@ -44,7 +45,7 @@ export function HomePage() {
     return () => {
       live = false
     }
-  }, [])
+  }, [api])
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-16 pt-12 md:pt-20">
