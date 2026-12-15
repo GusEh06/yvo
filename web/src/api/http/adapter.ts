@@ -2,6 +2,7 @@ import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { ApiError } from '@/api/errors'
 import { apiPaths } from '@/api/http/paths'
 import type { Place, YvoApi } from '@/api/types'
+import type { PerfilRepartidor } from '@/contrato/admin'
 import type {
   Direccion,
   Envio,
@@ -233,6 +234,15 @@ export function createHttpApi(): YvoApi {
     },
     resumenMes(mes) {
       return datos<ResumenMensual>(apiPaths.resumenNegocio(mes))
+    },
+    listarUsuarios(filtro) {
+      return lista<Usuario>(apiPaths.adminUsuarios + consulta({ rol: filtro?.rol, estado: filtro?.estado }))
+    },
+    crearUsuario(pedido) {
+      return datos<Usuario>(apiPaths.adminUsuarios, { method: 'POST', body: JSON.stringify(pedido), idempotente: true })
+    },
+    actualizarRepartidor(usuarioId, cambio) {
+      return datos<PerfilRepartidor>(apiPaths.adminRepartidor(usuarioId), { method: 'PATCH', body: JSON.stringify(cambio) })
     },
     listarEnvios(filtro) {
       return lista<Envio>(apiPaths.envios + consulta({ estado: filtro?.estado, desde: filtro?.desde, hasta: filtro?.hasta, q: filtro?.q }))

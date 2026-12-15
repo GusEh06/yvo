@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { RutaProtegida } from '@/components/session/RutaProtegida'
 import { SesionProvider } from '@/components/session/SesionProvider'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
+import { AdminPage } from '@/pages/AdminPage'
 import { EntrarPage } from '@/pages/EntrarPage'
 import { EnvioPage } from '@/pages/EnvioPage'
 import { EnviarPage } from '@/pages/EnviarPage'
@@ -61,6 +62,14 @@ export function App() {
                     </RutaProtegida>
                   }
                 />
+                <Route
+                  path="admin"
+                  element={
+                    <RutaProtegida area="admin">
+                      <AdminPage />
+                    </RutaProtegida>
+                  }
+                />
                 <Route path="repartidor" element={<RepartidorPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
@@ -71,3 +80,4 @@ export function App() {
     </ThemeProvider>
   )
 }
+

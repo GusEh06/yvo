@@ -21,6 +21,14 @@ describe('qué rol entra a qué', () => {
     expect(quienEntra('/negocio')).toEqual(['negocio', 'sucursal'])
   })
 
+  it('/admin es solo de admin: ni soporte entra', () => {
+    expect(quienEntra('/admin')).toEqual(['admin'])
+    expect(areaDeRuta('/admin?rol=repartidor')).toBe('admin')
+    expect(rolesDeArea('admin')).toEqual(['admin'])
+    expect(destinoTrasEntrar('soporte', '/admin')).toBe('/soporte')
+    expect(destinoTrasEntrar('admin', '/admin')).toBe('/admin')
+  })
+
   it('/soporte es de soporte y admin', () => {
     expect(quienEntra('/soporte')).toEqual(['soporte', 'admin'])
   })
@@ -98,7 +106,7 @@ describe('enlaces de arriba', () => {
     expect(rutas('negocio')).toEqual(['/enviar', '/negocio'])
     expect(rutas('sucursal')).toEqual(['/enviar', '/negocio'])
     expect(rutas('soporte')).toEqual(['/soporte'])
-    expect(rutas('admin')).toEqual(['/soporte', '/enviar'])
+    expect(rutas('admin')).toEqual(['/soporte', '/admin', '/enviar'])
     expect(rutas('repartidor')).toEqual([])
   })
 
@@ -112,3 +120,4 @@ describe('enlaces de arriba', () => {
     expect(listaDeRoles(['admin'])).toBe('admin')
   })
 })
+

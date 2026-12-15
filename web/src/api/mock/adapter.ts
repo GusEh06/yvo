@@ -13,6 +13,7 @@ import {
   suscribirRastreo,
 } from '@/contrato/envios'
 import { searchPlaceList, stopEnPunto } from '@/domain/places'
+import { actualizarRepartidorMock, crearUsuarioMock, listarUsuariosMock } from '@/api/mock/admin'
 import { armarResumen, filtrarEnvios, NEGOCIO_DEMO } from '@/negocio/gasto'
 import { registroDemo, sesionDemo } from '@/session/demo'
 import { usuarioActual } from '@/session/sesion'
@@ -113,9 +114,22 @@ export function createMockApi(): YvoApi {
       await wait()
       return armarResumen(mes, listarParaMesa())
     },
+    async listarUsuarios(filtro) {
+      await wait()
+      return listarUsuariosMock(filtro)
+    },
+    async crearUsuario(pedido) {
+      await wait(280)
+      return crearUsuarioMock(pedido)
+    },
+    async actualizarRepartidor(usuarioId, cambio) {
+      await wait(240)
+      return actualizarRepartidorMock(usuarioId, cambio)
+    },
     async listarEnvios(filtro) {
       await wait()
       return filtrarEnvios(listarParaMesa(), filtro)
     },
   }
 }
+

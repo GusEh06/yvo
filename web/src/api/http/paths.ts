@@ -20,6 +20,8 @@ export const apiPaths = {
   lineaDeTiempo: (envioId: string) => root + '/envios/' + id(envioId) + '/linea-de-tiempo',
   ayuda: (envioId: string) => root + '/envios/' + id(envioId) + '/ayuda',
   adminEnvios: root + '/admin/envios',
+  adminUsuarios: root + '/admin/usuarios',
+  adminRepartidor: (usuarioId: string) => root + '/admin/repartidores/' + id(usuarioId),
   repartidores: (lat: number, lng: number) =>
     root + '/admin/repartidores/disponibles?lat=' + id(String(lat)) + '&lng=' + id(String(lng)),
   rastreo: (token: string) => root + '/rastreo/' + id(token),
@@ -28,3 +30,4 @@ export const apiPaths = {
   ticket: (ticketId: string) => root + '/tickets/' + id(ticketId),
   ticketMensajes: (ticketId: string) => root + '/tickets/' + id(ticketId) + '/mensajes',
 }
+
