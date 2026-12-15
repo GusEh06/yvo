@@ -216,3 +216,40 @@ describe('la sucursal cotiza desde su sucursal', () => {
     expect(cuerpos[2]).not.toHaveProperty('sucursal_id')
   })
 })
+
+
+describe('la sucursal con varias sucursales', () => {
+  const A = 'c3000001-0000-4000-8000-000000000001'
+  const B = 'c3000002-0000-4000-8000-000000000002'
+  const pedido = { origen: {}, destino: {}, tamano: 'sobre', valor_declarado: '0.00', quiere_seguro: false }
+
+  function entrarConSucursales(ids: string[]) {
+    const base = sesionDemo('luis@ferreteriaelpuente.pa', CLAVE_DEMO)
+    guardarSesion({ ...base, usuario: { ...base.usuario, sucursal_ids: ids } })
+  }
+
+  async function cotizarCon(extra: Record<string, unknown>) {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(datos({ id: 'cot_1' }, 201)))
+    vi.stubGlobal('fetch', fetchMock)
+    await createHttpApi().cotizar({ ...pedido, ...extra } as never)
+    return JSON.parse(String(llamadas(fetchMock)[0][1].body)) as Record<string, unknown>
+  }
+
+  it('respeta la sucursal del pedido si es una de las suyas', async () => {
+    entrarConSucursales([A, B])
+    expect((await cotizarCon({ sucursal_id: B })).sucursal_id).toBe(B)
+  })
+
+  it('sin sucursal en el pedido usa la primera, y una ajena no se manda', async () => {
+    entrarConSucursales([A, B])
+    expect((await cotizarCon({})).sucursal_id).toBe(A)
+    expect((await cotizarCon({ sucursal_id: 'c3000009-0000-4000-8000-000000000009' })).sucursal_id).toBe(A)
+  })
+
+  it('el negocio elige su sucursal y la persona no manda ninguna', async () => {
+    guardarSesion(sesionDemo('ana@ferreteriaelpuente.pa', CLAVE_DEMO))
+    expect((await cotizarCon({ sucursal_id: B })).sucursal_id).toBe(B)
+    guardarSesion(sesionDemo('maria@ejemplo.pa', CLAVE_DEMO))
+    expect(await cotizarCon({ sucursal_id: B })).not.toHaveProperty('sucursal_id')
+  })
+})
