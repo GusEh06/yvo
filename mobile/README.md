@@ -31,3 +31,16 @@ EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID=
 ```
 
 Sin clave la app abre igual. En Expo Go usa el proveedor de mapas del sistema. En un development build, la clave de Android o iOS (o la clave única) se inyecta con el plugin de `react-native-maps` y el Map ID se pasa a `googleMapId`.
+
+## Repartidor y simulador
+
+Entra como Luis. La entrega de Ana (YVO-1048, PIN 4821) se acepta, se recoge con foto y solo entonces pasa a en camino. El botón «Simular el recorrido» y la pantalla de simulación (mantén pulsada la marca yvo) mandan posiciones por el mismo camino que el GPS. No se puede saltar la foto ni el PIN.
+
+Deep links: `yvo://seguimiento/env_ana` y `https://yvo.pa/seguimiento/env_ana`. En Expo Go el mensaje de WhatsApp también incluye el enlace que abre la sesión actual.
+
+```bash
+npm run comprobar:simulador
+npm run simular -- --pasos 5 --intervalo 0
+```
+
+`npm run simular` camina la ruta Obarrio → Costa del Este e imprime cada posición. Con `YVO_POSICION_URL` hace POST de ese JSON.

@@ -1,0 +1,114 @@
+import { Boton } from '@/componentes/Boton';
+import { CampoPin } from '@/componentes/CampoPin';
+import { EstadoCargando, EstadoError, EstadoVacio } from '@/componentes/Estados';
+import { FotoCaptura } from '@/componentes/FotoCaptura';
+import { Pantalla } from '@/componentes/Pantalla';
+import { Volver } from '@/componentes/Volver';
+import { cliente, useEnvio } from '@/datos';
+import { espacio, tipo } from '@/tema/tokens';
+
+import * as Haptics from 'expo-haptics';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+export default function Entregar() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { envio, estado, error, recargar } = useEnvio(id);
+  const [pin, setPin] = useState('');
+  const [foto, setFoto] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [listo, setListo] = useState(false);
+
+  if (listo && envio) {
+    return (
+      <Pantalla pie={<Boton etiqueta="Volver a tus entregas" onPress={() => router.replace('/repartidor')} />}>
+        <View style={estilos.margen}>
+          <Text style={tipo.titulo}>Listo, {envio.destinatario.nombre.split(' ')[0]} ya recibió el paquete.</Text>
+          <Text style={[tipo.secundario, estilos.apoyo]}>La entrega quedó registrada con foto.</Text>
+        </View>
+      </Pantalla>
+    );
+  }
+
+  if (estado === 'cargando' && !envio) {
+    return (
+      <Pantalla>
+        <View style={estilos.margen}><Volver /><EstadoCargando mensaje="Estoy abriendo la entrega." /></View>
+      </Pantalla>
+    );
+  }
+  if (!envio || estado === 'error') {
+    return (
+      <Pantalla>
+        <View style={estilos.margen}>
+          <Volver />
+          <EstadoError titulo="No encontré esa entrega" detalle={error ?? 'Vuelve a la lista.'} onReintentar={() => void recargar()} />
+        </View>
+      </Pantalla>
+    );
+  }
+  if (envio.estado !== 'en_camino') {
+    return (
+      <Pantalla>
+        <View style={estilos.margen}>
+          <Volver />
+          <EstadoVacio titulo="Todavía no vas en camino" detalle="Primero recoge el paquete con foto y sal a la ruta. El código se pide al final." />
+        </View>
+      </Pantalla>
+    );
+  }
+
+  const actual = envio;
+
+  async function confirmar() {
+    if (!foto || pin.length !== 4) return;
+    setOcupado(true);
+    setFallo(null);
+    try {
+      await cliente.confirmarEntrega(actual.id, pin, foto);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      setListo(true);
+    } catch (causa) {
+      setFallo(causa instanceof Error ? causa.message : 'No se pudo entregar.');
+      setOcupado(false);
+    }
+  }
+
+  const nombre = envio.destinatario.nombre.split(' ')[0];
+
+  return (
+    <Pantalla
+      scroll
+      pie={
+        <View style={estilos.pie}>
+          {fallo ? <Text style={tipo.cuerpo}>{fallo}</Text> : null}
+          <Boton etiqueta="Confirmar entrega" onPress={() => void confirmar()} deshabilitado={pin.length !== 4 || !foto} cargando={ocupado} />
+        </View>
+      }
+    >
+      <View style={estilos.margen}>
+        <Volver />
+        <Text style={tipo.titulo}>Código de {nombre}</Text>
+        <Text style={[tipo.secundario, estilos.apoyo]}>Pídele los 4 dígitos a quien recibe.</Text>
+        <View style={estilos.pin}>
+          <CampoPin valor={pin} onChange={setPin} />
+        </View>
+        <FotoCaptura
+          uri={foto}
+          onChange={setFoto}
+          titulo="Foto de la entrega"
+          detalle={`Una foto de cómo quedó el paquete con ${nombre}.`}
+        />
+      </View>
+    </Pantalla>
+  );
+}
+
+const estilos = StyleSheet.create({
+  margen: { paddingHorizontal: espacio.xl, paddingBottom: espacio.xxl, gap: espacio.md },
+  apoyo: { marginTop: espacio.sm },
+  pin: { marginVertical: espacio.lg },
+  pie: { gap: espacio.sm },
+});

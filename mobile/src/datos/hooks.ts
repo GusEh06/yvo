@@ -1,4 +1,4 @@
-import { cliente } from '@/datos';
+import { cliente } from './instancia';
 
 import { useCallback, useEffect, useState } from 'react';
 
