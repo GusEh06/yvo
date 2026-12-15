@@ -7,6 +7,19 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ## [Unreleased]
 
+### Changed
+
+- El desarrollo sigue en local con la suite de Orca de Gus: sin agentes en la nube. `AGENTS.md` reescrito con cómo tomar una issue, correr el stack y las reglas.
+- Issues abiertas actualizadas (contexto, alcance, criterios, archivos y dependencias) y con la etiqueta `owner:gus-orca` en lugar de `agente:*`. Nuevas issues #52 a #63 y la épica #64 con el camino crítico.
+
+### Added
+
+- `PRODUCT.md`: outcome, roles, flujos, tarifa, alcance, orden de recortes y guion de la demo.
+- `DESIGN.md`: marca y reglas de UI (paleta, tipografía, logo D, avatar, componentes, mapas y lo que no se hace).
+- `ARCHITECTURE.md`: mapa del código de `backend/`, `web/` y `mobile/`.
+- `WORKFLOW.md`: ramas, commits con trailer, PRs, CI, tests y changelog.
+- Ya en `main` desde F0: CI (#31), scaffold y auth del backend (#28, #41), motor de tarifa H3 (#42), web: scaffold, crear envío, seguimiento y mesa de soporte (#43, #44, #45, #47), móvil: scaffold, repartidor con simulador, cotizar y pulido (#46, #48, #50, #51).
+
 ### Added
 
 - Specs de la fase F0: outcome, arquitectura, reglas de negocio, contrato con prefijo explícito `/api/v1` (REST y `GET /api/v1/ws`), criterios de aceptación, modelo de datos y AI Development Log.

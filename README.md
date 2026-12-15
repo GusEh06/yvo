@@ -12,7 +12,7 @@ El contrato de lint, typecheck y tests está en [docs/ci.md](docs/ci.md).
 
 ## Cómo está armado
 
-Gus dirige. Los agentes y las reglas de ramas, commits y PRs están en [AGENTS.md](AGENTS.md).
+Gus dirige. Desde el 15 de diciembre de 2026 el desarrollo sigue en local con su suite de agentes de Orca, sin agentes en la nube. Cómo trabaja cualquier agente: [AGENTS.md](AGENTS.md) y [WORKFLOW.md](WORKFLOW.md). Lo que falta y en qué orden: la épica [#64](https://github.com/GusEh06/yvo/issues/64).
 
 ```
 backend/     API Go + Goravel. Scaffold del PR #28
@@ -25,6 +25,10 @@ branding/    Logo, avatar, tokens y guía de marca
 
 | Qué | Dónde |
 | --- | --- |
+| Producto, roles, flujos y demo (resumen) | [PRODUCT.md](PRODUCT.md) |
+| Marca y reglas de UI | [DESIGN.md](DESIGN.md) |
+| Mapa del código | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Ramas, commits, PRs y CI | [WORKFLOW.md](WORKFLOW.md) |
 | Problema y resultado | [specs/outcome.md](specs/outcome.md) |
 | Arquitectura (original y la del prototipo) | [specs/architecture.md](specs/architecture.md) |
 | Tarifa, estados, roles, PIN, tickets | [specs/business-rules.md](specs/business-rules.md) |
@@ -78,7 +82,7 @@ Las variables de Maps, Stripe y Resend se copian desde la guía al `backend/.env
 
 ### Web
 
-Todavía no hay app en esta rama. El scaffold es la issue #5. Cuando exista:
+La web está en `web/`: crear envío, seguimiento público `/r/:token` y mesa de soporte (PRs #43, #44, #45 y #47). Falta el login (#56) y conectarla a la API real (#57).
 
 ```bash
 cd web
@@ -90,7 +94,7 @@ Arranca con `VITE_USE_MOCKS=true`. Vite suele usar `http://localhost:5173`.
 
 ### Móvil
 
-Todavía no hay app en esta rama. El scaffold es la issue #1 y el simulador de ruta, la #2. Cuando exista:
+La app está en `mobile/`: repartidor con simulador local, cotizar y seguimiento (PRs #46, #48, #50 y #51). Falta conectarla a la API real (#58). Detalle en [mobile/README.md](mobile/README.md).
 
 ```bash
 cd mobile
@@ -122,4 +126,4 @@ La interfaz va en español de Panamá, de tú. Sin etiquetas chiquitas en las es
 | Diagrama de arquitectura | [docs/architecture/](docs/architecture/README.md) y [specs/architecture.md](specs/architecture.md) | Original conservado. El del prototipo está escrito |
 | README y changelog | este archivo y [CHANGELOG.md](CHANGELOG.md) | Listos |
 | Pruebas automatizadas y unitarias | [docs/ci.md](docs/ci.md) (PR #31) y las issues #6 y #17 | El workflow CI ya está en main. Las pruebas de producto siguen pendientes |
-| Aplicación | `backend/`, `web/`, `mobile/` | El scaffold del backend (PR #28) ya está en `backend/`. Web y móvil siguen |
+| Aplicación | `backend/`, `web/`, `mobile/` | Backend con auth y tarifa; web y móvil con sus flujos sobre mocks. Falta el backend de envíos (#9, #11, #12) y la integración (épica #64) |
