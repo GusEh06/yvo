@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Levanta toda la demo de Yvo con un comando: Postgres, API (migra y siembra) y web.
 #   ./scripts/demo.sh             levanta todo y dice las URLs
-#   ./scripts/demo.sh --movil     además abre Expo apuntando a la API local
+#   ./scripts/demo.sh --movil     opcional, sin verificar: intenta abrir Expo contra la API local (la demo normal no incluye la app móvil)
 #   ./scripts/demo.sh --web-mocks la web usa los mocks en vez de la API
 #   ./scripts/demo.sh --abajo     apaga todo (conserva los datos)
 #   ./scripts/demo.sh --reset     apaga todo y borra la base
@@ -29,7 +29,7 @@ docker info >/dev/null 2>&1 || falla "Docker está instalado pero no responde. A
 if [ "$reset" = 1 ]; then docker compose down -v; echo "Demo apagada y base borrada."; exit 0; fi
 if [ "$abajo" = 1 ]; then docker compose down; echo "Demo apagada."; exit 0; fi
 
-echo "Levantando Postgres, la API y la web. La primera vez compila y tarda unos minutos..."
+echo "Levantando Postgres, la API y la web. Tarda unos 10 minutos o más la primera vez y unos 6 con la caché caliente..."
 if ! docker compose up -d --build --wait --wait-timeout 600; then
   docker compose logs --tail 40 api || true
   falla "La demo no levantó. Arriba están las últimas líneas de la API."
@@ -59,12 +59,12 @@ if [ "$movil" = 1 ]; then
   [ -n "${ip:-}" ] || ip="$(ipconfig getifaddr en0 2>/dev/null || true)"
   [ -n "${ip:-}" ] || ip=localhost
   echo
-  echo "Abriendo Expo contra la API local (http://$ip:3000). El celular y el equipo deben estar en la misma red."
+  echo "--movil es opcional y no está verificado. Intentando abrir Expo contra la API local (http://$ip:3000); hace falta un celular en la misma red o un emulador."
   cd mobile
   [ -d node_modules ] || npm install
   EXPO_PUBLIC_USE_MOCKS=false EXPO_PUBLIC_API_URL="http://$ip:3000" exec npx expo start
 else
   echo
-  echo "Móvil (opcional): ./scripts/demo.sh --movil abre Expo contra esta API."
+  echo "La demo levanta la API y la web; la app móvil no está incluida. (--movil es opcional y no está verificado.)"
   echo "Para apagar: ./scripts/demo.sh --abajo"
 fi

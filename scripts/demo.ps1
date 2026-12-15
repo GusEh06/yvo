@@ -3,7 +3,7 @@
   Levanta toda la demo de Yvo con un comando: Postgres, API (migra y siembra) y web.
 .EXAMPLE
   ./scripts/demo.ps1             # levanta todo y dice las URLs
-  ./scripts/demo.ps1 -Movil      # además abre Expo apuntando a la API local
+  ./scripts/demo.ps1 -Movil      # opcional, sin verificar: intenta abrir Expo contra la API local (la demo normal no incluye la app móvil)
   ./scripts/demo.ps1 -WebMocks   # la web usa los mocks en vez de la API
   ./scripts/demo.ps1 -Abajo      # apaga todo (conserva los datos)
   ./scripts/demo.ps1 -Reset      # apaga todo y borra la base
@@ -36,7 +36,7 @@ if ($Abajo -or $Reset) {
 
 if ($WebMocks) { $env:DEMO_WEB_MOCKS = 'true' }
 
-Write-Host 'Levantando Postgres, la API y la web. La primera vez compila y tarda unos minutos...' -ForegroundColor Cyan
+Write-Host 'Levantando Postgres, la API y la web. Tarda unos 10 minutos o más la primera vez y unos 6 con la caché caliente...' -ForegroundColor Cyan
 docker compose up -d --build --wait --wait-timeout 600
 if ($LASTEXITCODE -ne 0) {
   docker compose logs --tail 40 api
@@ -66,12 +66,12 @@ if ($Movil) {
     Select-Object -First 1 -ExpandProperty IPAddress)
   if (-not $ip) { $ip = 'localhost' }
   Write-Host ''
-  Write-Host "Abriendo Expo contra la API local (http://${ip}:3000). El celular y la PC deben estar en la misma red." -ForegroundColor Cyan
+  Write-Host "-Movil es opcional y no está verificado. Intentando abrir Expo contra la API local (http://${ip}:3000); hace falta un celular en la misma red o un emulador." -ForegroundColor Cyan
   $cmd = "`$env:EXPO_PUBLIC_USE_MOCKS='false'; `$env:EXPO_PUBLIC_API_URL='http://${ip}:3000'; if (-not (Test-Path node_modules)) { npm install }; npx expo start"
   Start-Process -FilePath (Get-Process -Id $PID).Path -WorkingDirectory (Join-Path $raiz 'mobile') -ArgumentList '-NoExit', '-Command', $cmd
 }
 else {
   Write-Host ''
-  Write-Host 'Móvil (opcional): ./scripts/demo.ps1 -Movil abre Expo contra esta API.'
+  Write-Host 'La demo levanta la API y la web; la app móvil no está incluida. (-Movil es opcional y no está verificado.)'
 }
 Write-Host 'Para apagar: ./scripts/demo.ps1 -Abajo'

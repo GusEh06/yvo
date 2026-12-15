@@ -70,7 +70,7 @@ Un comando levanta Postgres, la API (migra y siembra al arrancar) y la web. Hace
 ./scripts/demo.sh
 ```
 
-Al terminar (la primera vez compila, unos minutos) quedan:
+Tarda unos 10 minutos o más la primera vez (compila la API y la web, y baja los módulos de Go) y unos 6 minutos con la caché de Docker caliente. Al terminar quedan:
 
 | Qué | URL |
 | --- | --- |
@@ -81,7 +81,7 @@ Las cuentas de demo (una por rol, contraseña `clave-demo-123`) y el envío `YVO
 
 | Opción (ps1 / sh) | Qué hace |
 | --- | --- |
-| `-Movil` / `--movil` | Abre Expo contra la API local, con `EXPO_PUBLIC_USE_MOCKS=false` y la IP de tu equipo (el celular debe estar en la misma red) |
+| `-Movil` / `--movil` | Opcional y **no verificado**: intenta abrir Expo contra la API local, con `EXPO_PUBLIC_USE_MOCKS=false` y la IP de tu equipo (hace falta un celular en la misma red o un emulador). El comando normal no levanta la app móvil |
 | `-WebMocks` / `--web-mocks` | La web usa los datos de `docs/mocks/` en vez de la API |
 | `-Abajo` / `--abajo` | Apaga todo y conserva los datos |
 | `-Reset` / `--reset` | Apaga todo y borra la base |

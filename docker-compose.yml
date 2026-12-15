@@ -9,8 +9,10 @@ services:
       POSTGRES_DB: yvo
       POSTGRES_USER: yvo
       POSTGRES_PASSWORD: yvo
-    # No se publica el 5432 para no chocar con otro Postgres local. Si lo necesitas:
-    # DEMO_POSTGRES_PORT=5433 docker compose up -d
+    # Se publica solo en 127.0.0.1 y en un puerto aleatorio (0 = lo elige Docker), no en el 5432,
+    # para no chocar con otro Postgres local (por ejemplo yvo77-pg). Ver cuál le tocó:
+    #   docker compose port postgres 5432
+    # Para fijarlo: DEMO_POSTGRES_PORT=5433 docker compose up -d
     ports:
       - "127.0.0.1:${DEMO_POSTGRES_PORT:-0}:5432"
     volumes:
