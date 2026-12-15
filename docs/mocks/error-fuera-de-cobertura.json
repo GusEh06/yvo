@@ -1,0 +1,12 @@
+{
+  "error": {
+    "codigo": "FUERA_DE_COBERTURA",
+    "mensaje": "Esa ruta se pasa de 15 km en línea recta. Por ahora no la cubrimos.",
+    "detalles": {
+      "km_recta": "17.445",
+      "km_max": "15.000",
+      "h3_origen": "8966a50684bffff",
+      "h3_destino": "8966a5aaed3ffff"
+    }
+  }
+}

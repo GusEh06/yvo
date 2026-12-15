@@ -1,0 +1,29 @@
+{
+  "datos": {
+    "id": "77000001-0000-4000-8000-000000000001",
+    "envio_id": "f6000001-0000-4000-8000-000000000001",
+    "codigo_envio": "YVO-4K7M",
+    "asunto": "Ayuda con YVO-4K7M",
+    "categoria": "donde_esta",
+    "estado": "abierto",
+    "prioridad": "normal",
+    "abierto_por": {
+      "id": "a1000002-0000-4000-8000-000000000002",
+      "nombre": "Ana"
+    },
+    "asignado_a": null,
+    "mensajes": [
+      {
+        "id": "77000002-0000-4000-8000-000000000002",
+        "autor": {
+          "id": "a1000002-0000-4000-8000-000000000002",
+          "nombre": "Ana"
+        },
+        "cuerpo": "Lleva un rato sin moverse en el mapa.",
+        "creado_en": "2026-12-15T14:30:00-05:00"
+      }
+    ],
+    "creado_en": "2026-12-15T14:30:00-05:00",
+    "actualizado_en": "2026-12-15T14:30:00-05:00"
+  }
+}

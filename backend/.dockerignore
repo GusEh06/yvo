@@ -1,0 +1,6 @@
+.git
+.env
+tmp
+storage
+*.md
+!README.md

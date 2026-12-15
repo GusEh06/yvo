@@ -1,0 +1,149 @@
+# CI del monorepo. Contrato para los otros paquetes: docs/ci.md
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.packages.outputs.backend }}
+      web: ${{ steps.packages.outputs.web }}
+      mobile: ${{ steps.packages.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/**'
+              - '.github/scripts/**'
+            web:
+              - 'web/**'
+              - '.github/workflows/**'
+              - '.github/scripts/**'
+            mobile:
+              - 'mobile/**'
+              - '.github/workflows/**'
+              - '.github/scripts/**'
+
+      - name: Elegir paquetes
+        id: packages
+        env:
+          FILTER_BACKEND: ${{ steps.filter.outputs.backend }}
+          FILTER_WEB: ${{ steps.filter.outputs.web }}
+          FILTER_MOBILE: ${{ steps.filter.outputs.mobile }}
+        run: bash .github/scripts/select-packages.sh
+
+  backend:
+    name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: yvo
+          POSTGRES_USER: yvo
+          POSTGRES_PASSWORD: yvo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U yvo -d yvo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_NAME: Yvo
+      APP_ENV: testing
+      APP_KEY: 0123456789abcdef0123456789abcdef
+      DB_CONNECTION: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: yvo
+      DB_USERNAME: yvo
+      DB_PASSWORD: yvo
+      DB_SSLMODE: disable
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Comprobar go.sum
+        id: gosum
+        run: |
+          if [ -f backend/go.sum ]; then
+            echo "cache=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=CI backend::backend/go.sum no existe; Go se ejecuta sin caché de módulos."
+            echo "cache=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-go@v7
+        if: steps.gosum.outputs.cache == 'true'
+        with:
+          go-version: "1.25"
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-go@v7
+        if: steps.gosum.outputs.cache != 'true'
+        with:
+          go-version: "1.25"
+          cache: false
+
+      - name: go vet
+        working-directory: backend
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: backend
+          args: --timeout=5m
+          verify: false
+
+      - name: go build
+        working-directory: backend
+        run: go build ./...
+
+      - name: go test
+        working-directory: backend
+        run: go test ./...
+
+  web:
+    name: web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/node-package.yml
+    with:
+      package: web
+      build: true
+
+  mobile:
+    name: mobile
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    uses: ./.github/workflows/node-package.yml
+    with:
+      package: mobile
+      build: false

@@ -1,0 +1,63 @@
+{
+  "datos": {
+    "id": "e5000002-0000-4000-8000-000000000002",
+    "tarifa_id": "d4000001-0000-4000-8000-000000000001",
+    "tarifa_version": 1,
+    "par_celda_id": "d4000003-0000-4000-8000-000000000003",
+    "estado": "vigente",
+    "vence_en": "2026-12-15T16:20:00-05:00",
+    "moneda": "PAB",
+    "tamano": "sobre",
+    "multiplicador": "1.00",
+    "valor_declarado": "0.00",
+    "quiere_seguro": false,
+    "km_recta": "1.509",
+    "km_ruta": "1.820",
+    "km_umbral": "2.113",
+    "km_exceso": "0.000",
+    "monto_anillo": "3.50",
+    "monto_recargo": "0.0000",
+    "monto_tamano": "3.5000",
+    "monto_seguro": "0.00",
+    "monto_crudo": "3.5000",
+    "monto_total": "3.50",
+    "h3_origen": "8966a5068d7ffff",
+    "h3_destino": "8966a50684bffff",
+    "dentro_de_cobertura": true,
+    "origen": {
+      "direccion": "Vía España, San Francisco, Ciudad de Panamá",
+      "referencia": "Casa 12",
+      "barrio": "San Francisco",
+      "lat": 8.9925,
+      "lng": -79.5078,
+      "h3": "8966a5068d7ffff",
+      "contacto_nombre": null,
+      "contacto_telefono": null
+    },
+    "destino": {
+      "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+      "referencia": null,
+      "barrio": "Obarrio",
+      "lat": 8.9824,
+      "lng": -79.5196,
+      "h3": "8966a50684bffff",
+      "contacto_nombre": null,
+      "contacto_telefono": null
+    },
+    "ruta": [
+      {
+        "lat": 8.9925,
+        "lng": -79.5078
+      },
+      {
+        "lat": 8.990928,
+        "lng": -79.5137
+      },
+      {
+        "lat": 8.9824,
+        "lng": -79.5196
+      }
+    ],
+    "creado_en": "2026-12-15T15:50:00-05:00"
+  }
+}
