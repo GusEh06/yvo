@@ -307,5 +307,14 @@ describe('errores HTTP', () => {
     expect(interpretarFallo(422, { error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es.' } }).message).toBe(
       'Ese PIN no es.',
     );
+    const conIntentos = interpretarFallo(422, {
+      error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es.', detalles: { intentos_restantes: 4 } },
+    });
+    expect(conIntentos.intentosRestantes).toBe(4);
+    expect(conIntentos.message).toBe('Ese PIN no es. Te quedan 4 intentos.');
+    expect(conIntentos.bloqueado).toBe(false);
+    const bloqueado = interpretarFallo(423, { error: { codigo: 'PIN_BLOQUEADO', mensaje: 'El PIN quedó bloqueado.' } });
+    expect(bloqueado.bloqueado).toBe(true);
+    expect(bloqueado.codigo).toBe('pin_incorrecto');
   });
 });

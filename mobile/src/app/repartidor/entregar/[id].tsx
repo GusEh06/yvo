@@ -4,7 +4,7 @@ import { EstadoCargando, EstadoError, EstadoVacio } from '@/componentes/Estados'
 import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
-import { cliente, useEnvio } from '@/datos';
+import { cliente, ErrorYvo, useEnvio } from '@/datos';
 import { puntoParaFoto } from '@/lib/punto';
 import { useUbicacionRepartidor } from '@/mapa/gps';
 import { espacio, tipo } from '@/tema/tokens';
@@ -23,6 +23,7 @@ export default function Entregar() {
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
+  const [bloqueado, setBloqueado] = useState(false);
 
   if (listo && envio) {
     return (
@@ -74,6 +75,7 @@ export default function Entregar() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setListo(true);
     } catch (causa) {
+      if (causa instanceof ErrorYvo && causa.bloqueado) setBloqueado(true);
       setFallo(causa instanceof Error ? causa.message : 'No se pudo entregar.');
       setOcupado(false);
     }
@@ -87,7 +89,12 @@ export default function Entregar() {
       pie={
         <View style={estilos.pie}>
           {fallo ? <Text style={tipo.cuerpo}>{fallo}</Text> : null}
-          <Boton etiqueta="Confirmar entrega" onPress={() => void confirmar()} deshabilitado={pin.length !== 4 || !foto} cargando={ocupado} />
+          <Boton
+            etiqueta={bloqueado ? 'El código quedó bloqueado' : 'Confirmar entrega'}
+            onPress={() => void confirmar()}
+            deshabilitado={bloqueado || pin.length !== 4 || !foto}
+            cargando={ocupado}
+          />
         </View>
       }
     >
