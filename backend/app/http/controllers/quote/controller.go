@@ -118,8 +118,15 @@ func (c *Controller) Show(ctx contractshttp.Context) contractshttp.Response {
 	return respond.Data(ctx, 200, quote)
 }
 
-// Route is POST /api/v1/geo/ruta.
+// Route is POST /api/v1/geo/ruta: every role but repartidor, like geocodificar.
 func (c *Controller) Route(ctx contractshttp.Context) contractshttp.Response {
+	if err := requireRoles(ctx, "persona", "negocio", "sucursal", "soporte", "admin"); err != nil {
+		return writeErr(ctx, err)
+	}
+	return c.route(ctx)
+}
+
+func (c *Controller) route(ctx contractshttp.Context) contractshttp.Response {
 	actor, ok := actorFrom(ctx)
 	if !ok {
 		return respond.Error(ctx, 401, "NO_AUTENTICADO", "Inicia sesión para continuar.", nil)

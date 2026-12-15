@@ -94,6 +94,32 @@ func (s *NegocioGeoSuite) TestGeocodificarMock() {
 	}
 }
 
+// POST /geo/ruta follows the same role rule as geocodificar: every role but
+// repartidor. The permission is checked before the body.
+func (s *NegocioGeoSuite) TestGeoRutaNoEsParaRepartidor() {
+	ruta := map[string]any{
+		"origen":  map[string]any{"lat": 8.9824, "lng": -79.5196},
+		"destino": map[string]any{"lat": 8.9521, "lng": -79.5347},
+	}
+	llamar := func(token string, payload any) (int, map[string]any) {
+		return s.sh.call(http.MethodPost, "/api/v1/geo/ruta", token, payload)
+	}
+	status, body := llamar("", ruta)
+	s.Equal(http.StatusUnauthorized, status)
+	s.Equal("NO_AUTENTICADO", envCodigo(body))
+	for _, payload := range []any{ruta, map[string]any{}, map[string]any{"origen": 7}} {
+		status, body = llamar(s.sh.tok(envJose), payload)
+		s.Equal(http.StatusForbidden, status, body)
+		s.Equal("PROHIBIDO", envCodigo(body))
+	}
+	for _, id := range []string{envMaria, envAna, envLuis, envCarla, envAdmin} {
+		status, body = llamar(s.sh.tok(id), ruta)
+		s.Require().Equal(http.StatusOK, status, body)
+		s.Contains(envDatos(body), "km_recta", id)
+	}
+}
+
+
 func (s *NegocioGeoSuite) TestGeocodificarPermisos() {
 	payload := map[string]any{"consulta": "Calle 50, Obarrio, Ciudad de Panamá"}
 	status, body := s.geocodificar("", payload)
