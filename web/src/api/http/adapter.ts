@@ -167,8 +167,16 @@ export function createHttpApi(): YvoApi {
         return () => {}
       }
       const socket = new WebSocket(`${socketBase}${apiPaths.ws(token)}`)
-      socket.onopen = () => {
-        socket.send(JSON.stringify({ accion: 'suscribir', canal: `rastreo.${token}` }))
+      let cerrado = false
+      let avisado = false
+      const avisarCorte = () => {
+        if (cerrado || avisado) return
+        avisado = true
+        oyente({
+          tipo: 'suscripcion.rechazada',
+          ocurrido_en: new Date().toISOString(),
+          datos: { mensaje: 'Se cortó el seguimiento. Recarga la página.' },
+        })
       }
       socket.onmessage = (event) => {
         try {
@@ -181,11 +189,14 @@ export function createHttpApi(): YvoApi {
           })
         }
       }
-      const ping = window.setInterval(() => {
+      socket.onerror = () => avisarCorte()
+      socket.onclose = () => avisarCorte()
+      const ping = setInterval(() => {
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ accion: 'ping' }))
       }, 30_000)
       return () => {
-        window.clearInterval(ping)
+        cerrado = true
+        clearInterval(ping)
         socket.close()
       }
     },

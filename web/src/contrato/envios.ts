@@ -52,7 +52,11 @@ function rutaDe(envio: Envio) {
 const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
 
 function sembrarDemo(data: Base) {
-  if (data.envios.some((item) => item.token_rastreo === DEMO_TOKEN)) return
+  const ya = data.envios.find((item) => item.token_rastreo === DEMO_TOKEN)
+  if (ya) {
+    reiniciarDemo(ya, ya.creado_en)
+    return
+  }
   const origen: Direccion = {
     barrio: 'Obarrio',
     direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
@@ -93,10 +97,18 @@ function sembrarDemo(data: Base) {
   }
   data.envios.unshift(envio)
   rutas.set(envio.id, buildRoute(origen, destino))
+  reiniciarDemo(envio, momento)
+}
+
+/** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
+function reiniciarDemo(envio: Envio, momento: string) {
+  envio.estado = 'en_camino'
+  envio.estado_texto = 'José va en camino a Casco Antiguo.'
+  envio.repartidor = { id: 'rep_jose', nombre: 'José', vehiculo: 'moto' }
   recorridos.set(envio.id, { progress: 0.42 })
   lineasPublicas.set(envio.id, [
-    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', ocurrido_en: momento },
-    { id: 'tl_2', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', ocurrido_en: momento },
+    { id: 'tl_1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', publico: true, actor_rol: 'sistema', metadatos: {}, ocurrido_en: momento },
+    { id: 'tl_2', tipo: 'en_camino', mensaje: 'José va en camino a Casco Antiguo.', publico: true, actor_rol: 'repartidor', metadatos: {}, ocurrido_en: momento },
   ])
 }
 
@@ -334,38 +346,31 @@ export function suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void
   oyente({ tipo: 'suscripcion.ok', canal, ocurrido_en: ocurrido(), datos: { canal } })
   oyente({ tipo: 'envio.estado', canal, ocurrido_en: ocurrido(), datos: recortePublico(envio) })
 
-  const timer = window.setInterval(() => {
-    if (envio.estado === 'entregado' || envio.estado === 'cancelado') return
-    const recorrido = recorridos.get(envio.id) ?? { progress: 0 }
-    recorrido.progress = Math.min(1, recorrido.progress + 0.02)
+  if (envio.estado !== 'en_camino' && envio.estado !== 'recogido') return () => {}
+  if (!envio.repartidor) return () => {}
+
+  const timer = setInterval(() => {
+    const recorrido = recorridos.get(envio.id) ?? { progress: 0.2 }
+    recorrido.progress = recorrido.progress >= 0.92 ? 0.2 : recorrido.progress + 0.02
     recorridos.set(envio.id, recorrido)
     const punto = pointAlong(rutaDe(envio), recorrido.progress)
     const marca = ocurrido()
-    envio.actualizado_en = marca
     oyente({
       tipo: 'envio.ubicacion',
       canal,
       ocurrido_en: marca,
       datos: { lat: punto.lat, lng: punto.lng, rumbo: 200, velocidad_kmh: 28, registrado_en: marca },
     })
-    if (recorrido.progress >= 1) {
-      envio.estado = 'entregado'
-      envio.estado_texto = `Ya llegó a ${envio.destino.barrio}.`
-      const evento = {
-        id: `tl_${Date.now()}`,
-        tipo: 'entregado',
-        mensaje: envio.estado_texto,
-        ocurrido_en: marca,
-      }
-      const previas = lineasPublicas.get(envio.id) ?? []
-      lineasPublicas.set(envio.id, [...previas, evento])
-      oyente({ tipo: 'envio.timeline', canal, ocurrido_en: marca, datos: evento })
-      oyente({ tipo: 'envio.estado', canal, ocurrido_en: marca, datos: recortePublico(envio) })
-      guardar()
-    }
   }, 1200)
 
-  return () => window.clearInterval(timer)
+  return () => clearInterval(timer)
+}
+
+export function resetContratoForTests() {
+  base = null
+  recorridos.clear()
+  rutas.clear()
+  lineasPublicas.clear()
 }
 
 export function direccionDesde(lugar: {

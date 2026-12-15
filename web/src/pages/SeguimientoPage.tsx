@@ -79,7 +79,9 @@ export function SeguimientoPage() {
         id: 'repartidor',
         position: rastreo.ubicacion_actual,
         kind: 'courier',
-        label: rastreo.repartidor ? `${rastreo.repartidor.nombre} va en la moto` : 'Repartidor',
+        label: rastreo.repartidor
+          ? `${rastreo.repartidor.nombre} · ${rastreo.repartidor.vehiculo}`
+          : 'Repartidor',
       })
     }
   }
@@ -87,9 +89,7 @@ export function SeguimientoPage() {
   const enlace = `${window.location.origin}/r/${token}`
   const deepLink = `yvo://rastreo/${token}`
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(
-    rastreo
-      ? `Tu envío ${rastreo.codigo} va en camino. Síguelo aquí: ${enlace}`
-      : `Sigue el envío aquí: ${enlace}`,
+    rastreo ? `Tu envío ${rastreo.codigo}. ${rastreo.estado_texto} Síguelo aquí: ${enlace}` : `Sigue el envío aquí: ${enlace}`,
   )}`
 
   async function copiar() {

@@ -100,7 +100,15 @@ export type RastreoPublico = {
     registrado_en: string
   } | null
   ruta: { lat: number; lng: number }[]
-  linea_de_tiempo: { id: string; tipo: string; mensaje: string; ocurrido_en: string }[]
+  linea_de_tiempo: {
+    id: string
+    tipo: string
+    mensaje: string
+    publico?: boolean
+    actor_rol?: string
+    metadatos?: Record<string, unknown>
+    ocurrido_en: string
+  }[]
   actualizado_en: string
 }
 
