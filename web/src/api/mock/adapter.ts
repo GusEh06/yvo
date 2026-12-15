@@ -1,5 +1,6 @@
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
-import { confirmarEnvio, crearEnvio, obtenerEnvio, obtenerRastreo, pedirCotizacion, suscribirRastreo } from '@/contrato/envios'
+import { sesionDemo } from '@/session/sesion'
+import { asignarRepartidor, confirmarEnvio, crearEnvio, listarParaMesa, listarRepartidores, obtenerEnvio, obtenerRastreo, pedirCotizacion, suscribirRastreo } from '@/contrato/envios'
 import {
   assignCourier,
   bootMock,
@@ -137,6 +138,22 @@ export function createMockApi(): YvoApi {
     },
     suscribirRastreo(token, oyente) {
       return suscribirRastreo(token, oyente)
+    },
+    async listarMesa(filtro) {
+      await wait()
+      return listarParaMesa(filtro)
+    },
+    async listarRepartidores(lat, lng) {
+      await wait()
+      return listarRepartidores(lat, lng)
+    },
+    async asignarEnvio(envioId, repartidorId) {
+      await wait(240)
+      return asignarRepartidor(envioId, repartidorId)
+    },
+    async iniciarSesion(correo, contrasena) {
+      await wait(120)
+      return sesionDemo(correo, contrasena)
     },
   }
 }
