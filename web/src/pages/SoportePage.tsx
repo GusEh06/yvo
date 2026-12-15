@@ -1,52 +1,271 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
-import type { Shipment } from '@/api/types'
 import { useApi } from '@/components/api/ApiProvider'
+import { CityMap } from '@/components/map/CityMap'
+import type { MapMarker } from '@/components/map/types'
+import { Button } from '@/components/ui/button'
+import type { Envio, EstadoEnvio, RepartidorMesa } from '@/contrato/tipos'
+import { buildRoute } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { formatMoney } from '@/lib/format'
+import { entrarMesa, rolMesa, salirMesa, type RolMesa } from '@/session/mesa'
+
+const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
+  { valor: '', etiqueta: 'Todos' },
+  { valor: 'confirmado', etiqueta: 'Confirmados' },
+  { valor: 'asignado', etiqueta: 'Asignados' },
+  { valor: 'en_camino', etiqueta: 'En camino' },
+  { valor: 'entregado', etiqueta: 'Entregados' },
+  { valor: 'cancelado', etiqueta: 'Cancelados' },
+]
 
 export function SoportePage() {
   usePageTitle('Mesa')
   const api = useApi()
-  const [shipments, setShipments] = useState<Shipment[] | null>(null)
+  const [rol, setRol] = useState<RolMesa | null>(() => rolMesa())
+  const [estado, setEstado] = useState<'' | EstadoEnvio>('')
+  const [desde, setDesde] = useState('')
+  const [hasta, setHasta] = useState('')
+  const [envios, setEnvios] = useState<Envio[]>([])
+  const [repartidores, setRepartidores] = useState<RepartidorMesa[]>([])
+  const [elegido, setElegido] = useState<string | null>(null)
+  const [repartidorId, setRepartidorId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [pendiente, setPendiente] = useState(false)
+
+  const envio = envios.find((item) => item.id === elegido) ?? null
 
   useEffect(() => {
+    if (!rol) return
     let live = true
     api
-      .listShipments()
+      .listarMesa({ estado, desde, hasta })
       .then((next) => {
-        if (live) setShipments(next)
+        if (!live) return
+        setEnvios(next)
+        setElegido((actual) => actual ?? next[0]?.id ?? null)
       })
       .catch((reason: unknown) => {
         if (live) setError(reason instanceof Error ? reason.message : 'No pudimos abrir la mesa.')
       })
+    api
+      .listarRepartidores()
+      .then((next) => {
+        if (live) setRepartidores(next)
+      })
+      .catch(() => {
+        if (live) setRepartidores([])
+      })
     return () => {
       live = false
     }
-  }, [api])
+  }, [api, rol, estado, desde, hasta])
 
-  const waiting = shipments?.filter((shipment) => shipment.status === 'solicitado').length ?? 0
+  async function asignar() {
+    if (!envio || !repartidorId) return
+    setPendiente(true)
+    setError(null)
+    setAviso(null)
+    try {
+      const actualizado = await api.asignarEnvio(envio.id, repartidorId)
+      setEnvios((lista) => lista.map((item) => (item.id === actualizado.id ? actualizado : item)))
+      setAviso(`${actualizado.repartidor?.nombre ?? 'El repartidor'} quedó con ${actualizado.codigo}.`)
+      const libres = await api.listarRepartidores()
+      setRepartidores(libres)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos asignar.')
+    } finally {
+      setPendiente(false)
+    }
+  }
+
+  if (!rol) {
+    return (
+      <div className="mx-auto max-w-3xl px-5 py-16">
+        <p className="section-kicker">
+          <span className="section-kicker-rule" aria-hidden="true" />
+          Mesa
+        </p>
+        <h1 className="display mt-5 text-5xl md:text-6xl">Esta mesa es de soporte y de admin.</h1>
+        <p className="mt-4 max-w-xl text-xl">En la demo no hay contraseña. Entras con uno de estos dos roles.</p>
+        <div className="mt-8 flex flex-col items-start gap-4">
+          <Button
+            type="button"
+            onClick={() => {
+              entrarMesa('soporte')
+              setRol('soporte')
+            }}
+          >
+            Entro como soporte
+          </Button>
+          <Button
+            type="button"
+            variant="surface"
+            onClick={() => {
+              entrarMesa('admin')
+              setRol('admin')
+            }}
+          >
+            Entro como admin
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const markers: MapMarker[] = envio
+    ? [
+        { id: 'origen', position: envio.origen, kind: 'origin', label: envio.origen.barrio },
+        { id: 'destino', position: envio.destino, kind: 'destination', label: envio.destino.barrio },
+      ]
+    : []
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
-      <p className="section-kicker">
-        <span className="section-kicker-rule" aria-hidden="true" />
-        Mesa
-      </p>
-      <h1 className="display mt-6 text-5xl md:text-6xl">Los envíos de ahora.</h1>
-      {error ? (
-        <p className="mt-6 text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {shipments ? (
-        <p className="mt-6 max-w-xl text-xl">
-          {waiting === 0
-            ? 'Nadie está esperando repartidor.'
-            : waiting === 1
-              ? 'Hay un envío esperando repartidor.'
-              : `Hay ${waiting} envíos esperando repartidor.`}
-        </p>
+    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <div>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="section-kicker">
+              <span className="section-kicker-rule" aria-hidden="true" />
+              {rol === 'admin' ? 'Admin' : 'Soporte'}
+            </p>
+            <h1 className="display mt-4 text-5xl">Los envíos de ahora.</h1>
+          </div>
+          <button
+            type="button"
+            className="underline underline-offset-4"
+            onClick={() => {
+              salirMesa()
+              setRol(null)
+            }}
+          >
+            Salir
+          </button>
+        </div>
+
+        <form className="mt-8 grid gap-4 sm:grid-cols-3" onSubmit={(event) => event.preventDefault()}>
+          <label>
+            <span className="mb-2 block text-lg font-medium">Estado</span>
+            <select
+              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
+              value={estado}
+              onChange={(event) => setEstado(event.target.value as '' | EstadoEnvio)}
+            >
+              {estados.map((opcion) => (
+                <option key={opcion.etiqueta} value={opcion.valor}>
+                  {opcion.etiqueta}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-2 block text-lg font-medium">Desde</span>
+            <input
+              type="date"
+              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
+              value={desde}
+              onChange={(event) => setDesde(event.target.value)}
+            />
+          </label>
+          <label>
+            <span className="mb-2 block text-lg font-medium">Hasta</span>
+            <input
+              type="date"
+              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
+              value={hasta}
+              onChange={(event) => setHasta(event.target.value)}
+            />
+          </label>
+        </form>
+
+        {error ? (
+          <p className="mt-4 text-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {envios.length === 0 ? (
+          <p className="mt-8 text-xl">No hay envíos con ese filtro.</p>
+        ) : (
+          <ul className="mt-8 divide-y divide-border border-t border-border">
+            {envios.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`block w-full py-4 text-left ${item.id === elegido ? 'border-l-4 border-magenta pl-4' : 'pl-5'}`}
+                  onClick={() => {
+                    setElegido(item.id)
+                    setAviso(null)
+                  }}
+                >
+                  <span className="display text-3xl">{item.codigo}</span>
+                  <span className="mt-1 block text-lg">
+                    {item.origen.barrio} → {item.destino.barrio}
+                  </span>
+                  <span className="block">{item.estado_texto}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {envio ? (
+        <section aria-labelledby="detalle-envio">
+          <h2 id="detalle-envio" className="display text-4xl">
+            {envio.codigo}
+          </h2>
+          <p className="mt-2 text-xl">{envio.estado_texto}</p>
+          <p className="mt-2">{envio.monto_total ? formatMoney(Number(envio.monto_total)) : 'Sin tarifa'}</p>
+          <div className="mt-4 h-72">
+            <CityMap
+              ariaLabel={`Mapa de ${envio.codigo}`}
+              markers={markers}
+              route={buildRoute(envio.origen, envio.destino)}
+              fitRoute
+              className="h-full"
+            />
+          </div>
+          {envio.token_rastreo ? (
+            <p className="mt-4">
+              <Link to={`/r/${envio.token_rastreo}`} className="underline underline-offset-4">
+                Ver el seguimiento público
+              </Link>
+            </p>
+          ) : null}
+          <fieldset className="mt-8">
+            <legend className="text-lg font-medium">
+              {envio.repartidor ? `Ahora lo lleva ${envio.repartidor.nombre}. ¿Lo cambias?` : '¿Quién lo lleva?'}
+            </legend>
+            <div className="mt-3 divide-y divide-border">
+              {repartidores.map((persona) => (
+                <label key={persona.id} className="flex items-start gap-3 py-3">
+                  <input
+                    type="radio"
+                    name="repartidor"
+                    className="mt-1.5 h-5 w-5 accent-[#c81e68]"
+                    disabled={!persona.disponible && envio.repartidor?.id !== persona.id}
+                    checked={repartidorId === persona.id}
+                    onChange={() => setRepartidorId(persona.id)}
+                  />
+                  <span>
+                    <span className="block text-lg">{persona.nombre}</span>
+                    <span className="block">
+                      {persona.vehiculo} · {persona.zona}
+                      {persona.disponible ? '' : ' · ya va en otro envío'}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Button type="button" className="mt-4" disabled={!repartidorId || pendiente} onClick={() => void asignar()}>
+            {pendiente ? 'Asignando…' : envio.repartidor ? 'Cambiar repartidor' : 'Asignar'}
+          </Button>
+          {aviso ? <p className="mt-4 text-lg">{aviso}</p> : null}
+        </section>
       ) : null}
     </div>
   )

@@ -154,6 +154,23 @@ export function createHttpApi(): YvoApi {
     rastrear(token) {
       return datos(apiPaths.rastreo(token))
     },
+    listarMesa(filtro) {
+      const params = new URLSearchParams()
+      if (filtro?.estado) params.set('estado', filtro.estado)
+      if (filtro?.desde) params.set('desde', filtro.desde)
+      if (filtro?.hasta) params.set('hasta', filtro.hasta)
+      const query = params.toString()
+      return datos(`${apiPaths.adminEnvios}${query ? `?${query}` : ''}`)
+    },
+    listarRepartidores() {
+      return datos(apiPaths.repartidores)
+    },
+    asignarEnvio(envioId, repartidorId) {
+      return datos(`${apiPaths.envioContrato(envioId)}/asignar`, {
+        method: 'POST',
+        body: JSON.stringify({ modo: 'manual', repartidor_id: repartidorId }),
+      })
+    },
     suscribirRastreo(token, oyente) {
       let socketBase: string
       try {
