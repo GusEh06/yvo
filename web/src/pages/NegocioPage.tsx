@@ -5,7 +5,7 @@ import { useApi } from '@/components/api/ApiProvider'
 import type { Envio, EstadoEnvio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
-import { mesAnterior, mesPanama, nombreMes, sucursalDelPanel, textoComparacion } from '@/negocio/gasto'
+import { mesAnterior, mesPanama, nombreMes, sucursalDelPanel, textoComparacion, ultimoDiaDelMes } from '@/negocio/gasto'
 
 const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -26,7 +26,7 @@ export function NegocioPage() {
   const [envios, setEnvios] = useState<Envio[]>([])
   const [estado, setEstado] = useState<'' | EstadoEnvio>('')
   const [desde, setDesde] = useState(`${mes}-01`)
-  const [hasta, setHasta] = useState(`${mes}-31`)
+  const [hasta, setHasta] = useState(ultimoDiaDelMes(mes))
   const [consulta, setConsulta] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -75,7 +75,7 @@ export function NegocioPage() {
       </p>
       <h1 className="display mt-5 max-w-3xl text-5xl md:text-6xl">{negocio?.nombre_comercial ?? 'Tu local'}</h1>
       <p className="mt-4 max-w-xl text-xl">
-        Una sola sucursal. Lo que ya salió se factura al mes
+        Una sola sucursal. Lo que confirmas se factura al mes
         {negocio?.modo_facturacion === 'mensual' ? `, a ${negocio.correo_facturacion}` : ''}.
       </p>
 

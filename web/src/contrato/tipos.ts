@@ -66,6 +66,7 @@ export type Envio = {
   monto_total: string | null
   moneda: 'PAB'
   enlace: string | null
+  confirmado_en: string | null
   creado_en: string
   actualizado_en: string
 }

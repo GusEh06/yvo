@@ -16,8 +16,6 @@ const NOMBRES = [
   'diciembre',
 ]
 
-const EN_CUENTA = new Set<EstadoEnvio>(['asignado', 'aceptado', 'recogido', 'en_camino', 'entregado'])
-
 export const SUCURSAL_OBARRIO = 'c3000001-0000-4000-8000-000000000001'
 
 export const NEGOCIO_DEMO: Negocio = {
@@ -61,14 +59,38 @@ export function diaPanama(iso: string) {
   }).format(new Date(iso))
 }
 
-/** Lo que ya está en la cuenta del mes: salió o se entregó. Un confirmado todavía no. */
-export function cuentaDelMes(envios: Pick<Envio, 'estado' | 'monto_total' | 'creado_en'>[], mes: string) {
-  const propios = envios.filter((envio) => mesPanama(new Date(envio.creado_en)) === mes && EN_CUENTA.has(envio.estado))
-  const total = propios.reduce((suma, envio) => suma + Number(envio.monto_total ?? 0), 0)
-  return { monto: total.toFixed(2), envios: propios.length }
+/** Primer día del mes siguiente, como YYYY-MM-DD. Diciembre pasa a enero del año que sigue. */
+export function primerDiaDelMesSiguiente(mes: string) {
+  const [anio, numero] = mes.split('-').map(Number)
+  const fecha = new Date(Date.UTC(anio, numero, 1))
+  const siguienteMes = String(fecha.getUTCMonth() + 1).padStart(2, '0')
+  return String(fecha.getUTCFullYear()) + '-' + siguienteMes + '-01'
 }
 
-export function armarResumen(mes: string, envios: Pick<Envio, 'estado' | 'monto_total' | 'creado_en'>[]): ResumenMensual {
+/** Último día real del mes (28, 29, 30 o 31): el día antes del primero del mes siguiente. */
+export function ultimoDiaDelMes(mes: string) {
+  const [anio, numero] = mes.split('-').map(Number)
+  const fecha = new Date(Date.UTC(anio, numero, 0))
+  return mes + '-' + String(fecha.getUTCDate()).padStart(2, '0')
+}
+
+/**
+ * Según specs/business-rules.md, el gasto del mes suma el monto de todos los envíos con
+ * `confirmado_en` dentro del mes (hora de Panamá) y estado distinto de `cancelado`.
+ * Un confirmado cuenta. Uno solo cotizado no tiene `confirmado_en`, así que queda fuera.
+ */
+export function cuentaDelMes(envios: Pick<Envio, 'estado' | 'monto_total' | 'confirmado_en'>[], mes: string) {
+  const propios = envios.filter(
+    (envio) =>
+      envio.estado !== 'cancelado' &&
+      envio.confirmado_en != null &&
+      mesPanama(new Date(envio.confirmado_en)) === mes,
+  )
+  const centavos = propios.reduce((suma, envio) => suma + Math.round(Number(envio.monto_total ?? 0) * 100), 0)
+  return { monto: (centavos / 100).toFixed(2), envios: propios.length }
+}
+
+export function armarResumen(mes: string, envios: Pick<Envio, 'estado' | 'monto_total' | 'confirmado_en'>[]): ResumenMensual {
   const cuenta = cuentaDelMes(envios, mes)
   return {
     mes,

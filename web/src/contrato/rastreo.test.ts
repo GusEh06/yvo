@@ -51,6 +51,7 @@ function envioQuieto(): Envio {
     monto_total: '3.50',
     moneda: 'PAB',
     enlace: null,
+    confirmado_en: momento,
     creado_en: momento,
     actualizado_en: momento,
   }

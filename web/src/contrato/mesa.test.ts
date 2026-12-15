@@ -45,6 +45,7 @@ function envioEn(id: string, creado: string): Envio {
     monto_total: '3.50',
     moneda: 'PAB',
     enlace: null,
+    confirmado_en: creado,
     creado_en: creado,
     actualizado_en: creado,
   }
