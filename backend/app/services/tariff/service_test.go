@@ -11,7 +11,8 @@ func TestQuoteExamplesCacheAndVersion(t *testing.T) {
 	ctx := context.Background()
 	store := &Memory{}
 	cfg := DefaultConfig()
-	if _, err := store.CreateVersion(ctx, time.Date(2026, 12, 1, 0, 0, 0, 0, Panama), cfg, "seed"); err != nil {
+	seededAt := time.Date(2026, 12, 1, 12, 0, 0, 0, Panama)
+	if _, err := store.CreateVersion(ctx, time.Date(2026, 12, 1, 0, 0, 0, 0, Panama), cfg, "seed", seededAt); err != nil {
 		t.Fatal(err)
 	}
 	routes := &countingRoute{factor: "1.3"}
@@ -81,7 +82,7 @@ func TestQuoteExamplesCacheAndVersion(t *testing.T) {
 	}
 
 	routes.factor = "1.5"
-	if _, err := store.CreateVersion(ctx, now, cfg, actor.UsuarioID); err != nil {
+	if _, err := store.CreateVersion(ctx, now, cfg, actor.UsuarioID, now); err != nil {
 		t.Fatal(err)
 	}
 	bumped, err := svc.Cotizar(ctx, actor, Solicitud{Origen: casco, Destino: obarrio, Tamano: "sobre"})
@@ -125,6 +126,62 @@ func TestMockFactorDoesNotChargeUntilOnePointFive(t *testing.T) {
 			t.Fatalf("1.5 leg = %+v", leg)
 		}
 	}
+}
+
+func TestScheduledVersionExpiryAndBadID(t *testing.T) {
+	ctx := context.Background()
+	store := &Memory{}
+	cfg := DefaultConfig()
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, Panama)
+	recorded := time.Date(2026, 12, 15, 14, 0, 0, 0, Panama)
+	if _, err := store.CreateVersion(ctx, start, cfg, "seed", start); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Date(2026, 12, 16, 0, 0, 0, 0, Panama)
+	created, err := store.CreateVersion(ctx, future, cfg, "admin", recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !created.CreadaEn.Equal(recorded) || created.CreadaEn.Equal(created.VigenteDesde) {
+		t.Fatalf("creada_en = %s desde = %s", created.CreadaEn, created.VigenteDesde)
+	}
+	if _, err := store.CreateVersion(ctx, start, cfg, "admin", recorded); err == nil {
+		t.Fatal("a start that is not after the open version should fail")
+	}
+
+	clock := time.Date(2026, 12, 15, 14, 2, 0, 0, Panama)
+	svc := NewService(store, &countingRoute{factor: "1.3"}, func() time.Time { return clock }, 30*time.Minute)
+	actor := Actor{UsuarioID: "a1000002-0000-4000-8000-000000000002", Rol: "persona"}
+	obarrio := Direccion{Direccion: "Calle 50, Obarrio", Lat: 8.9824, Lng: -79.5196}
+	casco := Direccion{Direccion: "Casco Antiguo", Lat: 8.9521, Lng: -79.5347}
+	quote, err := svc.Cotizar(ctx, actor, Solicitud{
+		Origen: obarrio, Destino: casco, Tamano: "mediano", ValorDeclarado: "80.00", QuiereSeguro: true,
+	})
+	if err != nil || quote.TarifaVersion != 1 || quote.MontoTotal != "8.25" {
+		t.Fatalf("future version changed the price: %+v %v", quote, err)
+	}
+	seen, err := svc.Ver(ctx, actor, quote.ID)
+	if err != nil || seen.Estado != "vigente" {
+		t.Fatalf("fresh quote = %+v %v", seen, err)
+	}
+	clock = quoteExpiry(t, quote.VenceEn).Add(time.Minute)
+	seen, err = svc.Ver(ctx, actor, quote.ID)
+	if err != nil || seen.Estado != "vencida" {
+		t.Fatalf("expired quote = %+v %v", seen, err)
+	}
+	var missing *Error
+	if _, err := svc.Ver(ctx, actor, "no-es-uuid"); !errors.As(err, &missing) || missing.Status != 404 || missing.Code != "NO_ENCONTRADO" {
+		t.Fatalf("bad id = %v", err)
+	}
+}
+
+func quoteExpiry(t *testing.T, raw string) time.Time {
+	t.Helper()
+	parsed, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
 }
 
 type countingRoute struct {

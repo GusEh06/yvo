@@ -34,16 +34,17 @@ func (Store) db(ctx context.Context) (*sql.DB, error) {
 	return query.DB()
 }
 
-// Vigente returns the open tariff version.
-func (s Store) Vigente(ctx context.Context) (tariff.Version, error) {
+// Vigente returns the version in force at now.
+func (s Store) Vigente(ctx context.Context, now time.Time) (tariff.Version, error) {
 	db, err := s.db(ctx)
 	if err != nil {
 		return tariff.Version{}, err
 	}
 	row := db.QueryRowContext(ctx, `
 		SELECT id, version, vigente_desde, vigente_hasta, configuracion, creada_por, creada_en
-		FROM tarifas WHERE vigente_hasta IS NULL
-		ORDER BY version DESC LIMIT 1`)
+		FROM tarifas
+		WHERE vigente_desde <= $1 AND (vigente_hasta IS NULL OR vigente_hasta > $1)
+		ORDER BY version DESC LIMIT 1`, now)
 	return scanVersion(row)
 }
 
@@ -81,8 +82,8 @@ func (s Store) ListVersions(ctx context.Context, page, perPage int) ([]tariff.Ve
 	return out, total, nil
 }
 
-// CreateVersion closes the open version and inserts the next number.
-func (s Store) CreateVersion(ctx context.Context, desde time.Time, cfg tariff.Config, creadaPor string) (tariff.Version, error) {
+// CreateVersion closes the open version at desde and inserts the next number.
+func (s Store) CreateVersion(ctx context.Context, desde time.Time, cfg tariff.Config, creadaPor string, creadaEn time.Time) (tariff.Version, error) {
 	db, err := s.db(ctx)
 	if err != nil {
 		return tariff.Version{}, err
@@ -99,9 +100,13 @@ func (s Store) CreateVersion(ctx context.Context, desde time.Time, cfg tariff.Co
 
 	var currentID string
 	var current int
-	err = tx.QueryRowContext(ctx, `SELECT id, version FROM tarifas WHERE vigente_hasta IS NULL ORDER BY version DESC LIMIT 1 FOR UPDATE`).Scan(&currentID, &current)
+	var currentDesde time.Time
+	err = tx.QueryRowContext(ctx, `SELECT id, version, vigente_desde FROM tarifas WHERE vigente_hasta IS NULL ORDER BY version DESC LIMIT 1 FOR UPDATE`).Scan(&currentID, &current, &currentDesde)
 	next := 1
 	if err == nil {
+		if !desde.After(currentDesde) {
+			return tariff.Version{}, tariff.VigenteDesdeError()
+		}
 		if _, err = tx.ExecContext(ctx, `UPDATE tarifas SET vigente_hasta = $1 WHERE id = $2`, desde, currentID); err != nil {
 			return tariff.Version{}, err
 		}
@@ -113,7 +118,7 @@ func (s Store) CreateVersion(ctx context.Context, desde time.Time, cfg tariff.Co
 	by := creadaPor
 	if _, err = tx.ExecContext(ctx, `
 		INSERT INTO tarifas (id, version, vigente_desde, configuracion, creada_por, creada_en)
-		VALUES ($1, $2, $3, $4::jsonb, $5, $6)`, id, next, desde, string(payload), by, desde); err != nil {
+		VALUES ($1, $2, $3, $4::jsonb, $5, $6)`, id, next, desde, string(payload), by, creadaEn); err != nil {
 		return tariff.Version{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -232,6 +237,9 @@ func (s Store) SaveQuote(ctx context.Context, quote tariff.QuoteRecord) error {
 
 // FindQuote loads one quote.
 func (s Store) FindQuote(ctx context.Context, id string) (tariff.QuoteRecord, bool, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return tariff.QuoteRecord{}, false, nil
+	}
 	db, err := s.db(ctx)
 	if err != nil {
 		return tariff.QuoteRecord{}, false, err

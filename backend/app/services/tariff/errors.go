@@ -40,12 +40,23 @@ func errField(field, message string) *Error {
 	}
 }
 
+func errVigenteDesde() *Error {
+	return errField("vigente_desde", "La vigencia tiene que empezar después de la versión abierta.")
+}
+
+// VigenteDesdeError rejects a new version that does not start after the open one.
+func VigenteDesdeError() *Error { return errVigenteDesde() }
+
 // CoverageError is the 422 body for a pair outside the rings.
 func CoverageError(kmRecta, kmMax, originCell, destCell string) *Error {
+	message := "Esa ruta se pasa de 15 km en línea recta. Por ahora no la cubrimos."
+	if kmMax != "15.000" {
+		message = "Esa ruta se pasa de " + kmMax + " km en línea recta. Por ahora no la cubrimos."
+	}
 	return &Error{
 		Status:  422,
 		Code:    "FUERA_DE_COBERTURA",
-		Message: "Esa ruta se pasa de 15 km en línea recta. Por ahora no la cubrimos.",
+		Message: message,
 		Details: map[string]string{
 			"km_recta":   kmRecta,
 			"km_max":     kmMax,

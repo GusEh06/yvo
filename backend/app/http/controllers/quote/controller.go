@@ -213,7 +213,7 @@ func (c *Controller) CreateVersion(ctx contractshttp.Context) contractshttp.Resp
 		if err != nil {
 			return 0, nil, err
 		}
-		created, err := store.CreateVersion(ctx, desde, body.Configuracion, actor.UsuarioID)
+		created, err := store.CreateVersion(ctx, desde, body.Configuracion, actor.UsuarioID, c.now())
 		if err != nil {
 			return 0, nil, err
 		}
@@ -288,7 +288,7 @@ func (c *Controller) openVersion(ctx contractshttp.Context) (tariff.Version, err
 	if err != nil {
 		return tariff.Version{}, err
 	}
-	version, err := store.Vigente(ctx)
+	version, err := store.Vigente(ctx, c.now())
 	if err != nil {
 		if errors.Is(err, tariff.ErrNoTariff) {
 			return tariff.Version{}, &tariff.Error{Status: 503, Code: "PROVEEDOR_NO_DISPONIBLE", Message: "No hay una tarifa vigente."}

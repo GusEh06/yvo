@@ -3,6 +3,7 @@ package feature
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/GusEh06/yvo/backend/app/facades"
+	"github.com/GusEh06/yvo/backend/app/services/tariff"
 	"github.com/GusEh06/yvo/backend/tests"
 )
 
@@ -130,6 +132,45 @@ func (s *TariffHTTPSuite) TestPublicConfigAndQuoteContract() {
 	currentBody, err := current.Json()
 	s.Require().NoError(err)
 	s.Equal(float64(1), currentBody["datos"].(map[string]any)["version"])
+}
+
+func (s *TariffHTTPSuite) TestAdminScheduleDoesNotChangeTodayAndBadIDIs404() {
+	persona := s.token("persona", nil)
+	missing, err := s.Http(s.T()).WithToken(persona).Get("/api/v1/cotizaciones/no-es-uuid")
+	s.Require().NoError(err)
+	missing.AssertNotFound()
+	missingBody, err := missing.Json()
+	s.Require().NoError(err)
+	s.Equal("NO_ENCONTRADO", missingBody["error"].(map[string]any)["codigo"])
+
+	payload, err := json.Marshal(map[string]any{
+		"vigente_desde": "2026-12-16T00:00:00-05:00",
+		"configuracion": tariff.DefaultConfig(),
+	})
+	s.Require().NoError(err)
+
+	soporte := s.token("soporte", nil)
+	denied, err := s.Http(s.T()).WithToken(soporte).Post("/api/v1/admin/tarifas", bytes.NewReader(payload))
+	s.Require().NoError(err)
+	denied.AssertForbidden()
+
+	admin := s.token("admin", nil)
+	created, err := s.Http(s.T()).WithToken(admin).Post("/api/v1/admin/tarifas", bytes.NewReader(payload))
+	s.Require().NoError(err)
+	created.AssertCreated()
+	createdBody, err := created.Json()
+	s.Require().NoError(err)
+	datos := createdBody["datos"].(map[string]any)
+	s.Equal(float64(2), datos["version"])
+	s.NotEqual(datos["vigente_desde"], datos["creada_en"])
+
+	quoted, err := s.Http(s.T()).WithToken(persona).Post("/api/v1/cotizaciones", bytes.NewBufferString(obarrioBody))
+	s.Require().NoError(err)
+	quoted.AssertCreated()
+	quotedBody, err := quoted.Json()
+	s.Require().NoError(err)
+	s.Equal(float64(1), quotedBody["datos"].(map[string]any)["tarifa_version"])
+	s.Equal("8.25", quotedBody["datos"].(map[string]any)["monto_total"])
 }
 
 func (s *TariffHTTPSuite) token(rol string, sucursales []string) string {

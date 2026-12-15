@@ -16,16 +16,24 @@ type Memory struct {
 	idem     []Idempotency
 }
 
-// Vigente returns the open version.
-func (m *Memory) Vigente(context.Context) (Version, error) {
+// Vigente returns the version in force at now: vigente_desde has arrived and
+// vigente_hasta has not. A version scheduled for later does not apply yet.
+func (m *Memory) Vigente(_ context.Context, now time.Time) (Version, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	best := -1
 	for i := range m.versions {
-		if m.versions[i].VigenteHasta == nil {
-			return cloneVersion(m.versions[i]), nil
+		if !inForce(m.versions[i], now) {
+			continue
+		}
+		if best < 0 || m.versions[i].Version > m.versions[best].Version {
+			best = i
 		}
 	}
-	return Version{}, ErrNoTariff
+	if best < 0 {
+		return Version{}, ErrNoTariff
+	}
+	return cloneVersion(m.versions[best]), nil
 }
 
 // ListVersions returns versions, newest first.
@@ -50,19 +58,28 @@ func (m *Memory) ListVersions(_ context.Context, page, perPage int) ([]Version, 
 	return out, total, nil
 }
 
-// CreateVersion closes the open row and inserts the next version number.
-func (m *Memory) CreateVersion(_ context.Context, desde time.Time, cfg Config, creadaPor string) (Version, error) {
+// CreateVersion closes the open row at desde and inserts the next number.
+// desde must be strictly after the open version's vigente_desde. creadaEn is
+// the wall clock of the insert, not desde.
+func (m *Memory) CreateVersion(_ context.Context, desde time.Time, cfg Config, creadaPor string, creadaEn time.Time) (Version, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	next := 1
+	open := -1
 	for i := range m.versions {
 		if m.versions[i].Version >= next {
 			next = m.versions[i].Version + 1
 		}
 		if m.versions[i].VigenteHasta == nil {
-			closed := desde
-			m.versions[i].VigenteHasta = &closed
+			open = i
 		}
+	}
+	if open >= 0 {
+		if !desde.After(m.versions[open].VigenteDesde) {
+			return Version{}, errVigenteDesde()
+		}
+		closed := desde
+		m.versions[open].VigenteHasta = &closed
 	}
 	by := creadaPor
 	row := Version{
@@ -71,10 +88,20 @@ func (m *Memory) CreateVersion(_ context.Context, desde time.Time, cfg Config, c
 		VigenteDesde: desde,
 		Config:       cfg,
 		CreadaPor:    &by,
-		CreadaEn:     desde,
+		CreadaEn:     creadaEn,
 	}
 	m.versions = append(m.versions, row)
 	return cloneVersion(row), nil
+}
+
+func inForce(v Version, now time.Time) bool {
+	if v.VigenteDesde.After(now) {
+		return false
+	}
+	if v.VigenteHasta != nil && !v.VigenteHasta.After(now) {
+		return false
+	}
+	return true
 }
 
 // FindPair looks up a cached cell pair.

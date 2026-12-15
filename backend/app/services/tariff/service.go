@@ -165,6 +165,9 @@ func (s *Service) Cotizar(ctx context.Context, actor Actor, in Solicitud) (Cotiz
 
 // Ver returns a quote the actor is allowed to see. Others get a not-found error.
 func (s *Service) Ver(ctx context.Context, actor Actor, id string) (Cotizacion, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return Cotizacion{}, &Error{Status: 404, Code: "NO_ENCONTRADO", Message: "No encontramos esa cotización."}
+	}
 	rec, ok, err := s.store.FindQuote(ctx, id)
 	if err != nil {
 		return Cotizacion{}, err
@@ -172,7 +175,13 @@ func (s *Service) Ver(ctx context.Context, actor Actor, id string) (Cotizacion, 
 	if !ok || !canSeeQuote(actor, rec) {
 		return Cotizacion{}, &Error{Status: 404, Code: "NO_ENCONTRADO", Message: "No encontramos esa cotización."}
 	}
-	return rec.Cotizacion, nil
+	quote := rec.Cotizacion
+	if quote.Estado == "vigente" {
+		if vence, err := time.Parse(time.RFC3339, quote.VenceEn); err == nil && s.now().After(vence) {
+			quote.Estado = "vencida"
+		}
+	}
+	return quote, nil
 }
 
 // Ruta returns the cached polyline. It does not charge.
@@ -211,7 +220,7 @@ func (s *Service) Ruta(ctx context.Context, actor Actor, origin, destination Lat
 }
 
 func (s *Service) active(ctx context.Context) (Version, Pricing, error) {
-	version, err := s.store.Vigente(ctx)
+	version, err := s.store.Vigente(ctx, s.now())
 	if err != nil {
 		return Version{}, Pricing{}, &Error{Status: 503, Code: "PROVEEDOR_NO_DISPONIBLE", Message: "No hay una tarifa vigente."}
 	}
@@ -278,6 +287,7 @@ func authorizeQuote(actor Actor, sucursalID *string) error {
 	if actor.Rol == "persona" && sucursalID != nil && strings.TrimSpace(*sucursalID) != "" {
 		return errField("sucursal_id", "Una persona no manda sucursal.")
 	}
+	// TODO(#7): cuando exista negocios, rechazar un sucursal_id que no sea de este negocio.
 	if actor.Rol == "sucursal" {
 		if sucursalID == nil || strings.TrimSpace(*sucursalID) == "" {
 			return errField("sucursal_id", "Elige la sucursal.")

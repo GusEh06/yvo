@@ -55,9 +55,9 @@ type Idempotency struct {
 
 // Store persists versions, cell pairs and quotes.
 type Store interface {
-	Vigente(ctx context.Context) (Version, error)
+	Vigente(ctx context.Context, now time.Time) (Version, error)
 	ListVersions(ctx context.Context, page, perPage int) ([]Version, int, error)
-	CreateVersion(ctx context.Context, desde time.Time, cfg Config, creadaPor string) (Version, error)
+	CreateVersion(ctx context.Context, desde time.Time, cfg Config, creadaPor string, creadaEn time.Time) (Version, error)
 	FindPair(ctx context.Context, tarifaID, originCell, destCell string) (CellPair, bool, error)
 	SavePair(ctx context.Context, pair CellPair) (CellPair, error)
 	SaveQuote(ctx context.Context, quote QuoteRecord) error

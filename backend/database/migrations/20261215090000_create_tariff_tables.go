@@ -62,6 +62,7 @@ func (r *M20261215090000CreateTariffTables) Up() error {
 			table.Jsonb("ruta")
 			table.TimestampTz("calculado_en")
 			table.Unique("tarifa_id", "h3_origen", "h3_destino")
+			table.Foreign("tarifa_id").References("id").On("tarifas").RestrictOnDelete()
 		}); err != nil {
 			return err
 		}
@@ -98,6 +99,8 @@ func (r *M20261215090000CreateTariffTables) Up() error {
 			table.TimestampTz("creado_en")
 			table.Index("usuario_id")
 			table.Index("estado")
+			table.Foreign("tarifa_id").References("id").On("tarifas").RestrictOnDelete()
+			table.Foreign("par_celda_id").References("id").On("pares_celda").RestrictOnDelete()
 		}); err != nil {
 			return err
 		}
