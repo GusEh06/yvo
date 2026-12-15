@@ -51,8 +51,8 @@ Yvo usa estas APIs de Google:
 | --- | --- | --- |
 | Maps JavaScript API | web | Mapa con estilo de marca (Map ID) |
 | Maps SDK for Android / Maps SDK for iOS | móvil (react-native-maps) | Mapa en la app |
-| **Routes API** (`computeRoutes`) | backend | Distancia real de la ruta para el recargo por desvío de la tarifa |
-| Geocoding API | backend o web | Convertir direcciones en coordenadas |
+| **Routes API** (`computeRoutes`) | backend, `POST /api/v1/geo/ruta` | Distancia real de la ruta para el recargo por desvío de la tarifa. Solo metros, sin tráfico |
+| Geocoding API | backend, `POST /api/v1/geo/geocodificar` | Convertir direcciones en coordenadas con `GOOGLE_MAPS_SERVER_KEY` |
 | Places API (New) | web y móvil | Autocompletar direcciones |
 
 > **Importante:** la **Directions API** (la antigua) pasó a estado *Legacy* el 1 de marzo de 2025 y **no se puede activar en proyectos nuevos**. Para la ruta usa **Routes API**. Lo mismo con Places: usa **Places API (New)**, no la legacy. Fuente: <https://developers.google.com/maps/legacy>.
@@ -122,9 +122,9 @@ Los mapas con Map ID cuentan contra el SKU *Dynamic Maps*. Esos usos entran en e
 ### 1.4 Probar sin la clave real
 
 Pon `MAPS_PROVIDER=mock` en `backend/.env` (es el valor por defecto de la plantilla).
-- **Distancia de ruta simulada:** el backend usa la distancia en línea recta (haversine) multiplicada por `MAPS_MOCK_DETOUR_FACTOR` (por defecto `1.3`). Con 1.3 nunca se activa el recargo por desvío (que exige ruta > 1.4 × línea recta); para probar ese recargo cambia el factor a `1.5` en un test.
-- **Direcciones simuladas:** el geocodificador devuelve coordenadas fijas de una lista de lugares de Ciudad de Panamá, así que la misma dirección siempre da el mismo precio.
-- **Mapa en web y móvil:** con `VITE_GOOGLE_MAPS_API_KEY` o `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` vacíos, la app muestra un marcador de posición estático (lienzo con la ruta dibujada como línea recta), no un mapa de Google.
+- **Distancia de ruta simulada:** `POST /api/v1/geo/ruta`. Un par nuevo usa la recta (haversine) por `MAPS_MOCK_DETOUR_FACTOR` (por defecto `1.3`). Con 1.3 el exceso es 0: el recargo pide más de 1.4 veces la recta. La excepción es el par de demo Obarrio → Casco Antiguo, que usa la polilínea guardada de 6.076 km. Para probar el recargo en un par cualquiera, un test puede subir el factor a `1.5`.
+- **Direcciones simuladas:** `POST /api/v1/geo/geocodificar` solo resuelve las consultas de `docs/mocks/geo-ejemplos.json` (Calle 50 en Obarrio, Casco Antiguo, Vía España y Tocumen). Cualquier otra responde `503` `PROVEEDOR_NO_DISPONIBLE`.
+- **Mapa en web y móvil:** con `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAPS_MAP_ID` o las `EXPO_PUBLIC_` del mismo nombre vacías, el cliente dibuja la polilínea de ejemplo, no un mapa de Google. `GET /api/v1/config/publica` responde `mapa.proveedor=mock` y `map_id` null.
 - Las tarifas, los anillos H3 y el simulador de repartidor funcionan igual en mock.
 
 Con clave real: `MAPS_PROVIDER=google` y verifica con:
@@ -181,10 +181,12 @@ Lista completa: <https://docs.stripe.com/testing>.
 ### 2.4 Probar sin la clave real
 
 Con `PAYMENTS_PROVIDER=mock` (valor por defecto):
-- El backend **no llama a Stripe**: crea un pago simulado que siempre sale **aprobado** y marca el envío como pagado, como si el webhook hubiera llegado.
-- Para simular un rechazo en pruebas, usa el monto o la tarjeta de prueba que defina el test (por ejemplo, una tarjeta simulada que termina en `0002`).
+- El backend **no llama a Stripe**. Confirmar un envío `por_envio` deja el pago en `pagado` y el envío en `confirmado`.
+- `POST /api/v1/webhooks/stripe` y `POST /api/v1/pagos/intencion` responden `404` en este modo.
 - Web y móvil, sin `pk_test_`, muestran un formulario de tarjeta simulado (no hay Stripe.js real) y el flujo sigue hasta "pagado".
 - El seguro ficticio y la tarifa se calculan igual; solo cambia quién cobra.
+
+Con `PAYMENTS_PROVIDER=stripe`, confirmar sin un pago ya respondido deja el envío en `cotizado` y responde `402` `PAGO_REQUERIDO`. El evento `payment_intent.succeeded` en `POST /api/v1/webhooks/stripe` pasa el pago a `pagado`. La firma usa `STRIPE_WEBHOOK_SECRET`.
 
 ---
 
@@ -229,18 +231,18 @@ Con `EMAIL_PROVIDER=log` (valor por defecto) el backend **no envía nada**: impr
 
 ### 4.1 Enlace de seguimiento por WhatsApp (sin API)
 
-No hay clave ni cuenta. El botón "Compartir por WhatsApp" abre un enlace como:
+No hay clave ni cuenta. El enlace que se comparte es `{URL_PUBLICA}/r/{token}`. En local `URL_PUBLICA` es `http://localhost:5173` (está en `backend/.env.example`). El botón abre:
 
 ```text
-https://wa.me/?text=<mensaje codificado con el enlace de seguimiento>
+https://wa.me/?text=<mensaje codificado con ese enlace>
 ```
 
-(El texto va con `encodeURIComponent`.) Solo se prueba abriendo el enlace en un navegador o celular con WhatsApp.
+(El texto va con `encodeURIComponent`.) Solo se prueba abriendo el enlace en un navegador o celular con WhatsApp. La API pública del mismo seguimiento es `GET /api/v1/rastreo/{token}`.
 
 ### 4.2 Enlace profundo (deep link) a la app
 
-1. **Sin dominio (ya funciona):** el esquema propio de Expo, por ejemplo `yvo://tracking/<id>`, definido en la clave `scheme` de `app.config`. La web intenta abrir `yvo://...` y, si la app no está instalada, se queda en la página web de seguimiento.
-2. **Con dominio (opcional, mejora):** *universal links* (iOS) y *App Links* (Android) requieren un dominio propio, un archivo `apple-app-site-association` y `assetlinks.json` publicados en `https://tu-dominio.com/.well-known/`. Es trabajo posterior a la entrega.
+1. **Sin dominio (ya funciona):** el esquema es `yvo://rastreo/{token}`, definido en la clave `scheme` de `app.config`. La página web es `{URL_PUBLICA}/r/{token}`. Si la app no está instalada, el usuario se queda en esa página.
+2. **Con dominio (opcional):** *universal links* (iOS) y *App Links* (Android) publican `apple-app-site-association` y `assetlinks.json`. `specs/api.md` solo reserva esas URLs hasta que exista el dominio.
 
 ### 4.3 Expo / EAS
 
@@ -278,4 +280,4 @@ https://wa.me/?text=<mensaje codificado con el enlace de seguimiento>
 
 ## Nota para quienes implementan
 
-Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía, y viven en `backend/.env.example`. El scaffold de Goravel en `main` (`backend/config/*.go`) ya lee `APP_KEY`, `JWT_SECRET`, `DB_*` y `MAIL_*` (SMTP: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`). No define otros nombres para Maps, Stripe ni Resend. `specs/api.md` usa los mismos: `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `GOOGLE_MAPS_SERVER_KEY`, `MAPS_MOCK_DETOUR_FACTOR`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `VITE_USE_MOCKS` y `EXPO_PUBLIC_USE_MOCKS`, y el webhook `POST /api/v1/webhooks/stripe`. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
+Los nombres de las variables y los valores `mock` / `log` son el contrato de configuración que usa esta guía, y viven en `backend/.env.example`. El scaffold de Goravel en `main` (`backend/config/*.go`) ya lee `APP_KEY`, `JWT_SECRET`, `DB_*` y `MAIL_*` (SMTP: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`). No define otros nombres para Maps, Stripe ni Resend. `specs/api.md` usa los mismos: `MAPS_PROVIDER`, `PAYMENTS_PROVIDER`, `EMAIL_PROVIDER`, `GOOGLE_MAPS_SERVER_KEY`, `MAPS_MOCK_DETOUR_FACTOR`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `URL_PUBLICA`, `VITE_USE_MOCKS` y `EXPO_PUBLIC_USE_MOCKS`. El webhook es `POST /api/v1/webhooks/stripe`. El seguimiento público es `{URL_PUBLICA}/r/{token}`, la app `yvo://rastreo/{token}` y la API `GET /api/v1/rastreo/{token}`. Las implementaciones viven en los issues del backend (tarifa, envíos, Stripe, Resend) y en el cliente API con mocks de web y móvil. Si un scaffold elige otro nombre (por ejemplo, otro interruptor de mocks en web o móvil), actualicen esta guía y los `.env.example` en el mismo PR.
