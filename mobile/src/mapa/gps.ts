@@ -68,7 +68,7 @@ export function useUbicacionRepartidor(
       if (!debePublicar(ultimo, ahora)) return;
       ultimo = ahora;
       ultima = lectura;
-      void cliente.enviarPosicion({ envioId, ...lectura });
+      void cliente.enviarPosicion({ envioId, ...lectura }).catch(() => undefined);
     };
 
     void (async () => {

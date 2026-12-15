@@ -1,4 +1,5 @@
 import type { ClienteYvo } from './contrato';
+import { almacenSeguro } from './almacen';
 import { crearHttp } from './http';
 import { crearMock } from './mock';
 
@@ -12,10 +13,14 @@ export function usarMocks(): boolean {
   return valor !== 'false' && valor !== '0' && valor !== 'no';
 }
 
-function crearCliente(): ClienteYvo {
-  if (usarMocks()) return crearMock();
-  const base = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-  return crearHttp(base);
+/** Con mocks lee docs/mocks. Sin ellos llama a EXPO_PUBLIC_API_URL y guarda la sesión en el almacén seguro. */
+export function crearCliente(conMocks = usarMocks()): ClienteYvo {
+  if (conMocks) return crearMock();
+  return crearHttp(urlDelApi(), { almacen: almacenSeguro() });
+}
+
+export function urlDelApi(): string {
+  return (process.env.EXPO_PUBLIC_API_URL?.trim() || 'http://localhost:3000').replace(/\/$/, '');
 }
 
 export const cliente = crearCliente();

@@ -1,18 +1,19 @@
 import { EstadoCargando, EstadoError } from '@/componentes/Estados';
 import { Mapa } from '@/componentes/Mapa';
 import { Marca } from '@/componentes/Marca';
-import { useSeguimiento } from '@/datos';
+import { useSeguimiento, usarMocks } from '@/datos';
+import { Boton } from '@/componentes/Boton';
 import { fraseEstado } from '@/lib/envio';
 import { formatoDistancia, indiceCercano, metrosDesde } from '@/mapa/geometria';
 import { puntosDe } from '@/mapa/ruta';
 import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function Seguimiento() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, pin } = useLocalSearchParams<{ id: string; pin?: string }>();
   const { datos, estado, error, recargar } = useSeguimiento(id);
   const insets = useSafeAreaInsets();
 
@@ -60,6 +61,12 @@ export default function Seguimiento() {
         <Marca tamano={28} />
       </View>
       <View style={[estilos.hoja, { paddingBottom: Math.max(insets.bottom, espacio.lg) }]}>
+        {pin ? (
+          <View style={estilos.pin}>
+            <Text style={tipo.secundario}>PIN de entrega. Díselo solo a quien recibe, no vuelve a mostrarse.</Text>
+            <Text style={estilos.pinNumero}>{pin}</Text>
+          </View>
+        ) : null}
         <Text style={tipo.seccion}>{frase}</Text>
         <Text style={tipo.cuerpo}>{envio.destino.direccion}</Text>
         <Text style={tipo.secundario}>
@@ -70,6 +77,13 @@ export default function Seguimiento() {
           <Text style={tipo.secundario}>
             {repartidor.nombre} · {repartidor.vehiculo}
           </Text>
+        ) : null}
+        {!usarMocks() && (envio.estado === 'confirmado' || envio.estado === 'asignado') ? (
+          <Boton
+            etiqueta="Simular el recorrido"
+            variante="secundario"
+            onPress={() => router.push({ pathname: '/simulador', params: { envio: envio.id } })}
+          />
         ) : null}
       </View>
     </View>
@@ -96,4 +110,6 @@ const estilos = StyleSheet.create({
     gap: espacio.sm,
   },
   falta: { ...tipo.cuerpoFuerte, color: colores.jadeTexto },
+  pin: { gap: espacio.xs, paddingBottom: espacio.sm },
+  pinNumero: { ...tipo.titulo, letterSpacing: 6, color: colores.berenjena },
 });

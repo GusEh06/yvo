@@ -1,10 +1,11 @@
 export { cliente, usarMocks } from './instancia';
-export { useEnvio, useEnvios, useSeguimiento, useSesion } from './hooks';
+export { useEnvio, useEnvios, useRastreo, useSeguimiento, useSesion } from './hooks';
 export { accionSiguiente, PREFIJO_API } from './maquina';
 export type { AccionEnvio } from './maquina';
 export type { ClienteYvo } from './contrato';
 export { enviosDeMocks } from './fixtures';
 export { ErrorYvo } from './tipos';
+export type { EventoVivo } from './ws';
 export type {
   Cotizacion,
   Direccion,

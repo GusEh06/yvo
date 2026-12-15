@@ -2,7 +2,7 @@ import { cliente } from './instancia';
 
 import { useCallback, useEffect, useState } from 'react';
 
-import type { Envio, EstadoCarga, Seguimiento, Sesion } from './tipos';
+import type { Envio, EstadoCarga, RastreoPublico, Seguimiento, Sesion, Ubicacion } from './tipos';
 
 export function useSesion() {
   const [sesion, setSesion] = useState<Sesion | null>(cliente.sesionActual());
@@ -167,11 +167,77 @@ export function useSeguimiento(id: string | undefined) {
         })
         .catch(() => undefined);
     });
+    // Con el API real, el socket del envío avisa de cada cambio y de cada punto nuevo.
+    const cerrarCanal = id ? cliente.abrirCanal(id) : () => undefined;
+    return () => {
+      vivo = false;
+      cerrarCanal();
+      dejar();
+    };
+  }, [id]);
+
+  return { datos, estado, error, recargar: cargar };
+}
+
+/** Seguimiento público por el token del enlace `yvo://rastreo/{token}`, sin sesión. */
+export function useRastreo(token: string | undefined) {
+  const [datos, setDatos] = useState<RastreoPublico | null>(null);
+  const [estado, setEstado] = useState<EstadoCarga>('cargando');
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    if (!token) {
+      setEstado('error');
+      setError('Falta el enlace del envío.');
+      return;
+    }
+    setEstado((previo) => (previo === 'listo' ? previo : 'cargando'));
+    try {
+      setDatos(await cliente.rastreo(token));
+      setEstado('listo');
+      setError(null);
+    } catch (causa) {
+      setError(causa instanceof Error ? causa.message : 'No se pudo abrir el enlace.');
+      setEstado('error');
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        const siguiente = await cliente.rastreo(token);
+        if (!vivo) return;
+        setDatos(siguiente);
+        setEstado('listo');
+      } catch (causa) {
+        if (!vivo) return;
+        setError(causa instanceof Error ? causa.message : 'No se pudo abrir el enlace.');
+        setEstado('error');
+      }
+    })();
+    const dejar = cliente.escucharRastreo(token, (evento) => {
+      if (!vivo) return;
+      if (evento.tipo === 'envio.ubicacion' && evento.datos) {
+        const punto = evento.datos as Ubicacion;
+        setDatos((previo) => (previo ? { ...previo, ubicacion_actual: punto } : previo));
+        return;
+      }
+      if (evento.tipo === 'envio.estado' || evento.tipo === 'envio.timeline' || evento.tipo === 'conexion.recuperada') {
+        void cliente
+          .rastreo(token)
+          .then((siguiente) => {
+            if (vivo) setDatos(siguiente);
+          })
+          .catch(() => undefined);
+      }
+    });
     return () => {
       vivo = false;
       dejar();
     };
-  }, [id]);
+  }, [token]);
 
   return { datos, estado, error, recargar: cargar };
 }

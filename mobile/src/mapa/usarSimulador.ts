@@ -45,6 +45,7 @@ export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
   const paso = useRef(0);
   const [indice, setIndice] = useState(0);
   const [terminado, setTerminado] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
   const [visto, setVisto] = useState(activo);
   const total = rutaDemo.puntos.length;
 
@@ -53,11 +54,19 @@ export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
     if (activo) {
       setIndice(0);
       setTerminado(false);
+      setFallo(null);
     }
   }
 
   useEffect(() => {
     if (!activo) return;
+    // Con el API real el recorrido corre en el servidor: aquí solo se le pide que arranque.
+    if (!usarMocks()) {
+      void cliente
+        .iniciarSimulador(envioId)
+        .catch((causa) => setFallo(causa instanceof Error ? causa.message : 'No se pudo iniciar el simulador.'));
+      return;
+    }
     let vivo = true;
     paso.current = 0;
     const salto = saltoSimulador(rapido);
@@ -85,5 +94,5 @@ export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
     };
   }, [activo, envioId, rapido]);
 
-  return { indice, total, terminado };
+  return { indice, total, terminado, fallo };
 }
