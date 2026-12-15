@@ -225,7 +225,10 @@ func ValidarUbicacion(in UbicacionInput, now time.Time) (time.Time, error) {
 // Ubicar is POST /envios/{id}/ubicacion. The assigned courier sends points
 // while aceptado, recogido or en_camino. A point less than 4 s after the
 // previous one is not stored (guardada false, motivo demasiado_pronto, no
-// event). The first point while recogido moves the shipment to en_camino.
+// event). The gap is measured with the server clock against the reception
+// time of the last stored point (recibido_en), never with the client's
+// registrado_en, which only labels the point. The first point while recogido
+// moves the shipment to en_camino.
 func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, in UbicacionInput) (ResultadoUbicacion, error) {
 	at, err := ValidarUbicacion(in, s.envios.Ahora())
 	if err != nil {
@@ -239,10 +242,10 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			return nil, shipments.ErrTransicion(estado, estado)
 		}
 		var ultimo sql.NullTime
-		if err := tx.QueryRowContext(ctx, `SELECT max(registrado_en) FROM ubicaciones WHERE envio_id = $1`, cur.ID).Scan(&ultimo); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT max(recibido_en) FROM ubicaciones WHERE envio_id = $1`, cur.ID).Scan(&ultimo); err != nil {
 			return nil, err
 		}
-		if ultimo.Valid && at.Sub(ultimo.Time) < UbicacionIntervaloMin {
+		if ultimo.Valid && now.Sub(ultimo.Time) < UbicacionIntervaloMin {
 			res = ResultadoUbicacion{Guardada: false, Motivo: MotivoDemasiadoPronto}
 			return nil, nil
 		}
@@ -252,9 +255,9 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			RegistradoEn: tariff.FormatTime(at),
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			cur.ID, actor.UsuarioID, u.Lat, u.Lng, u.Rumbo, u.VelocidadKmh, u.PrecisionM, at); err != nil {
+			INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en, recibido_en)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			cur.ID, actor.UsuarioID, u.Lat, u.Lng, u.Rumbo, u.VelocidadKmh, u.PrecisionM, at, now); err != nil {
 			return nil, err
 		}
 		if err := moverRepartidor(ctx, tx, actor.UsuarioID, u.Lat, u.Lng, at); err != nil {

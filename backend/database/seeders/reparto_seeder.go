@@ -91,8 +91,8 @@ func SembrarReparto(ctx context.Context, db *sql.DB, hashed string, now time.Tim
 	}
 	punto := now.Add(-time.Minute)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en)
-		SELECT e.id, e.repartidor_id, $2, $3, 200.0, 28.0, 8.0, $4
+		INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en, recibido_en)
+		SELECT e.id, e.repartidor_id, $2, $3, 200.0, 28.0, 8.0, $4, $4
 		FROM envios e
 		WHERE e.id = $1 AND e.estado = 'en_camino' AND e.repartidor_id IS NOT NULL
 		AND NOT EXISTS (SELECT 1 FROM ubicaciones u WHERE u.envio_id = e.id)`,

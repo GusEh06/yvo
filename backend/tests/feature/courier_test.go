@@ -542,6 +542,8 @@ func (s *CourierSuite) TestRecogerIrYEntregar() {
 	s.Equal(false, envDatos(body)["guardada"])
 	s.Equal("demasiado_pronto", envDatos(body)["motivo"])
 	s.Equal("1", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = $1`, id))
+	// The gap is measured with the server clock: let 5 s go by.
+	s.envejecerUbicaciones(id, 5*time.Second)
 	// Near the door (Casco Antiguo 8.9521, -79.5347): fase cerca.
 	status, body = s.sh.call(http.MethodPost, "/api/v1/envios/"+id+"/ubicacion", jose, map[string]any{
 		"lat": 8.9530, "lng": -79.5350, "registrado_en": base.Add(5 * time.Second).Format(time.RFC3339),
@@ -769,7 +771,9 @@ func (s *CourierSuite) TestUbicacionReglas() {
 	s.Equal(true, envDatos(body)["guardada"])
 	s.Equal("aceptado", s.estado(id))
 
-	// Two points at once: the lock lets only one through.
+	// Two points at once: the lock lets only one through (the stored point
+	// is 10 s old by server time, so the first one in is stored).
+	s.envejecerUbicaciones(id, 10*time.Second)
 	svc := courier.New()
 	actor := s.sh.actor(envJose)
 	lat, lng := 8.96, -79.52
@@ -791,6 +795,74 @@ func (s *CourierSuite) TestUbicacionReglas() {
 	wg.Wait()
 	s.NotEqual(res[0].Guardada, res[1].Guardada)
 	s.Equal("2", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = $1`, id))
+}
+
+// envejecerUbicaciones moves the reception time of the stored points back, as
+// if that much server time had gone by.
+func (s *CourierSuite) envejecerUbicaciones(envioID string, d time.Duration) {
+	s.sh.exec(`UPDATE ubicaciones SET recibido_en = recibido_en - make_interval(secs => $2) WHERE envio_id = $1`, envioID, d.Seconds())
+}
+
+// reloj is a clock the tests move by hand.
+type reloj struct{ t time.Time }
+
+func (r *reloj) ahora() time.Time { return r.t }
+
+// The 4 s gap uses the server clock: a client that spoofs registrado_en to
+// look 10 s apart does not get around it.
+func (s *CourierSuite) TestUbicacionIntervaloConHoraDelServidor() {
+	id, _ := s.aceptado()
+	jose := s.sh.tok(envJose)
+	ruta := "/api/v1/envios/" + id + "/ubicacion"
+	ahora := time.Now()
+	status, body := s.sh.call(http.MethodPost, ruta, jose, map[string]any{"lat": 8.97, "lng": -79.53, "registrado_en": ahora.Format(time.RFC3339)})
+	s.Require().Equal(http.StatusOK, status, body)
+	s.Equal(true, envDatos(body)["guardada"])
+	// Right after, the client claims the point is 10 s newer.
+	status, body = s.sh.call(http.MethodPost, ruta, jose, map[string]any{"lat": 8.96, "lng": -79.52, "registrado_en": ahora.Add(10 * time.Second).Format(time.RFC3339)})
+	s.Require().Equal(http.StatusOK, status, body)
+	s.Equal(false, envDatos(body)["guardada"])
+	s.Equal("demasiado_pronto", envDatos(body)["motivo"])
+	s.Equal("1", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = $1`, id))
+	// A registrado_en too far in the future is still a 422.
+	status, body = s.sh.call(http.MethodPost, ruta, jose, map[string]any{"lat": 8.96, "lng": -79.52, "registrado_en": ahora.Add(time.Minute).Format(time.RFC3339)})
+	s.Equal(http.StatusUnprocessableEntity, status)
+	s.Contains(mustJSON(detalles(body)), "registrado_en")
+}
+
+// Same rule with an injected clock: spoofed registrado_en values (10 s apart,
+// or far in the past) never change the answer, only server time does.
+func (s *CourierSuite) TestUbicacionIntervaloConRelojInyectado() {
+	id, _ := s.aceptado()
+	clock := &reloj{t: time.Now()}
+	svc := courier.NewService(shipments.NewService(nil, clock.ahora), nil)
+	actor := s.sh.actor(envJose)
+	lat, lng := 8.97, -79.53
+	enviar := func(registrado time.Time) courier.ResultadoUbicacion {
+		en := registrado.Format(time.RFC3339)
+		r, err := svc.Ubicar(context.Background(), actor, id, courier.UbicacionInput{Lat: &lat, Lng: &lng, RegistradoEn: &en})
+		s.Require().NoError(err)
+		return r
+	}
+
+	s.True(enviar(clock.t).Guardada)
+	clock.t = clock.t.Add(1 * time.Second)
+	r := enviar(clock.t.Add(10 * time.Second))
+	s.False(r.Guardada)
+	s.Equal(courier.MotivoDemasiadoPronto, r.Motivo)
+	clock.t = clock.t.Add(2 * time.Second) // 3 s since the stored point
+	r = enviar(clock.t.Add(25 * time.Second))
+	s.False(r.Guardada)
+	s.Equal(courier.MotivoDemasiadoPronto, r.Motivo)
+
+	// Happy path: 4 s of server time, even if the client reports an old time.
+	clock.t = clock.t.Add(1 * time.Second)
+	r = enviar(clock.t.Add(-time.Hour))
+	s.True(r.Guardada)
+	s.Equal("2", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = $1`, id))
+	clock.t = clock.t.Add(4 * time.Second)
+	s.True(enviar(clock.t).Guardada)
+	s.Equal("3", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = $1`, id))
 }
 
 func (s *CourierSuite) TestDisponibilidadPerfilYLista() {
