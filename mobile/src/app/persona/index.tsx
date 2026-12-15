@@ -11,6 +11,7 @@ export default function InicioPersona() {
       frase={(n) => (n === 1 ? 'Tienes 1 envío activo.' : `Tienes ${n} envíos activos.`)}
       vacioTitulo="Todavía no mandas nada"
       vacioDetalle="Cuando crees un envío, vas a poder seguirlo desde aquí."
+      puedeCrear
     />
   );
 }

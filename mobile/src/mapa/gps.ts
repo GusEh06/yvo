@@ -44,6 +44,11 @@ export function debePublicar(ultimo: number, ahora: number, minimo = INTERVALO_M
   return ultimo === 0 || ahora - ultimo >= minimo;
 }
 
+/** El latido no reutiliza la hora de la lectura anterior. */
+export function lecturaDeLatido(ultima: Omit<EntradaUbicacion, 'envioId'>, ahora = new Date()) {
+  return { ...ultima, registrado_en: ahora.toISOString() };
+}
+
 export function useUbicacionRepartidor(
   envioId: string | undefined,
   estado: EstadoEnvio | undefined,
@@ -85,7 +90,7 @@ export function useUbicacionRepartidor(
     })();
 
     const latido = setInterval(() => {
-      if (ultima) publicar(ultima);
+      if (ultima) publicar(lecturaDeLatido(ultima));
     }, INTERVALO_MAX_MS);
 
     return () => {

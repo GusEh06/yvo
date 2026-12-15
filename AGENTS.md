@@ -1,48 +1,18 @@
 # Agentes de Yvo
 
-Gus es el director humano. Grok Bot supervisa el trabajo de los agentes y le reporta a Gus. Los agentes no mergean a `main`.
+Gus es el director humano del proyecto. Desde el 15 de diciembre de 2026 el desarrollo sigue **en local**, en su PC, con su suite de agentes de **Orca** (o el agente que él elija). El equipo anterior de bots (Asistech, Asiscode 1–3, AsisQA) quedó en pausa; su trabajo sigue en el historial y en los trailers de sus commits.
 
-| Quién | Hace | Trailer del commit | Toca |
-| --- | --- | --- | --- |
-| Gus | Decide, aprueba y mergea | Ninguno | Lo que él quiera, en ramas `human/...` |
-| Grok Bot | Supervisa y le reporta a Gus | `Agent: grok-bot` | No escribe producto salvo que Gus lo pida |
-| Asistech | Issues, backlog, specs y docs | `Agent: asistech-pm` | `specs/`, `docs/`, `AGENTS.md`, `.cursor/skills/`, `.github/`, `README.md`, `CHANGELOG.md`, `branding/` |
-| Asiscode 1 | Backend y API | `Agent: asiscode-1` | `backend/` |
-| Asiscode 2 | Web | `Agent: asiscode-2` | `web/` |
-| Asiscode 3 | Móvil y simulador en la app | `Agent: asiscode-3` | `mobile/` |
-| AsisQA | Pruebas, CI y revisión de PRs | `Agent: asisqa` | `.github/workflows/` y las pruebas que acuerde. No reescribe features |
+**Regla dura: nada de agentes en la nube ni de uso On-demand.** Todo se corre en la máquina local con `git` y `gh`.
 
-El simulador de la ruta corre en el backend (Asiscode 1). La pantalla que lo dispara y el mapa son de Asiscode 3.
+## Lee esto primero
 
-## Ramas
-
-- Agente: `agent/<rol>/<issue>-<slug>`. Roles: `pm`, `backend`, `web`, `mobile`, `qa`. Ejemplo: `agent/backend/8-motor-tarifa-h3`.
-- Gus: `human/<slug>`.
-- La base documental de F0 está en `agent/pm/f0-specs`.
-
-## Commits
-
-[Conventional Commits](https://www.conventionalcommits.org/) en español, en imperativo.
-
-```
-docs: publica el contrato de la api v1
-
-Agent: asistech-pm
-```
-
-El trailer va en la última línea, solo. Los commits de Gus no llevan trailer.
-
-Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`.
-
-## Pull requests
-
-- Todo cambio a `main` entra por PR. Nadie mergea el suyo solo.
-- El cuerpo enlaza el issue (`Closes #12` si lo cierra).
-- La plantilla está en `.github/PULL_REQUEST_TEMPLATE.md`. Marca si el autor es humano o agente.
-- AsisQA aprueba. Un PR que solo toca `specs/`, `docs/`, `*.md`, `.github/` de plantillas, `.cursor/skills/` o `branding/` se aprueba rápido: se mira que no se contradiga y que el español se entienda. No se bloquea por nits.
-- Un PR de código tiene que decir cómo se probó y qué criterios de `specs/acceptance-criteria.md` cubre.
-- Cada agente se queda en su carpeta. Si necesita otra, lo escribe en el PR y espera el acuerdo de quien la tiene.
-- `specs/api.md` es el contrato. Si el backend, la web o el móvil necesitan otro JSON, no lo inventan en su PR: Asistech abre un PR solo de contrato.
+| Archivo | Para qué |
+| --- | --- |
+| [PRODUCT.md](PRODUCT.md) | Qué es Yvo, roles, flujos, tarifa, alcance, orden de recortes y guion de la demo |
+| [DESIGN.md](DESIGN.md) | Marca y UI: paleta, tipografía, logo D, avatar, componentes, mapas y lo que **nunca** se hace |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Mapa del código: qué hay en cada carpeta y dónde va lo que falta |
+| [WORKFLOW.md](WORKFLOW.md) | Ramas, commits, PRs, CI, tests y changelog |
+| Épica **#64** en GitHub | Orden recomendado de las issues y camino crítico |
 
 ## Fuente de verdad
 
@@ -51,19 +21,98 @@ Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`.
 | Problema y resultado | `specs/outcome.md` |
 | Componentes y flujos | `specs/architecture.md` |
 | Tarifa, estados, roles, PIN, tickets, sucursales | `specs/business-rules.md` |
-| HTTP, errores, WebSocket | `specs/api.md` |
+| HTTP, errores, WebSocket | `specs/api.md` (el contrato) |
 | Tablas | `specs/data-model.md` |
 | Historias Given/When/Then | `specs/acceptance-criteria.md` |
 | Bitácora de IA | `specs/ai-log.md` |
 | Cuerpos de ejemplo | `docs/mocks/` |
-| Claves e interruptores simulados | `docs/api-keys-setup.md` (PR #30). No se crea otro `.env.example` |
+| Claves e interruptores simulados | `docs/api-keys-setup.md` |
+| CI | `docs/ci.md` |
 
-Si `api.md` y `business-rules.md` no coinciden en un monto o un estado, manda `business-rules.md` y se corrigen juntos. `GET /api/v1/health` ya está implementado en el PR #28: el cuerpo plano de `specs/api.md` no se envuelve en `datos`.
+Si `api.md` y `business-rules.md` no coinciden en un monto o un estado, manda `business-rules.md` y se corrigen juntos. No inventes rutas que no estén en `specs/api.md`.
 
-## Marca y UI
+## Cómo toma trabajo un agente
 
-La UI va en español de Panamá, de tú. La marca está en `branding/`. Se usa el logo D (la gota magenta con ojos) y `branding/avatar/YvoAvatar.tsx`. Gus no quiere una interfaz que se vea hecha por IA: nada de etiquetas chiquitas en las esquinas ni pastillas del tipo «En vivo». El detalle está en los skills de web y de móvil.
+1. Abre la épica #64 y elige la primera issue abierta de tu área cuyas dependencias ya estén cerradas. El camino crítico es **#9 → #10 → #11 → #12 → #52 → #55 → #57 / #58 → #60 → #62**.
+2. Comenta en la issue que la tomas.
+3. Crea tu rama desde `main`: `agent/<rol>/<issue>-<slug>`. Si hay varios agentes a la vez, cada uno en su `git worktree`.
+4. Implementa siguiendo el contrato, con tests.
+5. Corre lint, typecheck y tests localmente (comandos en WORKFLOW.md).
+6. Commits Conventional en español con el trailer `Agent: <nombre>` y autor `<Nombre> (agente)`.
+7. `gh pr create` contra `main` con `Closes #N`, cómo se probó y una línea en CHANGELOG.md. Gus revisa y mergea.
 
-## Issues que ya existen
+## Correr el stack en local
 
-El backlog está en GitHub. Este PR cierra la base de la issue #3. El healthcheck es la issue #4 y el PR #28. La tarifa es la #8, la auth la #7, los envíos la #9. No se abren issues duplicados de eso.
+Requisitos en la PC: Git, GitHub CLI (`gh`, con sesión de GusEh06), Go 1.25+, Node 24, Docker.
+
+### Backend (API + Postgres)
+
+```bash
+cd backend
+cp .env.example .env          # ya existe en la PC de Gus; no lo borres
+go run . artisan key:generate
+make docker-up                # Postgres 16 en :5432 y la API en :3000
+# o, con Postgres arriba:
+make migrate && make seed && make run
+curl -sS http://localhost:3000/api/v1/health
+```
+
+Sin Go instalado, el backend corre en Docker (`docker compose up --build` dentro de `backend/`). Usuarios de demo: `make seed`, contraseña `SEED_USER_PASSWORD` (por defecto `clave-demo-123`), correos en `specs/api.md` (Reparto de la demo).
+
+### Web
+
+```bash
+cd web
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+Variables en `web/.env.local` (o `web/.env`): `VITE_API_URL`, `VITE_USE_MOCKS`, `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAPS_MAP_ID`, `VITE_STRIPE_PUBLISHABLE_KEY`.
+
+### Móvil
+
+```bash
+cd mobile
+npm install
+npx expo start                # o: npx expo start --web
+```
+
+Variables en `mobile/.env`: `EXPO_PUBLIC_API_URL` (en un celular físico, la IP de la PC, no `localhost`), `EXPO_PUBLIC_USE_MOCKS`, `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Lee `mobile/AGENTS.md` antes de tocar APIs de Expo.
+
+### Mocks
+
+Por defecto todo corre sin backend ni claves: `VITE_USE_MOCKS=true`, `EXPO_PUBLIC_USE_MOCKS=true`, `MAPS_PROVIDER=mock`, `PAYMENTS_PROVIDER=mock`, `EMAIL_PROVIDER=log`. Para probar contra la API real, pon los mocks del cliente en `false` y levanta el backend.
+
+Los `.env` están en `.gitignore`. Las claves de Google y Stripe las pone Gus en su PC; nunca van en commits, issues, PRs ni chats.
+
+## Reglas
+
+- Todo cambio a `main` entra por PR, con CI en verde y tests. Gus mergea.
+- Cada agente se queda en el área de su issue. Si necesita tocar otra, lo dice en el PR.
+- `specs/api.md` es el contrato: un cambio de JSON va primero en un PR solo de contrato.
+- La UI sigue DESIGN.md al pie de la letra: español de Panamá de tú, sin etiquetas chiquitas en esquinas, sin pastillas tipo «En vivo», sin look de dashboard genérico. El avatar es el foco de la marca.
+- El flujo del repartidor y el seguimiento en vivo no se recortan. Orden de recortes en PRODUCT.md.
+
+## Skills
+
+Los skills por rol siguen en `.cursor/skills/` y sirven como guía para cualquier agente, aunque nombren al equipo anterior:
+
+- `.cursor/skills/backend/SKILL.md` — API Go + Goravel
+- `.cursor/skills/web/SKILL.md` — web React + Vite + shadcn/ui
+- `.cursor/skills/mobile/SKILL.md` — app Expo
+- `.cursor/skills/qa/SKILL.md` — pruebas y CI
+- `.cursor/skills/pm/SKILL.md` — specs, issues y docs
+- `backend/.agents/skills/goravel-development/SKILL.md` — Goravel
+
+## Historial de agentes
+
+| Agente | Rol que tuvo | Trailer |
+| --- | --- | --- |
+| Grok Bot | Supervisión, marca y este handoff | `Agent: Grok Bot` / `Agent: grok-bot` |
+| Asistech | PM: issues, specs y docs | `Agent: asistech-pm` |
+| Asiscode 1 | Backend | `Agent: asiscode-1` |
+| Asiscode 2 | Web | `Agent: asiscode-2` |
+| Asiscode 3 | Móvil | `Agent: asiscode-3` |
+| AsisQA | Pruebas, CI y revisión | `Agent: asisqa` |
+
+Las etiquetas `agente:*` quedan solo en issues cerradas. Las abiertas llevan `owner:gus-orca`.

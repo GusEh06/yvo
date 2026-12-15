@@ -10,6 +10,7 @@ export default function InicioNegocio() {
       frase={(n) => (n === 1 ? 'Tienes 1 despacho activo.' : `Tienes ${n} despachos activos.`)}
       vacioTitulo="No hay despachos"
       vacioDetalle="Cuando salga un pedido del local, aparece en esta pantalla."
+      puedeCrear
     />
   );
 }

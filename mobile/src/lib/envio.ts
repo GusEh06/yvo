@@ -1,4 +1,4 @@
-import type { Direccion, EstadoEnvio } from '@/datos';
+import type { Direccion, EstadoEnvio, NuevoEnvio } from '@/datos';
 
 export function fraseEstado(estado: EstadoEnvio): string {
   switch (estado) {
@@ -31,4 +31,24 @@ export function esPendiente(estado: EstadoEnvio) {
 
 export function fraseLugar(lugar: Direccion) {
   return lugar.direccion.includes(lugar.barrio) ? lugar.direccion : `${lugar.barrio} · ${lugar.direccion}`;
+}
+
+export function validarAlta(entrada: { nombre: string; celular: string; direccion: string }):
+  | { ok: true; envio: NuevoEnvio }
+  | { ok: false; mensaje: string } {
+  const nombre = entrada.nombre.trim();
+  const celular = entrada.celular.trim();
+  const direccion = entrada.direccion.trim();
+  if (!nombre || !direccion || celular.replace(/\D/g, '').length < 8) {
+    return { ok: false, mensaje: 'Escribe quién recibe, el celular y la dirección.' };
+  }
+  return {
+    ok: true,
+    envio: {
+      destinatario_nombre: nombre,
+      destinatario_telefono: celular,
+      contenido: 'Paquete',
+      notas: direccion,
+    },
+  };
 }

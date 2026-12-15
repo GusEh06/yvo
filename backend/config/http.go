@@ -13,7 +13,8 @@ func init() {
 		// HTTP Drivers
 		"drivers": map[string]any{
 			"gin": map[string]any{
-				"body_limit":   4096,
+				// KB. The courier photos go up to 5 MB plus the form fields.
+				"body_limit":   6144,
 				"header_limit": 4096,
 				"route": func() (route.Route, error) {
 					return ginfacades.Route("gin"), nil

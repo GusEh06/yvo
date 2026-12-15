@@ -12,7 +12,7 @@ type Opciones = {
 };
 
 export function esperaSimulador(conMocks: boolean, rapido: boolean) {
-  if (!conMocks) return 4000;
+  if (!conMocks) return 4500;
   return rapido ? 220 : 700;
 }
 

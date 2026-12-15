@@ -30,6 +30,70 @@ describe('mock alineado a docs/mocks', () => {
     expect((await api.listarEnvios()).map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
   });
 
+  it('persona y negocio crean a tarifa fija y la persona ve lo que recibe', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    expect(
+      await codigo(() =>
+        api.crearEnvio({
+          contenido: 'Paquete',
+          destinatario_nombre: 'Ana',
+          destinatario_telefono: '+50760001111',
+          notas: 'Calle 50',
+        }),
+      ),
+    ).toBe('datos');
+
+    await api.entrar('negocio');
+    const cotizacion = await api.cotizar({
+      origen: {
+        direccion: 'Vía España, San Francisco, Ciudad de Panamá',
+        referencia: 'Casa 12',
+        barrio: 'San Francisco',
+        lat: 8.9925,
+        lng: -79.5078,
+        h3: null,
+        contacto_nombre: null,
+        contacto_telefono: null,
+      },
+      destino: {
+        direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+        referencia: null,
+        barrio: 'Obarrio',
+        lat: 8.9824,
+        lng: -79.5196,
+        h3: null,
+        contacto_nombre: null,
+        contacto_telefono: null,
+      },
+      tamano: 'sobre',
+      valor_declarado: '0.00',
+      quiere_seguro: false,
+    });
+    expect(cotizacion.monto_total).toBe('3.50');
+    const creado = await api.crearEnvio({
+      contenido: 'Paquete',
+      destinatario_nombre: 'María Delgado',
+      destinatario_telefono: '+50760001111',
+      notas: 'Casa 12, San Francisco',
+      cotizacion_id: cotizacion.id,
+    });
+    expect(creado.estado).toBe('cotizado');
+    expect(creado.monto_total).toBe('3.50');
+    expect(creado.destino.barrio).toBe('Obarrio');
+    expect(creado.cotizacion_id).toBe(cotizacion.id);
+    expect((await api.listarEnvios()).some((envio) => envio.id === creado.id)).toBe(true);
+
+    await api.entrar('persona');
+    const deMaria = (await api.listarEnvios()).map((envio) => envio.codigo);
+    expect(deMaria).toContain('YVO-2B9Q');
+    expect(deMaria).toContain(creado.codigo);
+
+    const seguimiento = await api.seguimiento(creado.id);
+    expect(seguimiento.envio.destinatario_nombre).toBe('María Delgado');
+    expect(seguimiento.envio.monto_total).toBe('3.50');
+  });
+
   it('la persona también ve el envío donde es quien recibe', async () => {
     const recibido = {
       ...enviosDeMocks[0],

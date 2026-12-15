@@ -248,7 +248,7 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | envio_id | uuid | no | fk |
 | tipo | text | no | `cotizado`, `confirmado`, `asignado`, `aceptado`, `rechazado`, `recogido`, `en_camino`, `entregado`, `cancelado`, `incidencia`, `incidencia_resuelta`, `pin_regenerado`, `ticket_abierto` |
 | actor_id | uuid | sí | |
-| actor_rol | text | sí | |
+| actor_rol | text | sí | `sistema` cuando lo hace el servidor sin usuario (por ejemplo, una oferta que vence) |
 | mensaje | text | no | |
 | publico | boolean | no | `pin_regenerado` es false |
 | metadatos | jsonb | no | default `{}` |
@@ -268,9 +268,10 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | rumbo | numeric(5,1) | sí | grados |
 | velocidad_kmh | numeric(5,1) | sí | |
 | precision_m | numeric(6,1) | sí | |
-| registrado_en | timestamptz | no | |
+| registrado_en | timestamptz | no | La hora que dice el cliente. Solo etiqueta el punto |
+| recibido_en | timestamptz | no | La hora del servidor en que llegó. Con ella se mide el mínimo de 4 segundos |
 
-Índice `(envio_id, registrado_en desc)`.
+Índices `(envio_id, registrado_en desc)` y `(envio_id, recibido_en desc)`.
 
 ## asignaciones
 

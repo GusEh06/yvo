@@ -119,6 +119,27 @@ export type RastreoPublico = {
   actualizado_en: string;
 };
 
+export type TamanoPaquete = 'sobre' | 'pequeno' | 'mediano' | 'grande';
+
+export type PedidoCotizacion = {
+  origen: Direccion;
+  destino: Direccion;
+  tamano: TamanoPaquete;
+  valor_declarado: string;
+  quiere_seguro: boolean;
+};
+
+export type Cotizacion = {
+  id: string;
+  monto_total: string;
+  monto_anillo: string;
+  tamano: TamanoPaquete;
+  quiere_seguro: boolean;
+  origen: Direccion;
+  destino: Direccion;
+  dentro_de_cobertura: boolean;
+};
+
 export type NuevoEnvio = {
   contenido: string;
   destinatario_nombre: string;
@@ -156,6 +177,8 @@ export type CodigoError =
 
 export class ErrorYvo extends Error {
   codigo: CodigoError;
+  bloqueado = false;
+  intentosRestantes?: number;
 
   constructor(codigo: CodigoError, mensaje: string) {
     super(mensaje);
