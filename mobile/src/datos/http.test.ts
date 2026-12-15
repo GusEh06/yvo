@@ -11,11 +11,11 @@ function envio(estado: Envio['estado']): Envio {
     tarifa_version: 1,
     estado,
     fase_mapa: 'en_camino',
-    estado_texto: 'José va en camino a Casco Antiguo.',
+    estado_texto: 'Ricardo va en camino a Casco Antiguo.',
     usuario_id: 'a1000002-0000-4000-8000-000000000002',
     negocio_id: null,
     sucursal_id: null,
-    repartidor: { id: 'a1000004-0000-4000-8000-000000000004', nombre: 'José', vehiculo: 'moto' },
+    repartidor: { id: 'a1000008-0000-4000-8000-000000000008', nombre: 'Ricardo', vehiculo: 'moto' },
     origen: {
       direccion: 'Calle 50',
       referencia: null,

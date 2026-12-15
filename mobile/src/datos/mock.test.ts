@@ -1,4 +1,4 @@
-import { enviosDeMocks } from './fixtures';
+import { enviosDeMocks, ID_JOSE, ID_RICARDO, rastreoDeMocks } from './fixtures';
 import { crearMock } from './mock';
 import { ErrorYvo } from './tipos';
 
@@ -19,15 +19,61 @@ describe('mock alineado a docs/mocks', () => {
   it('carga los envíos de ejemplo y los reparte por rol', async () => {
     const api = crearMock();
     await api.entrar('repartidor');
-    const deJose = await api.listarEnvios();
-    expect(deJose.map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
-    expect(deJose.every((envio) => !('pin' in envio))).toBe(true);
+    const deRicardo = await api.listarEnvios();
+    expect(deRicardo.map((envio) => envio.codigo)).toEqual(['YVO-4K7M']);
+    expect(deRicardo.every((envio) => !('pin' in envio))).toBe(true);
 
     await api.entrar('persona');
     expect((await api.listarEnvios()).map((envio) => envio.codigo)).toEqual(['YVO-2B9Q']);
 
     await api.entrar('negocio');
     expect((await api.listarEnvios()).map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
+  });
+
+  it('Ricardo Vega lleva YVO-4K7M y José Mendoza queda libre', async () => {
+    const api = crearMock();
+    const ricardo = await api.entrar('repartidor');
+    expect(ricardo.usuarioId).toBe(ID_RICARDO);
+    expect(ricardo.nombre).toBe('Ricardo Vega');
+    expect(ricardo.usuario.correo).toBe('ricardo.vega@yvo.pa');
+    const enCamino = await api.obtenerEnvio(EN_CAMINO);
+    expect(enCamino.codigo).toBe('YVO-4K7M');
+    expect(enCamino.repartidor).toMatchObject({ id: ID_RICARDO, nombre: 'Ricardo' });
+    expect(enCamino.estado_texto).toBe('Ricardo va en camino a Casco Antiguo.');
+
+    const conJose = crearMock({ repartidor: 'jose' });
+    const jose = await conJose.entrar('repartidor');
+    expect(jose.usuarioId).toBe(ID_JOSE);
+    expect(jose.nombre).toBe('José Mendoza');
+    expect(jose.usuario.correo).toBe('jose.mendoza@yvo.pa');
+    const deJose = await conJose.listarEnvios();
+    expect(deJose.map((envio) => envio.codigo)).toEqual(['YVO-8H2C']);
+    expect(deJose.some((envio) => envio.estado !== 'entregado')).toBe(false);
+  });
+
+  it('el rastreo público de YVO-4K7M nombra a Ricardo', async () => {
+    const api = crearMock();
+    const token = enviosDeMocks.find((envio) => envio.codigo === 'YVO-4K7M')!.token_rastreo!;
+    const publico = await api.rastreo(token);
+    expect(rastreoDeMocks.repartidor?.nombre).toBe('Ricardo');
+    expect(publico.repartidor?.nombre).toBe('Ricardo');
+    expect(publico.estado_texto).toBe('Ricardo va en camino a Casco Antiguo.');
+  });
+
+  it('el repartidor que acepta una oferta queda con su propio nombre', async () => {
+    const plantilla = enviosDeMocks.find((envio) => envio.id === EN_CAMINO)!;
+    const oferta = {
+      ...plantilla,
+      id: 'f6000099-0000-4000-8000-000000000099',
+      codigo: 'YVO-OFER',
+      estado: 'asignado' as const,
+      repartidor: null,
+      token_rastreo: null,
+    };
+    const api = crearMock({ envios: [oferta], repartidor: 'jose' });
+    await api.entrar('repartidor');
+    const aceptado = await api.aceptarTarea(oferta.id);
+    expect(aceptado.repartidor).toMatchObject({ id: ID_JOSE, nombre: 'José' });
   });
 
   it('persona y negocio crean a tarifa fija y la persona ve lo que recibe', async () => {

@@ -9,6 +9,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ### Changed
 
+- Móvil: en los mocks, `YVO-4K7M` (PIN `4821`) lo lleva Ricardo Vega y José Mendoza queda libre, como en #76. El rol repartidor de la demo entra como Ricardo y las pruebas cubren a los dos.
 - El desarrollo sigue en local con la suite de Orca de Gus: sin agentes en la nube. `AGENTS.md` reescrito con cómo tomar una issue, correr el stack y las reglas.
 - Issues abiertas actualizadas (contexto, alcance, criterios, archivos y dependencias) y con la etiqueta `owner:gus-orca` en lugar de `agente:*`. Nuevas issues #52 a #63 y la épica #64 con el camino crítico.
 
