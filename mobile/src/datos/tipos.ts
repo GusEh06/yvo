@@ -1,6 +1,14 @@
 export type Rol = 'repartidor' | 'persona' | 'negocio';
 
-export type EstadoEnvio = 'asignada' | 'aceptada' | 'recogida' | 'en_camino' | 'entregada';
+/** Vocabulario de backend/app/domain/shipment.go (issue #9). */
+export type EstadoEnvio =
+  | 'creado'
+  | 'asignado'
+  | 'aceptado'
+  | 'recogido'
+  | 'en_camino'
+  | 'entregado'
+  | 'cancelado';
 
 export type Lugar = {
   id: string;
@@ -79,7 +87,7 @@ export type NuevoEnvio = {
 
 export type EstadoCarga = 'cargando' | 'listo' | 'error';
 
-export type CodigoError = 'no_encontrado' | 'pin_incorrecto' | 'estado_invalido' | 'datos';
+export type CodigoError = 'no_encontrado' | 'pin_incorrecto' | 'estado_invalido' | 'datos' | 'red';
 
 export class ErrorYvo extends Error {
   codigo: CodigoError;

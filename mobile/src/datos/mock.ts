@@ -122,7 +122,7 @@ export function crearMock(): ClienteYvo {
         id: `env_${Date.now().toString(36)}`,
         codigo: `YVO-${consecutivo++}`,
         pin: pinNuevo(),
-        estado: 'asignada',
+        estado: 'asignado',
         descripcion,
         tarifa: 'B/. 3.50',
         ventana: datos.ventana.trim() || 'Hoy, en cuanto salga',
@@ -152,11 +152,11 @@ export function crearMock(): ClienteYvo {
     async aceptarTarea(id) {
       await pausa(PAUSA_ESCRITURA);
       const actual = exigir(id);
-      if (actual.estado !== 'asignada') {
+      if (actual.estado !== 'asignado' && actual.estado !== 'creado') {
         throw new ErrorYvo('estado_invalido', 'Esta entrega ya no está para aceptar.');
       }
       return reemplazar(id, (envio) => {
-        envio.estado = 'aceptada';
+        envio.estado = 'aceptado';
       });
     },
 
@@ -166,11 +166,11 @@ export function crearMock(): ClienteYvo {
         throw new ErrorYvo('datos', 'Falta la foto de la recogida.');
       }
       const actual = exigir(id);
-      if (actual.estado !== 'aceptada') {
+      if (actual.estado !== 'aceptado') {
         throw new ErrorYvo('estado_invalido', 'Primero acepta la entrega.');
       }
       return reemplazar(id, (envio) => {
-        envio.estado = 'recogida';
+        envio.estado = 'recogido';
         envio.fotoRecogida = fotoUri;
       });
     },
@@ -181,7 +181,7 @@ export function crearMock(): ClienteYvo {
       if (actual.estado === 'en_camino') {
         return clonar(actual);
       }
-      if (actual.estado !== 'recogida' && actual.estado !== 'aceptada') {
+      if (actual.estado !== 'recogido' && actual.estado !== 'aceptado') {
         throw new ErrorYvo('estado_invalido', 'Esta entrega todavía no puede salir.');
       }
       return reemplazar(id, (envio) => {
@@ -202,14 +202,14 @@ export function crearMock(): ClienteYvo {
         throw new ErrorYvo('pin_incorrecto', 'Ese código no coincide. Pídeselo de nuevo.');
       }
       return reemplazar(id, (envio) => {
-        envio.estado = 'entregada';
+        envio.estado = 'entregado';
         envio.fotoEntrega = fotoUri;
       });
     },
 
     async enviarPosicion(entrada) {
       const actual = exigir(entrada.envioId);
-      if (actual.estado !== 'en_camino' && actual.estado !== 'recogida' && actual.estado !== 'aceptada') {
+      if (actual.estado !== 'en_camino' && actual.estado !== 'recogido' && actual.estado !== 'aceptado') {
         throw new ErrorYvo('estado_invalido', 'Este envío no está compartiendo ubicación.');
       }
       if (actual.estado !== 'en_camino') {

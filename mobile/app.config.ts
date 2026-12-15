@@ -1,12 +1,13 @@
 import type { ExpoConfig } from 'expo/config';
 
 /**
- * La clave de Google Maps y el Map ID no viven en el repo.
- * Cuando existan, se leen de EXPO_PUBLIC_GOOGLE_MAPS_API_KEY y
- * EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID. Sin ellas la app sigue en Expo Go
- * con el proveedor de mapas por defecto (y teselas en la web).
+ * Claves públicas, nunca secretos. Sin clave la app sigue en Expo Go
+ * con el proveedor de mapas del sistema (y teselas en la web).
+ * Nombres alineados con docs/api-keys-setup.md.
  */
 const claveMapas = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? '';
+const claveAndroid = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY?.trim() || claveMapas;
+const claveIos = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_KEY?.trim() || claveMapas;
 const idMapa = process.env.EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() ?? '';
 
 const plugins: ExpoConfig['plugins'] = [
@@ -23,12 +24,12 @@ const plugins: ExpoConfig['plugins'] = [
   ],
 ];
 
-if (claveMapas) {
+if (claveAndroid || claveIos) {
   plugins.push([
     'react-native-maps',
     {
-      androidGoogleMapsApiKey: claveMapas,
-      iosGoogleMapsApiKey: claveMapas,
+      androidGoogleMapsApiKey: claveAndroid,
+      iosGoogleMapsApiKey: claveIos,
     },
   ]);
 }
@@ -46,6 +47,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: 'pa.yvo.app',
     associatedDomains: ['applinks:yvo.pa'],
+    ...(claveIos ? { config: { googleMapsApiKey: claveIos } } : {}),
     infoPlist: {
       NSCameraUsageDescription:
         'Yvo usa la cámara para fotografiar el paquete al recogerlo y al entregarlo.',
@@ -57,6 +59,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'pa.yvo.app',
+    ...(claveAndroid ? { config: { googleMaps: { apiKey: claveAndroid } } } : {}),
     predictiveBackGestureEnabled: false,
     adaptiveIcon: {
       backgroundColor: '#E8317F',
@@ -90,7 +93,11 @@ const config: ExpoConfig = {
     typedRoutes: true,
   },
   extra: {
+    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000',
+    useMocks: process.env.EXPO_PUBLIC_USE_MOCKS ?? 'true',
     googleMapsApiKey: claveMapas,
+    googleMapsAndroidKey: claveAndroid,
+    googleMapsIosKey: claveIos,
     googleMapsMapId: idMapa,
   },
 };
