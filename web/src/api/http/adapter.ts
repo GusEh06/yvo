@@ -1,0 +1,137 @@
+import { ApiError } from '@/api/errors'
+import { apiBaseUrl, websocketOrigin } from '@/api/env'
+import { apiPaths } from '@/api/http/paths'
+import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
+
+function baseUrl() {
+  try {
+    return apiBaseUrl()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Falta VITE_API_URL.'
+    throw new ApiError(message)
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${baseUrl()}${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+    },
+  })
+  if (!response.ok) {
+    let message = `El servidor respondió ${response.status}.`
+    try {
+      const body = (await response.json()) as { message?: string }
+      if (body.message) message = body.message
+    } catch {
+      /* el cuerpo no vino en JSON */
+    }
+    throw new ApiError(message)
+  }
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+function poll<T>(read: () => Promise<T>, listener: (value: T) => void) {
+  let stopped = false
+  const run = () => {
+    read()
+      .then((value) => {
+        if (!stopped) listener(value)
+      })
+      .catch(() => {
+        /* se conserva el último valor visible */
+      })
+  }
+  run()
+  const id = window.setInterval(run, 4000)
+  return () => {
+    stopped = true
+    window.clearInterval(id)
+  }
+}
+
+export function createHttpApi(): YvoApi {
+  return {
+    getRates() {
+      return request(apiPaths.rates)
+    },
+    searchPlaces(query) {
+      return request(apiPaths.places(query))
+    },
+    resolvePoint(point) {
+      return request(apiPaths.resolve, { method: 'POST', body: JSON.stringify(point) })
+    },
+    createQuote(input) {
+      return request(apiPaths.quotes, { method: 'POST', body: JSON.stringify(input) })
+    },
+    createShipment(input) {
+      return request(apiPaths.shipments, { method: 'POST', body: JSON.stringify(input) })
+    },
+    listShipments(filter?: ShipmentFilter) {
+      const query = filter?.customerId ? `?customerId=${encodeURIComponent(filter.customerId)}` : ''
+      return request(`${apiPaths.shipments}${query}`)
+    },
+    watchShipments(filter, listener) {
+      return poll(() => this.listShipments(filter), listener)
+    },
+    getShipmentByCode(code) {
+      return request(apiPaths.tracking(code))
+    },
+    listCouriers() {
+      return request(apiPaths.couriers)
+    },
+    watchCouriers(listener) {
+      return poll(() => this.listCouriers(), listener)
+    },
+    assignCourier(shipmentId, courierId) {
+      return request(apiPaths.assign(shipmentId), {
+        method: 'POST',
+        body: JSON.stringify({ courierId }),
+      })
+    },
+    getBusinessSummary() {
+      return request(apiPaths.business)
+    },
+    listTickets() {
+      return request(apiPaths.tickets)
+    },
+    watchTickets(listener) {
+      return poll(() => this.listTickets(), listener)
+    },
+    createTicket(input) {
+      return request(apiPaths.tickets, { method: 'POST', body: JSON.stringify(input) })
+    },
+    subscribeTracking(code, listener) {
+      let socketBase: string
+      try {
+        socketBase = websocketOrigin()
+      } catch {
+        listener({ type: 'error', message: 'Falta VITE_API_URL para el seguimiento en vivo.' })
+        return () => {}
+      }
+      let socket: WebSocket
+      try {
+        socket = new WebSocket(`${socketBase}${apiPaths.socket(code)}`)
+      } catch {
+        listener({ type: 'error', message: 'No se pudo abrir el seguimiento.' })
+        return () => {}
+      }
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(String(event.data)) as TrackingEvent
+          if (data && typeof data === 'object' && 'type' in data) listener(data)
+        } catch {
+          listener({ type: 'error', message: 'Llegó un mensaje que no pudimos leer.' })
+        }
+      }
+      socket.onerror = () => {
+        listener({ type: 'error', message: 'Se cortó el seguimiento en vivo.' })
+      }
+      return () => socket.close()
+    },
+  }
+}

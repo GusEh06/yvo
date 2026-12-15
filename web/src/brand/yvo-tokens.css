@@ -1,0 +1,107 @@
+/* ===== Yvo · tokens de marca v1 · "Magenta tropical" =====
+   Compatible con shadcn/ui (Tailwind v4: valores de color completos).
+   Dark mode: clase .dark en <html>. */
+:root {
+  /* — Escalas de marca — */
+  --yvo-magenta-50:  #FDEAF2;
+  --yvo-magenta-100: #FAD6E5;
+  --yvo-magenta-200: #F6ADCC;
+  --yvo-magenta-300: #F183B2;
+  --yvo-magenta-400: #FF5C9E;  /* acción en dark mode */
+  --yvo-magenta-500: #E8317F;  /* ★ color de marca */
+  --yvo-magenta-600: #CC2C73;  /* botones y enlaces en light (texto blanco 5.0:1) */
+  --yvo-magenta-700: #AF2867;  /* hover / texto sobre tintes */
+  --yvo-magenta-800: #92235B;  /* pressed */
+  --yvo-orange-100:  #FFEBD8;
+  --yvo-orange-500:  #FF9A3D;  /* solo secciones y destacados */
+  --yvo-orange-700:  #B55700;  /* texto naranja sobre claro (4.5:1) */
+  --yvo-jade-100:    #DCF4F2;
+  --yvo-jade-500:    #14B8A6;  /* entregado / éxito */
+  --yvo-jade-700:    #0E7E72;  /* texto jade sobre claro */
+  --yvo-jade-800:    #0A6A60;  /* texto jade sobre jade-100 */
+  --yvo-blush:       #FFF4F7;
+  --yvo-aubergine:   #2A1230;  /* solo texto sobre fondos claros y tinta del logo */
+  --yvo-night:       #0B1224;  /* fondo del modo oscuro */
+  --yvo-red-600:     #B3261E;  /* error: rojo con más naranja que el magenta */
+  --yvo-red-100:     #FDE8E6;
+
+  /* — Semánticos (modo claro) — */
+  --background: #FFF4F7;
+  --foreground: #2A1230;
+  --card: #FFFFFF;
+  --card-foreground: #2A1230;
+  --popover: #FFFFFF;
+  --popover-foreground: #2A1230;
+  --primary: #CC2C73;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FDEAF2;
+  --secondary-foreground: #AF2867;
+  --muted: #FDEAF2;
+  --muted-foreground: #756176;
+  --accent: #FFEBD8;
+  --accent-foreground: #2A1230;
+  --destructive: #B3261E;
+  --border: #FBD1E1;
+  --input: #B07A95;  /* borde de campo: 3.5:1 sobre blanco (WCAG 1.4.11) */
+  --ring: #E8317F;
+  --success: #14B8A6;
+  --success-foreground: #2A1230;
+  --success-soft: #DCF4F2;
+  --success-text: #0A6A60;
+  --brand: #E8317F;           /* logo, punto del repartidor, ilustración */
+  --highlight: #FF9A3D;       /* naranja: secciones y destacados */
+
+  /* — Forma y sombra — */
+  --radius: .75rem;           /* 12 px: botones y campos. Tarjetas 16 px. Nada de píldoras para estados */
+  --shadow-card: 0 1px 2px rgba(42,18,48,.06), 0 12px 32px -12px rgba(204,44,115,.22);
+  --shadow-pop:  0 18px 40px -14px rgba(42,18,48,.35);
+
+  /* — Tipografía — */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* — Movimiento — */
+  --ease-out-soft: cubic-bezier(.22, 1, .36, 1);
+  --ease-in-out:   cubic-bezier(.77, 0, .175, 1);
+  --ease-pop:      cubic-bezier(.32, 0, .35, 1.28);
+  --dur-instant: 120ms;
+  --dur-quick:   200ms;
+  --dur-base:    320ms;
+  --dur-slow:    560ms;
+  --dur-pulse:   2400ms;
+  --dur-look:    6000ms;
+}
+
+.dark {
+  /* v2: azul noche en lugar de berenjena. Magenta, naranja y jade siguen igual. */
+  --background: #0B1224;
+  --foreground: #FFF4F7;
+  --card: #121B31;
+  --card-foreground: #FFF4F7;
+  --popover: #19243F;
+  --popover-foreground: #FFF4F7;
+  --primary: #FF5C9E;
+  --primary-foreground: #0B1224;
+  --secondary: #1E2B4A;
+  --secondary-foreground: #FFF4F7;
+  --muted: #121B31;
+  --muted-foreground: #A4B0C8;
+  --accent: #FF9A3D;
+  --accent-foreground: #0B1224;
+  --destructive: #FF9B91;
+  --border: #26334F;
+  --input: #6B7DA3;
+  --ring: #FF5C9E;
+  --success: #14B8A6;
+  --success-foreground: #0B1224;
+  --success-soft: rgba(20,184,166,.16);
+  --success-text: #5FD8CB;
+  --brand: #FF5C9E;
+  --highlight: #FF9A3D;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 14px 32px -14px rgba(0,0,0,.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-pulse: 0ms; --dur-look: 0ms; --dur-base: 1ms; --dur-slow: 1ms; }
+}

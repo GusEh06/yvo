@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Yvo lleva paquetes dentro de Ciudad de Panamá a un precio fijo. Tú eliges el tamaño y lo sigues en el mapa."
+    />
+    <meta name="theme-color" content="#FFF4F7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Yvo — envíos en la ciudad</title>
+    <script>
+      ;(function () {
+        try {
+          var theme = localStorage.getItem('yvo.theme')
+          if (theme !== 'light' && theme !== 'dark') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          if (theme === 'dark') document.documentElement.classList.add('dark')
+          document.documentElement.style.colorScheme = theme
+          var color = theme === 'dark' ? '#0B1224' : '#FFF4F7'
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', color)
+        } catch (error) {
+          /* la página sigue en claro */
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-import type { ClienteYvo } from './contrato';
+import type { ClienteYvo, PuntoFoto } from './contrato';
 import { camino, exigirFoto, exigirTransicion, exigirUbicacion } from './maquina';
 import {
   ErrorYvo,
@@ -47,8 +47,30 @@ function desempaquetar<T>(cuerpo: unknown): T {
  * Cliente contra EXPO_PUBLIC_API_URL. Todas las rutas usan /api/v1.
  * Antes de cada POST del repartidor se valida la misma máquina que el mock.
  */
+function parteFoto(uri: string) {
+  const limpio = uri.split('?')[0] ?? uri;
+  const crudo = limpio.split('/').pop() || 'foto.jpg';
+  const extension = crudo.includes('.') ? crudo.split('.').pop()?.toLowerCase() : 'jpg';
+  const type = extension === 'png' ? 'image/png' : 'image/jpeg';
+  const name = crudo.includes('.') ? crudo : `foto.${type === 'image/png' ? 'png' : 'jpg'}`;
+  return { uri, name, type };
+}
+
+function formularioFoto(fotoUri: string, punto: PuntoFoto, extra?: Record<string, string>) {
+  const form = new FormData();
+  form.append('foto', parteFoto(fotoUri) as unknown as Blob);
+  form.append('lat', String(punto.lat));
+  form.append('lng', String(punto.lng));
+  if (extra) {
+    for (const [clave, valor] of Object.entries(extra)) form.append(clave, valor);
+  }
+  return form;
+}
+
 export function crearHttp(baseUrl: string): ClienteYvo {
   let token: string | null = null;
+  let esquema = 'Bearer';
+  let tokenActualizacion: string | null = null;
   let sesion: ReturnType<ClienteYvo['sesionActual']> = null;
   const rastros = new Map<string, Ubicacion[]>();
   const oyentes = new Set<() => void>();
@@ -65,7 +87,7 @@ export function crearHttp(baseUrl: string): ClienteYvo {
         ...init,
         headers: {
           Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(token ? { Authorization: `${esquema} ${token}` } : {}),
           ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
           ...init?.headers,
         },
@@ -89,24 +111,35 @@ export function crearHttp(baseUrl: string): ClienteYvo {
   }
 
   return {
-    async entrar(rol) {
+    async entrar(entrada) {
+      if (typeof entrada === 'string' || !entrada.correo.trim() || !entrada.contrasena) {
+        throw new ErrorYvo('datos', 'Escribe tu correo y tu contraseña.');
+      }
       const cuerpo = await pedir(camino('/auth/login'), {
         method: 'POST',
-        body: JSON.stringify({ rol }),
+        body: JSON.stringify({ correo: entrada.correo.trim(), contrasena: entrada.contrasena }),
       });
-      const datos = desempaquetar<{ token_acceso: string; usuario: SesionUsuario }>(cuerpo);
+      const datos = desempaquetar<{
+        token_acceso: string;
+        token_actualizacion: string;
+        tipo_token?: string;
+        usuario: SesionUsuario;
+      }>(cuerpo);
       token = datos.token_acceso;
+      esquema = datos.tipo_token?.trim() || 'Bearer';
+      tokenActualizacion = datos.token_actualizacion;
       const usuario = {
         ...datos.usuario,
         apellido: datos.usuario.apellido ?? '',
         sucursal_ids: datos.usuario.sucursal_ids ?? [],
         negocio_id: datos.usuario.negocio_id ?? null,
       };
+      const nombre = `${usuario.nombre} ${usuario.apellido}`.trim();
       const actual: Sesion = {
         rol: usuario.rol,
         usuarioId: usuario.id,
-        nombre: `${usuario.nombre} ${usuario.apellido}`.trim(),
-        detalle: usuario.rol,
+        nombre,
+        detalle: usuario.rol === 'negocio' ? nombre : usuario.rol === 'repartidor' ? 'En la calle' : 'Envíos personales',
         usuario,
       };
       sesion = actual;
@@ -115,7 +148,20 @@ export function crearHttp(baseUrl: string): ClienteYvo {
     },
 
     async salir() {
+      const actualizacion = tokenActualizacion;
+      try {
+        if (actualizacion) {
+          await pedir(camino('/auth/logout'), {
+            method: 'POST',
+            body: JSON.stringify({ token_actualizacion: actualizacion }),
+          });
+        }
+      } catch {
+        // La sesión local se cierra igual si el servidor no responde.
+      }
       token = null;
+      esquema = 'Bearer';
+      tokenActualizacion = null;
       sesion = null;
       if (reloj) clearInterval(reloj);
       reloj = null;
@@ -174,13 +220,14 @@ export function crearHttp(baseUrl: string): ClienteYvo {
       return desempaquetar<Envio>(cuerpo);
     },
 
-    async confirmarRecogida(id, fotoUri) {
+    async confirmarRecogida(id, fotoUri, punto) {
       exigirFoto(fotoUri, 'Falta la foto de la recogida.');
+      if (!punto) throw new ErrorYvo('datos', 'Falta la ubicación de la foto.');
       const actual = await leerEnvio(id);
       exigirTransicion(actual.estado, 'recogido');
       const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(id)}/recogida`), {
         method: 'POST',
-        body: JSON.stringify({ foto: fotoUri }),
+        body: formularioFoto(fotoUri, punto),
       });
       return desempaquetar<Envio>(cuerpo);
     },
@@ -193,14 +240,15 @@ export function crearHttp(baseUrl: string): ClienteYvo {
       return desempaquetar<Envio>(cuerpo);
     },
 
-    async confirmarEntrega(id, pin, fotoUri) {
+    async confirmarEntrega(id, pin, fotoUri, punto) {
       exigirFoto(fotoUri, 'Falta la foto de la entrega.');
       if (!pin.trim()) throw new ErrorYvo('pin_incorrecto', 'Ese PIN no es. Pídeselo de nuevo a quien recibe.');
+      if (!punto) throw new ErrorYvo('datos', 'Falta la ubicación de la foto.');
       const actual = await leerEnvio(id);
       exigirTransicion(actual.estado, 'entregado');
       const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(id)}/entrega`), {
         method: 'POST',
-        body: JSON.stringify({ pin, foto: fotoUri }),
+        body: formularioFoto(fotoUri, punto, { pin: pin.trim() }),
       });
       return desempaquetar<Envio>(cuerpo);
     },

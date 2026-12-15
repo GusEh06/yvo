@@ -10,12 +10,17 @@ import type {
   Ubicacion,
 } from './tipos';
 
+/** El mock entra con el rol de la demo. El cliente HTTP entra con correo y contraseña. */
+export type EntradaSesion = Rol | { correo: string; contrasena: string };
+
+export type PuntoFoto = { lat: number; lng: number };
+
 /**
  * Contrato de specs/api.md. Prefijo `/api/v1`, sin alias en `/v1`.
  * EXPO_PUBLIC_USE_MOCKS=true lee docs/mocks. false llama a EXPO_PUBLIC_API_URL.
  */
 export interface ClienteYvo {
-  entrar(rol: Rol): Promise<Sesion>;
+  entrar(entrada: EntradaSesion): Promise<Sesion>;
   salir(): Promise<void>;
   sesionActual(): Sesion | null;
   suscribir(oyente: () => void): () => void;
@@ -26,9 +31,9 @@ export interface ClienteYvo {
   rastreo(token: string): Promise<RastreoPublico>;
   crearEnvio(datos: NuevoEnvio): Promise<Envio>;
   aceptarTarea(id: string): Promise<Envio>;
-  confirmarRecogida(id: string, fotoUri: string): Promise<Envio>;
+  confirmarRecogida(id: string, fotoUri: string, punto?: PuntoFoto): Promise<Envio>;
   iniciarRuta(id: string): Promise<Envio>;
-  confirmarEntrega(id: string, pin: string, fotoUri: string): Promise<Envio>;
+  confirmarEntrega(id: string, pin: string, fotoUri: string, punto?: PuntoFoto): Promise<Envio>;
   enviarPosicion(entrada: EntradaUbicacion): Promise<ResultadoUbicacion>;
   rastro(envioId: string): Ubicacion[];
 }
