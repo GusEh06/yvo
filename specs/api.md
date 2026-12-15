@@ -1183,6 +1183,19 @@ Con `EMAIL_PROVIDER=log` (el defecto) no se llama a Resend: `correo.estado` es `
 
 El envío tiene que estar `confirmado` o `asignado` al repartidor simulado. El servidor acepta, sube la foto de ejemplo y publica `envio.ubicacion` hasta el final de la polilínea. No llama a entrega.
 
+Todos los campos salvo `envio_id` son opcionales. Por defecto `auto_aceptar` es true, `intervalo_ms` 2000 y `hasta` `en_camino`. `intervalo_ms` va de 100 a 60000. Fuera de ese rango, un `envio_id` que no es uuid o un `hasta` distinto de `recogido` o `en_camino`: `422` `VALIDACION` con el campo. Un envío que no existe: `404` `NO_ENCONTRADO`.
+
+El repartidor simulado es un repartidor activo con `es_simulado`. Con el envío `confirmado` se toma uno `disponible` primero y, entre iguales, el de menor `usuario_id`, y el servidor se lo ofrece con la asignación manual a nombre del admin. Con el envío `asignado` la oferta abierta tiene que ser de un repartidor simulado. Errores:
+
+- `409` `SIN_REPARTIDOR`: el envío está `confirmado` y no hay ningún repartidor simulado activo.
+- `409` `CONFLICTO`: el envío está en otro estado, o está `asignado` a un repartidor que no es simulado.
+- `409` `CONFLICTO`: el repartidor simulado no puede tomar la oferta (por ejemplo, está `ocupado` con otro envío). No es `422` con `repartidor_id`, porque este endpoint no tiene ese campo.
+- `409` `CONFLICTO`: ya hay una simulación corriendo para ese envío.
+
+Con `auto_aceptar` true el servidor acepta y sube la foto antes de responder el `202`, así que un rechazo (oferta vencida, repartidor ocupado) le llega al que llamó. Los puntos siguen en segundo plano. Con false solo ofrece (si estaba `confirmado`) y espera mientras la oferta esté abierta. Si alguien la acepta, por ejemplo el repartidor desde la app, sigue con la foto y los puntos. Si la oferta vence, la sesión queda `detenido`. `auto_aceptar` no se guarda: si el servidor se reinicia, la sesión que se reanuda se porta como `auto_aceptar` false. No acepta ofertas por su cuenta, pero si el envío ya está aceptado sigue con la foto y los puntos.
+
+La sesión vive en el proceso del servidor. Al arrancar se reanudan las sesiones `corriendo` desde `indice_actual`. Por eso el simulador pide una sola instancia del servidor, como el hub del WebSocket y el barrido de ofertas.
+
 ### `POST /api/v1/demo/simulador/detener`
 
 ```json
@@ -1193,7 +1206,22 @@ El envío tiene que estar `confirmado` o `asignado` al repartidor simulado. El s
 
 ### `GET /api/v1/demo/simulador/{envio_id}`
 
-`200` con `estado`, `indice_actual` y `hasta`.
+`200` con `estado`, `indice_actual` y `hasta`. También trae `envio_id`, `intervalo_ms` y `puntos` (el total de puntos de la ruta):
+
+```json
+{
+  "datos": {
+    "envio_id": "f6000001-0000-4000-8000-000000000001",
+    "estado": "corriendo",
+    "indice_actual": 12,
+    "intervalo_ms": 2000,
+    "hasta": "en_camino",
+    "puntos": 38
+  }
+}
+```
+
+`indice_actual` es el índice del próximo punto por emitir: 0 al empezar y 38 al terminar. Un `envio_id` que no es uuid, o un envío sin sesión: `404` `NO_ENCONTRADO`.
 
 ## Admin
 

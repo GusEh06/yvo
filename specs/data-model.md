@@ -387,11 +387,13 @@ Una fila por envío, como máximo. No se guarda el `client_secret`.
 | envio_id | uuid | no | único, fk |
 | repartidor_id | uuid | no | fk |
 | estado | text | no | `corriendo`, `detenido`, `completado` |
-| indice_actual | integer | no | |
-| intervalo_ms | integer | no | |
+| indice_actual | integer | no | default 0, >= 0. Próximo punto por emitir |
+| intervalo_ms | integer | no | > 0. La API acepta de 100 a 60000 |
 | hasta | text | no | `recogido` o `en_camino` |
 | iniciado_en | timestamptz | no | |
 | actualizado_en | timestamptz | no | |
+
+Índice parcial `(estado)` donde `estado = 'corriendo'`, para reanudar al arrancar. No guarda `auto_aceptar`. Cada sesión corre en el proceso del servidor, así que el simulador pide una sola instancia.
 
 ## mensajes_salientes
 
