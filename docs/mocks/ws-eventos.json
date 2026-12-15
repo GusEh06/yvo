@@ -35,12 +35,12 @@
       "codigo": "YVO-4K7M",
       "estado": "en_camino",
       "fase_mapa": "en_camino",
-      "estado_texto": "José va en camino a Casco Antiguo."
+      "estado_texto": "Ricardo va en camino a Casco Antiguo."
     }
   },
   {
     "tipo": "repartidor.oferta",
-    "canal": "repartidor.a1000004-0000-4000-8000-000000000004",
+    "canal": "repartidor.a1000008-0000-4000-8000-000000000008",
     "ocurrido_en": "2026-12-15T14:06:00-05:00",
     "datos": {
       "envio_id": "f6000001-0000-4000-8000-000000000001",
