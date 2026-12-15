@@ -86,11 +86,11 @@ Roles: `persona`, `negocio`, `sucursal`, `repartidor`, `soporte`, `admin`.
 | 403 | `PROHIBIDO` | Rol incorrecto, u otra sucursal |
 | 403 | `CUENTA_PENDIENTE` | Repartidor todavía no aprobado |
 | 404 | `NO_ENCONTRADO` | No existe, o no lo puede ver |
-| 409 | `TRANSICION_INVALIDA` | Salto de estado prohibido. `detalles.desde`, `detalles.hacia` |
+| 409 | `TRANSICION_INVALIDA` | Salto de estado prohibido. `detalles.desde`, `detalles.hacia`. En tickets, también escribir en un `cerrado` (solo `detalles.desde`) |
 | 409 | `COTIZACION_VENCIDA` | Pasaron los 30 minutos |
 | 409 | `COTIZACION_DESACTUALIZADA` | La cotización no corresponde a esas puertas, tamaño o seguro |
 | 409 | `SIN_REPARTIDOR` | Automático y no hay nadie disponible |
-| 409 | `CONFLICTO` | Duplicado que no es de validación (correo, ticket abierto no aplica: ese devuelve el existente) |
+| 409 | `CONFLICTO` | Duplicado que no es de validación (correo), o reabrir un ticket cuando el envío ya tiene otro `abierto` o `en_atencion` (`detalles.ticket_id` es ese). Pedir ayuda con un ticket abierto no es conflicto: devuelve el existente |
 | 409 | `IDEMPOTENCIA_EN_CONFLICTO` | Misma Idempotency-Key, otro cuerpo |
 | 422 | `VALIDACION` | Campos |
 | 422 | `FUERA_DE_COBERTURA` | Recta mayor a 15 km. `detalles.km_recta`, `detalles.km_max` |
@@ -952,6 +952,8 @@ Pone `pin_bloqueado` en false e intentos en 0. El PIN anterior deja de servir. E
 
 `201` Ticket nuevo, o `200` el ticket que ya estaba `abierto` o `en_atencion`.
 
+`categoria` (`donde_esta`, `dano`, `pago` u `otro`) y `mensaje` (de 3 a 1000 caracteres, sin espacios en los bordes) son obligatorios; si no, `422` `VALIDACION`. En el `200` el `mensaje` de esta petición no se guarda: quien quiera añadir algo escribe en ese ticket. Soporte y admin responden `403` `PROHIBIDO`; quien no participa en el envío, `404`. Abrir un ticket no cambia el estado del envío y escribe en su línea de tiempo un evento `ticket_abierto` privado: `publico` es false, el `mensaje` es «Se pidió ayuda con este envío.» y `metadatos` trae `ticket_id` y `categoria`.
+
 ## Rastreo público
 
 ### `GET /api/v1/rastreo/{token}`
@@ -1068,7 +1070,7 @@ Las fotos se suben por `POST /api/v1/envios/{envio_id}/recogida` y `.../entrega`
   "mensajes": [
     {
       "id": "77000002-0000-4000-8000-000000000002",
-      "autor": { "id": "a1000002-0000-4000-8000-000000000002", "nombre": "Ana" },
+      "autor": { "id": "a1000002-0000-4000-8000-000000000002", "nombre": "Ana", "rol": "persona" },
       "cuerpo": "Lleva un rato sin moverse en el mapa.",
       "creado_en": "2026-12-15T14:30:00-05:00"
     }
@@ -1080,13 +1082,32 @@ Las fotos se suben por `POST /api/v1/envios/{envio_id}/recogida` y `.../entrega`
 
 Mock: [ticket.json](../docs/mocks/ticket.json).
 
-`GET /api/v1/tickets` acepta `estado`. `POST /api/v1/tickets/{ticket_id}/mensajes` lleva `{ "cuerpo": "Ya lo estoy viendo." }`. Si lo escribe soporte y el ticket estaba `abierto`, pasa a `en_atencion`. `PATCH /api/v1/tickets/{ticket_id}` cambia estado, prioridad o asignación.
+Abre un ticket quien participa en el envío: el creador, el negocio, un miembro de la sucursal y el repartidor asignado (una oferta sin aceptar no cuenta). Ven un ticket y escriben en él esos mismos, quien lo abrió, soporte y admin. A quien no lo ve, `404` `NO_ENCONTRADO`. El enlace público no tiene ruta de ayuda y el token de rastreo no sirve como JWT.
+
+`GET /api/v1/tickets` trae cada ticket con sus `mensajes`. Filtros: `estado` (uno o varios, separados por coma) y `envio_id`. Orden: `orden` (`creado_en`, `actualizado_en`, `estado` o `prioridad`; por defecto `creado_en`) y `dir`. Paginación y `meta` como las demás listas. Cada rol ve los tickets de sus envíos; soporte y admin, todos.
+
+`POST /api/v1/tickets/{ticket_id}/mensajes` lleva `{ "cuerpo": "Ya lo estoy viendo." }`, de 3 a 1000 caracteres sin los espacios de los bordes (si no, `422` `VALIDACION`). Responde `201` con el mensaje (`id`, `autor`, `cuerpo`, `creado_en`); para ver el estado nuevo el cliente lee el ticket otra vez.
+
+En cada mensaje, `autor` lleva `id`, `nombre` y `rol`: el rol del usuario (`persona`, `negocio`, `sucursal`, `repartidor`, `soporte` o `admin`), para que el cliente sepa quién respondió. Va en el mensaje del ticket, en la respuesta de escribir y en `ticket.mensaje`. `abierto_por` y `asignado_a` siguen con `id` y `nombre`.
+
+- Si lo escribe soporte o admin y el ticket estaba `abierto`, pasa a `en_atencion`. Escribir en un `en_atencion`, o en un `resuelto` quien no lo abrió, no cambia el estado.
+- Si lo escribe quien lo abrió en un `resuelto` o `cerrado`, lo reabre: queda `abierto`, con la misma prioridad y asignación. Si el envío ya tiene otro ticket `abierto` o `en_atencion`, `409` `CONFLICTO` con `detalles.ticket_id` del que está abierto, y el mensaje no se guarda.
+- En un `cerrado`, quien no lo abrió (otro participante, soporte o admin) recibe `409` `TRANSICION_INVALIDA` con `detalles.desde` en `"cerrado"`, sin `hacia`.
+
+`PATCH /api/v1/tickets/{ticket_id}` cambia estado, prioridad o asignación. Solo soporte y admin; los demás, `403` `PROHIBIDO`.
 
 `PATCH`:
 
 ```json
 { "estado": "resuelto", "prioridad": "alta", "asignado_a": "a1000005-0000-4000-8000-000000000005" }
 ```
+
+Hay que mandar al menos un campo y solo estos tres (otro, `422` `VALIDACION`). Responde `200` con el ticket completo, mensajes incluidos.
+
+- `estado` solo avanza: `abierto` a `en_atencion` o `resuelto`, `en_atencion` a `resuelto`, `resuelto` a `cerrado`. Otro cambio, `409` `TRANSICION_INVALIDA` con `detalles.desde` y `detalles.hacia`. Reabrir no se hace por aquí, sino escribiendo.
+- `prioridad` es `normal` o `alta`.
+- `asignado_a` es el id de quien llama, o `null` para soltar el ticket. Asignarlo a otra persona es `403` `PROHIBIDO`, exista o no. Un valor que no es UUID ni `null`, `422`. Tomar un ticket que atiende otra persona se permite; soltar uno ajeno, `403`, salvo admin.
+- Si algo se rechaza, no se aplica nada de lo demás del mismo cuerpo. Si nada cambia, `200` igual, sin tocar `actualizado_en` ni emitir evento.
 
 ## Pagos
 
@@ -1337,7 +1358,7 @@ Los mensajes que no son JSON, no son texto o traen una acción que no existe se 
 | `repartidor.{usuarioId}` | ese repartidor |
 | `negocio.{negocioId}` | el dueño, soporte, admin |
 | `sucursal.{sucursalId}` | miembros de esa sucursal, el dueño, soporte, admin |
-| `ticket.{ticketId}` | participantes del envío, soporte, admin |
+| `ticket.{ticketId}` | participantes del envío, quien lo abrió, soporte, admin. Soporte y admin entran a cualquier id; para los demás, un ticket que no existe es `PROHIBIDO` |
 | `soporte` | soporte, admin |
 
 ### Eventos
@@ -1354,9 +1375,9 @@ Los mensajes que no son JSON, no son texto o traen una acción que no existe se 
 | `envio.asignacion` | `envio`, `negocio`, `sucursal`, `soporte`, `repartidor` | `{ "envio_id", "modo", "estado", "repartidor_id" }` |
 | `repartidor.oferta` | `repartidor.{id}` | Envio de la oferta y `expira_en` |
 | `repartidor.oferta_retirada` | `repartidor.{id}` | `{ "envio_id", "motivo": "expirada" }` |
-| `ticket.creado` | `soporte`, `envio`, `ticket` | Ticket |
-| `ticket.mensaje` | `ticket`, `soporte` | el mensaje |
-| `ticket.estado` | `ticket`, `soporte` | Ticket |
+| `ticket.creado` | `soporte`, `envio`, `ticket` | Ticket completo, con sus `mensajes` |
+| `ticket.mensaje` | `ticket`, `soporte` | el mensaje y `ticket_id` |
+| `ticket.estado` | `ticket`, `soporte` | Ticket completo. Sale al cambiar estado, prioridad o asignación, y cuando un mensaje cambia el estado |
 | `pago.actualizado` | `usuario.{creador}`, `envio` | pago sin `client_secret` |
 
 En el canal `rastreo`, `envio.estado` y `envio.ubicacion` usan el mismo recorte que `GET /api/v1/rastreo/{token}`. No se cuela el monto ni el PIN.

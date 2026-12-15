@@ -280,13 +280,13 @@ En la entrega se compara en tiempo constante. Al quinto intento fallido queda `p
 
 ## Tickets
 
-El botón de ayuda abre un ticket del envío. Lo puede abrir quien participa (creador, negocio, sucursal, repartidor asignado). El enlace anónimo no abre tickets.
+El botón de ayuda abre un ticket del envío. Lo puede abrir quien participa (creador, negocio, sucursal, repartidor asignado; una oferta sin aceptar no cuenta). Soporte y admin no abren tickets: los atienden. El enlace anónimo no abre tickets.
 
 Si ya hay un ticket `abierto` o `en_atencion` de ese envío, se devuelve ese. No se acumulan dos abiertos.
 
 Categorías: `donde_esta`, `dano`, `pago`, `otro`.
 
-Estados del ticket: `abierto` → `en_atencion` → `resuelto` → `cerrado`. Quien lo abrió puede reabrirlo desde `resuelto` o `cerrado`. Un ticket no cambia por sí solo el estado del envío. Si soporte decide que hay un problema en la calle, mueve el envío a `incidencia` con la transición de arriba.
+Estados del ticket: `abierto` → `en_atencion` → `resuelto` → `cerrado`. Quien lo abrió lo reabre escribiendo en él desde `resuelto` o `cerrado`, y queda `abierto`; si el envío ya tiene otro ticket `abierto` o `en_atencion`, no se reabre (`CONFLICTO`). Soporte mueve el estado solo hacia adelante, y en un `cerrado` solo escribe quien lo abrió. Un agente de soporte solo se asigna un ticket a sí mismo. Abrir un ticket queda en la línea de tiempo del envío como `ticket_abierto`, un evento privado. Un ticket no cambia por sí solo el estado del envío. Si soporte decide que hay un problema en la calle, mueve el envío a `incidencia` con la transición de arriba.
 
 ## Pagos, seguro y facturas
 

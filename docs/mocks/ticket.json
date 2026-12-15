@@ -17,7 +17,8 @@
         "id": "77000002-0000-4000-8000-000000000002",
         "autor": {
           "id": "a1000002-0000-4000-8000-000000000002",
-          "nombre": "Ana"
+          "nombre": "Ana",
+          "rol": "persona"
         },
         "cuerpo": "Lleva un rato sin moverse en el mapa.",
         "creado_en": "2026-12-15T14:30:00-05:00"
