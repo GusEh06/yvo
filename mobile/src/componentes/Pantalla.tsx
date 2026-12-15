@@ -1,6 +1,6 @@
 import { colores, espacio } from '@/tema/tokens';
 
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,9 +10,10 @@ type Props = {
   scroll?: boolean;
   fondo?: string;
   contenidoStyle?: ViewStyle;
+  alRefrescar?: ReactElement;
 };
 
-export function Pantalla({ children, pie, scroll = false, fondo = colores.rubor, contenidoStyle }: Props) {
+export function Pantalla({ children, pie, scroll = false, fondo = colores.rubor, contenidoStyle, alRefrescar }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -27,6 +28,7 @@ export function Pantalla({ children, pie, scroll = false, fondo = colores.rubor,
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          refreshControl={alRefrescar}
         >
           {children}
         </ScrollView>
