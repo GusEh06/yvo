@@ -18,6 +18,20 @@ func demoRoute(originCell, destCell string) (demoPair, bool) {
 	}
 }
 
+// Celdas H3 de los extremos de la polilínea publicada de Obarrio a Casco Antiguo.
+const (
+	DemoCeldaOrigen  = "8966a50684bffff"
+	DemoCeldaDestino = "8966a504c47ffff"
+)
+
+// RutaDemo returns the published Obarrio to Casco Antiguo polyline and its
+// contract length in km. The server-side simulator (#52) walks it. The slice
+// is a copy.
+func RutaDemo() (string, []LatLng) {
+	pair, _ := demoRoute(DemoCeldaOrigen, DemoCeldaDestino)
+	return pair.km, append([]LatLng(nil), pair.points...)
+}
+
 func obarrioCasco() []LatLng {
 	return []LatLng{
 		{Lat: 8.9824, Lng: -79.5196},
