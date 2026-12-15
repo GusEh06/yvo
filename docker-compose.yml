@@ -1,4 +1,6 @@
 # Demo de Yvo con un solo comando. Corre: scripts/demo.ps1 (Windows) o scripts/demo.sh.
+# Puertos por defecto: API 3000 y web 5173. Para otros, por ejemplo junto a otra demo:
+#   DEMO_API_PORT=3100 DEMO_WEB_PORT=5273 DEMO_API_URL=http://localhost:3100 docker compose -p otra-demo up -d --build
 # Postgres, la API (migra y siembra al arrancar) y la web servida. Sin claves: Maps y pagos van en mock.
 name: yvo-demo
 
@@ -38,10 +40,10 @@ services:
       # Claves de desarrollo del repo (no son secretos). Para algo público genera las tuyas.
       APP_KEY: 0123456789abcdef0123456789abcdef
       APP_DEBUG: "true"
-      APP_URL: http://localhost:3000
+      APP_URL: http://localhost:${DEMO_API_PORT:-3000}
       APP_HOST: 0.0.0.0
       APP_PORT: "3000"
-      URL_PUBLICA: http://localhost:5173
+      URL_PUBLICA: http://localhost:${DEMO_WEB_PORT:-5173}
       LOG_CHANNEL: stack
       LOG_LEVEL: info
       DB_CONNECTION: postgres
@@ -58,7 +60,7 @@ services:
       EMAIL_PROVIDER: log
       SEED_USER_PASSWORD: clave-demo-123
     ports:
-      - "3000:3000"
+      - "${DEMO_API_PORT:-3000}:3000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,7 +80,7 @@ services:
         # false = la web usa la API sembrada. true = datos de ejemplo de docs/mocks.
         VITE_USE_MOCKS: ${DEMO_WEB_MOCKS:-false}
     ports:
-      - "5173:80"
+      - "${DEMO_WEB_PORT:-5173}:80"
     depends_on:
       api:
         condition: service_healthy
