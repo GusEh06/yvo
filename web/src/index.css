@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+@import './brand/tokens.css';
+
+@theme inline {
+  --font-sans: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-button-press: var(--button-press);
+  --color-ring: var(--ring);
+  --color-magenta: var(--magenta);
+  --color-orange: var(--orange);
+  --color-jade: var(--jade);
+  --color-blush: var(--blush);
+  --color-eggplant: var(--eggplant);
+  --color-night: var(--night);
+  --color-danger: var(--danger);
+  --color-route: var(--route);
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.55;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  ::selection {
+    background: #f6b3cc;
+    color: var(--eggplant);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+
+.section-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.section-kicker-rule {
+  width: 2.4rem;
+  height: 3px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--orange);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 60;
+  transform: translateY(-160%);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--foreground);
+  padding: 0.6rem 1rem;
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: var(--muted);
+  font-family: inherit;
+}
+
+.leaflet-container img {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.leaflet-div-icon.yvo-marker {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-control-attribution {
+  font-size: 11px;
+  background: color-mix(in srgb, var(--card) 88%, transparent) !important;
+  color: var(--muted-foreground) !important;
+}
+
+.leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}

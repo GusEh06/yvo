@@ -1,0 +1,49 @@
+/*
+  Fuente única de la paleta de Yvo.
+  Cuando llegue branding/, este archivo se reemplaza por esos tokens.
+  El botón usa un magenta más oscuro que la marca para que el texto blanco
+  cumpla contraste AA. El isotipo sigue en --magenta.
+*/
+
+:root {
+  --magenta: #e8317f;
+  --orange: #ff9a3d;
+  --jade: #14b8a6;
+  --blush: #fff4f7;
+  --eggplant: #2a1230;
+  --night: #0b1224;
+  --button: #c81e68;
+  --button-press: #a31654;
+  --background: var(--blush);
+  --foreground: var(--eggplant);
+  --card: #fffbfc;
+  --muted: #f6e4eb;
+  --muted-foreground: #6e5362;
+  --border: #ead0db;
+  --primary: var(--button);
+  --primary-foreground: #ffffff;
+  --ring: var(--magenta);
+  --route: var(--jade);
+  --route-casing: var(--eggplant);
+  --danger: #8f1d3b;
+}
+
+.dark {
+  --background: var(--night);
+  --foreground: #f7eef2;
+  --card: #121a2e;
+  --muted: #1a243c;
+  --muted-foreground: #e4d5dc;
+  --border: #2a3654;
+  --primary: #c81e68;
+  --primary-foreground: #ffffff;
+  --ring: #ff8fba;
+  --route: #14b8a6;
+  --route-casing: #f7eef2;
+  --danger: #ffb4c8;
+  color-scheme: dark;
+}
+
+:root {
+  color-scheme: light;
+}
