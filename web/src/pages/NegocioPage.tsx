@@ -4,33 +4,37 @@ import { Link } from 'react-router-dom'
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
 import { EstadoVacio } from '@/components/brand/EstadoVacio'
-import type { Envio, EstadoEnvio, Negocio, ResumenMensual } from '@/contrato/tipos'
+import { EnviosEnMarcha } from '@/components/negocio/EnviosEnMarcha'
+import { Historial, type FiltroHistorial } from '@/components/negocio/Historial'
+import { RitmoDelMes } from '@/components/negocio/RitmoDelMes'
+import { Sucursales } from '@/components/negocio/Sucursales'
+import { Button } from '@/components/ui/button'
+import type { Envio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
-import { formatMoney } from '@/lib/format'
-import { mesAnterior, mesPanama, nombreMes, sucursalDelPanel, textoComparacion, ultimoDiaDelMes } from '@/negocio/gasto'
-
-const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
-  { valor: '', etiqueta: 'Todos' },
-  { valor: 'confirmado', etiqueta: 'Confirmados' },
-  { valor: 'en_camino', etiqueta: 'En camino' },
-  { valor: 'entregado', etiqueta: 'Entregados' },
-  { valor: 'cancelado', etiqueta: 'Cancelados' },
-]
+import { diaPanama, mesAnterior, mesPanama, nombreMes, textoComparacion, ultimoDiaDelMes } from '@/negocio/gasto'
+import { enMarcha, enviosPorDia, fraseDelGasto, masRecientesPrimero, textoEnviosContados, textoFacturacion } from '@/negocio/panel'
 
 export function NegocioPage() {
   usePageTitle('Tu local')
   const api = useApi()
+  const hoy = diaPanama(new Date().toISOString())
   const mes = mesPanama(new Date())
   const anterior = mesAnterior(mes)
+  const [intento, setIntento] = useState(0)
   const [negocio, setNegocio] = useState<Negocio | null>(null)
   const [resumen, setResumen] = useState<ResumenMensual | null>(null)
   const [previo, setPrevio] = useState<ResumenMensual | null>(null)
-  const [envios, setEnvios] = useState<Envio[]>([])
-  const [estado, setEstado] = useState<'' | EstadoEnvio>('')
-  const [desde, setDesde] = useState(`${mes}-01`)
-  const [hasta, setHasta] = useState(ultimoDiaDelMes(mes))
-  const [consulta, setConsulta] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [todos, setTodos] = useState<Envio[] | null>(null)
+  const [errorTodos, setErrorTodos] = useState<string | null>(null)
+  const [filtro, setFiltro] = useState<FiltroHistorial>({
+    estado: '',
+    desde: `${anterior}-01`,
+    hasta: ultimoDiaDelMes(mes),
+    consulta: '',
+  })
+  const [historial, setHistorial] = useState<Envio[] | null>(null)
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -48,128 +52,111 @@ export function NegocioPage() {
     return () => {
       live = false
     }
-  }, [api, mes, anterior])
+  }, [api, mes, anterior, intento])
 
+  // Todo lo del negocio, sin filtro: de aquí salen los envíos en marcha y los cuadritos del mes.
   useEffect(() => {
     let live = true
     api
-      .listarEnvios({ estado, desde, hasta, q: consulta })
+      .listarEnvios()
       .then((lista) => {
-        if (live) setEnvios(lista)
+        if (!live) return
+        setTodos(masRecientesPrimero(lista))
+        setErrorTodos(null)
       })
       .catch((reason: unknown) => {
-        if (live) setError(textoDeError(reason, 'No pudimos ver tus envíos.'))
+        if (live) setErrorTodos(textoDeError(reason, 'No pudimos ver tus envíos.'))
       })
     return () => {
       live = false
     }
-  }, [api, estado, desde, hasta, consulta])
+  }, [api, intento])
 
-  const sucursal = resumen ? sucursalDelPanel(resumen) : null
+  useEffect(() => {
+    let live = true
+    api
+      .listarEnvios({ estado: filtro.estado, desde: filtro.desde, hasta: filtro.hasta, q: filtro.consulta })
+      .then((lista) => {
+        if (!live) return
+        setHistorial(masRecientesPrimero(lista))
+        setErrorHistorial(null)
+      })
+      .catch((reason: unknown) => {
+        if (live) setErrorHistorial(textoDeError(reason, 'No pudimos ver tu historial.'))
+      })
+    return () => {
+      live = false
+    }
+  }, [api, filtro, intento])
+
+  const reintentar = () => {
+    setError(null)
+    setErrorTodos(null)
+    setErrorHistorial(null)
+    setTodos(null)
+    setHistorial(null)
+    setIntento((n) => n + 1)
+  }
+
+  if (error && !resumen) {
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
+        <EstadoVacio nivel="h1" avatar="idle" titulo="No pudimos abrir tu local." texto={error} anunciar>
+          <Button onClick={reintentar}>Intentar otra vez</Button>
+        </EstadoVacio>
+      </div>
+    )
+  }
+
+  const gasto = resumen ? fraseDelGasto(resumen) : null
   const comparacion =
     resumen && previo ? textoComparacion(resumen.monto_total, previo.monto_total, nombreMes(previo.mes)) : null
+  const enCamino = todos?.filter(enMarcha) ?? null
+  const dias = todos ? enviosPorDia(todos, mes, hoy) : null
+  const hayEnviosEnElMes = dias ? dias.some((dia) => dia.envios > 0) : false
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
-      <h1 className="display mt-5 max-w-3xl text-5xl md:text-6xl">{negocio?.nombre_comercial ?? 'Tu local'}</h1>
-      <p className="mt-4 max-w-xl text-xl">
-        {sucursal ? 'Sucursal de ' + sucursal.nombre + '. ' : ''}Lo que confirmas se factura al mes
-        {negocio?.modo_facturacion === 'mensual' ? `, a ${negocio.correo_facturacion}` : ''}.
-      </p>
+    <div className="mx-auto max-w-6xl px-5 py-10 md:py-16">
+      <header className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end" aria-busy={!resumen}>
+        <div>
+          {gasto ? (
+            <h1 className="display text-5xl md:text-7xl">
+              {gasto.antes} <span className="amount whitespace-nowrap text-[0.82em] text-primary">{gasto.monto}</span>
+              {gasto.despues}
+            </h1>
+          ) : (
+            <>
+              <h1 className="sr-only">Tu local</h1>
+              <div className="h-16 w-4/5 max-w-xl animate-pulse rounded-2xl bg-border motion-reduce:animate-none md:h-20" aria-hidden="true" />
+            </>
+          )}
+          {resumen ? (
+            <p className="mt-5 max-w-2xl text-xl md:text-2xl">
+              {textoEnviosContados(resumen.envios_contados)}
+              {comparacion ? ' ' + comparacion : ''}
+            </p>
+          ) : (
+            <div className="mt-5 h-7 w-2/3 max-w-md animate-pulse rounded-lg bg-border motion-reduce:animate-none" aria-hidden="true" />
+          )}
+          {negocio ? (
+            <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
+              {negocio.nombre_comercial}. {textoFacturacion(negocio)}
+            </p>
+          ) : null}
+        </div>
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <Link to="/enviar">Crear envío</Link>
+        </Button>
+      </header>
 
-      {error ? (
-        <p className="mt-6 text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {dias && hayEnviosEnElMes ? <RitmoDelMes dias={dias} mes={mes} /> : null}
 
-      <section className="mt-10 max-w-xl border-t border-border pt-8" aria-labelledby="cuenta-mes">
-        <h2 id="cuenta-mes" className="text-lg font-medium">
-          La cuenta de {nombreMes(mes)}
-        </h2>
-        <p className="amount mt-3 text-6xl">{resumen ? formatMoney(Number(resumen.monto_total)) : 'B/. —'}</p>
-        <p className="mt-4 text-xl">
-          {resumen
-            ? `${resumen.envios_contados} ${resumen.envios_contados === 1 ? 'envío ya cuenta' : 'envíos ya cuentan'}.`
-            : 'Estamos mirando el mes.'}
-        </p>
-        {comparacion ? <p className="mt-2 text-xl">{comparacion}</p> : null}
-      </section>
+      <div className="mt-14 grid gap-14 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-16">
+        <EnviosEnMarcha envios={enCamino} error={errorTodos} alReintentar={reintentar} />
+        <Sucursales resumen={resumen} />
+      </div>
 
-      <section className="mt-16" aria-labelledby="envios-local">
-        <h2 id="envios-local" className="display text-4xl">
-          Tus envíos
-        </h2>
-        <form className="mt-8 grid gap-4 md:grid-cols-4" onSubmit={(event) => event.preventDefault()}>
-          <label>
-            <span className="mb-2 block text-lg font-medium">Estado</span>
-            <select
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={estado}
-              onChange={(event) => setEstado(event.target.value as '' | EstadoEnvio)}
-            >
-              {estados.map((opcion) => (
-                <option key={opcion.etiqueta} value={opcion.valor}>
-                  {opcion.etiqueta}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="mb-2 block text-lg font-medium">Desde</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={desde}
-              onChange={(event) => setDesde(event.target.value)}
-            />
-          </label>
-          <label>
-            <span className="mb-2 block text-lg font-medium">Hasta</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={hasta}
-              onChange={(event) => setHasta(event.target.value)}
-            />
-          </label>
-          <label>
-            <span className="mb-2 block text-lg font-medium">Código</span>
-            <input
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={consulta}
-              placeholder="YVO-4K7M"
-              onChange={(event) => setConsulta(event.target.value)}
-            />
-          </label>
-        </form>
-
-        {envios.length === 0 ? (
-          <EstadoVacio className="mt-10" avatar="idle" titulo="No hay envíos con ese filtro." texto="Cambia el estado o las fechas y vuelve a mirar." />
-        ) : (
-          <ul className="mt-8 border-t border-border">
-            {envios.map((envio) => (
-              <li key={envio.id} className="grid gap-3 border-b border-border py-6 md:grid-cols-[10rem_1fr_auto] md:items-baseline">
-                <p className="amount text-2xl">{envio.codigo}</p>
-                <div>
-                  <p className="text-xl">
-                    {envio.origen.barrio} → {envio.destino.barrio}
-                  </p>
-                  <p className="mt-1">{envio.estado_texto}</p>
-                  {envio.token_rastreo ? (
-                    <p className="mt-2">
-                      <Link className="underline underline-offset-4" to={`/r/${encodeURIComponent(envio.token_rastreo)}`}>
-                        Ver en el mapa
-                      </Link>
-                    </p>
-                  ) : null}
-                </div>
-                <p className="amount text-2xl">{envio.monto_total ? formatMoney(Number(envio.monto_total)) : 'Sin tarifa'}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Historial envios={historial} error={errorHistorial} filtro={filtro} alCambiarFiltro={setFiltro} alReintentar={reintentar} />
     </div>
   )
 }
