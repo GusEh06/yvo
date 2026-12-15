@@ -1,3 +1,3 @@
-// Package models holds ORM models. Tariff versions, cell pairs and quotes
-// are persisted for issue #8. Users and shipments stay with later issues.
+// Package models holds the ORM models. Auth owns usuarios and the tables
+// registro needs. Tariff owns versions, cell pairs and quotes.
 package models

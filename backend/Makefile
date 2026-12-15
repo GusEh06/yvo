@@ -1,4 +1,4 @@
-.PHONY: run test build migrate key tidy docker-up docker-down
+.PHONY: run test build migrate seed key tidy docker-up docker-down
 
 run:
 	go run .
@@ -11,6 +11,9 @@ test:
 
 migrate:
 	go run . artisan migrate
+
+seed:
+	go run . artisan db:seed
 
 key:
 	go run . artisan key:generate

@@ -22,6 +22,30 @@ const plugins: ExpoConfig['plugins'] = [
       imageWidth: 160,
     },
   ],
+  [
+    'expo-camera',
+    {
+      cameraPermission: 'Yvo usa la cámara para fotografiar el paquete al recogerlo y al entregarlo.',
+      microphonePermission: false,
+      recordAudioAndroid: false,
+      barcodeScannerEnabled: false,
+    },
+  ],
+  [
+    'expo-image-picker',
+    {
+      photosPermission: 'Yvo usa una foto de tu galería si prefieres no tomar una nueva.',
+      cameraPermission: 'Yvo usa la cámara para fotografiar el paquete al recogerlo y al entregarlo.',
+      microphonePermission: false,
+    },
+  ],
+  [
+    'expo-location',
+    {
+      locationWhenInUsePermission:
+        'Yvo comparte tu ubicación mientras vas en camino, para que quien recibe pueda seguir el envío.',
+    },
+  ],
 ];
 
 if (claveAndroid || claveIos) {

@@ -1,4 +1,4 @@
-import type { EstadoEnvio, NuevoEnvio } from '@/datos';
+import type { Direccion, EstadoEnvio, NuevoEnvio } from '@/datos';
 
 export function fraseEstado(estado: EstadoEnvio): string {
   switch (estado) {
@@ -23,6 +23,14 @@ export function fraseEstado(estado: EstadoEnvio): string {
     case 'cancelado':
       return 'Cancelado';
   }
+}
+
+export function esPendiente(estado: EstadoEnvio) {
+  return estado !== 'entregado' && estado !== 'cancelado';
+}
+
+export function fraseLugar(lugar: Direccion) {
+  return lugar.direccion.includes(lugar.barrio) ? lugar.direccion : `${lugar.barrio} · ${lugar.direccion}`;
 }
 
 export function validarAlta(entrada: { nombre: string; celular: string; direccion: string }):

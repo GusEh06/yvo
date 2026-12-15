@@ -1,4 +1,4 @@
-import { usarMocks } from './index';
+import { usarMocks } from './instancia';
 
 describe('EXPO_PUBLIC_USE_MOCKS', () => {
   const original = process.env.EXPO_PUBLIC_USE_MOCKS;

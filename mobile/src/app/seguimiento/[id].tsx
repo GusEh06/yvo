@@ -1,71 +1,99 @@
 import { EstadoCargando, EstadoError } from '@/componentes/Estados';
+import { Mapa } from '@/componentes/Mapa';
 import { Marca } from '@/componentes/Marca';
-import { Pantalla } from '@/componentes/Pantalla';
-import { Volver } from '@/componentes/Volver';
-import { useSeguimiento } from '@/datos/hooks';
+import { useSeguimiento } from '@/datos';
 import { fraseEstado } from '@/lib/envio';
-import { colores, espacio, TARIFA_FIJA, tipo } from '@/tema/tokens';
+import { formatoDistancia, indiceCercano, metrosDesde } from '@/mapa/geometria';
+import { puntosDe } from '@/mapa/ruta';
+import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function Seguimiento() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { datos, estado, error, recargar } = useSeguimiento(typeof id === 'string' ? id : undefined);
+  const { datos, estado, error, recargar } = useSeguimiento(id);
+  const insets = useSafeAreaInsets();
 
   if (estado === 'cargando' && !datos) {
     return (
-      <Pantalla>
-        <View style={estilos.cuerpo}>
-          <EstadoCargando mensaje="Estoy buscando tu envío." />
-        </View>
-      </Pantalla>
+      <View style={estilos.simple}>
+        <EstadoCargando mensaje="Estoy buscando tu envío." />
+      </View>
     );
   }
   if (!datos || estado === 'error') {
     return (
-      <Pantalla>
-        <View style={estilos.cuerpo}>
-          <Volver />
-          <Marca tamano={32} />
-          <EstadoError
-            titulo="No encontramos ese envío"
-            detalle={error ?? 'Revisa el enlace que te mandaron.'}
-            onReintentar={() => void recargar()}
-          />
-        </View>
-      </Pantalla>
+      <View style={estilos.simple}>
+        <Marca tamano={32} />
+        <EstadoError titulo="No encontramos ese envío" detalle={error ?? 'Revisa el enlace que te mandaron.'} onReintentar={() => void recargar()} />
+      </View>
     );
   }
 
-  const { envio } = datos;
-  const tarifa = envio.monto_total ? `B/. ${envio.monto_total}` : TARIFA_FIJA;
+  const { envio, posicion } = datos;
+  const repartidor = envio.repartidor;
+  const ruta = puntosDe(envio.id);
+  const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
+  const centro = posicion ?? { lat: envio.destino.lat, lng: envio.destino.lng };
+  const nombre = repartidor?.nombre.split(' ')[0];
+  const frase =
+    envio.estado === 'en_camino' && nombre
+      ? `${nombre} va hacia ${envio.destino.barrio}`
+      : envio.estado === 'entregado'
+        ? 'Ya llegó'
+        : 'Tu envío todavía no sale';
 
   return (
-    <Pantalla scroll>
-      <View style={estilos.cuerpo}>
-        <Volver />
-        <Marca tamano={32} />
-        <Text style={[tipo.titulo, estilos.titulo]}>{envio.estado_texto}</Text>
+    <View style={estilos.pantalla}>
+      <Mapa
+        centro={centro}
+        zoom={posicion ? 15 : 12}
+        ruta={ruta ?? undefined}
+        recorrido={ruta && posicion ? ruta.slice(0, indice + 1) : undefined}
+        marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : undefined}
+        origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
+        destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
+      />
+      <View style={[estilos.marca, { top: insets.top + 12 }]}>
+        <Marca tamano={28} />
+      </View>
+      <View style={[estilos.hoja, { paddingBottom: Math.max(insets.bottom, espacio.lg) }]}>
+        <Text style={tipo.seccion}>{frase}</Text>
         <Text style={tipo.cuerpo}>{envio.destino.direccion}</Text>
         <Text style={tipo.secundario}>
-          {envio.destinatario_nombre} · {fraseEstado(envio.estado)}
+          {envio.contenido} · {fraseEstado(envio.estado)}
         </Text>
-        <Text style={tipo.cuerpoFuerte}>{tarifa}</Text>
-        <Text style={tipo.secundario}>{envio.codigo}</Text>
+        {ruta && posicion ? <Text style={estilos.falta}>{formatoDistancia(metrosDesde(ruta, indice))}</Text> : null}
+        {repartidor ? (
+          <Text style={tipo.secundario}>
+            {repartidor.nombre} · {repartidor.vehiculo}
+          </Text>
+        ) : null}
       </View>
-    </Pantalla>
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  cuerpo: {
+  pantalla: { flex: 1, backgroundColor: colores.rubor },
+  simple: { flex: 1, backgroundColor: colores.rubor, padding: espacio.xl, paddingTop: 48, gap: espacio.lg },
+  marca: {
+    position: 'absolute',
+    left: espacio.lg,
+    backgroundColor: colores.blanco,
+    borderRadius: radio.control,
+    paddingHorizontal: espacio.md,
+    paddingVertical: 2,
+  },
+  hoja: {
+    backgroundColor: colores.blanco,
+    borderTopLeftRadius: radio.hoja,
+    borderTopRightRadius: radio.hoja,
     paddingHorizontal: espacio.xl,
-    paddingBottom: espacio.xl,
-    gap: espacio.md,
-    backgroundColor: colores.rubor,
+    paddingTop: espacio.lg,
+    gap: espacio.sm,
   },
-  titulo: {
-    marginTop: espacio.lg,
-  },
+  falta: { ...tipo.cuerpoFuerte, color: colores.jadeTexto },
 });

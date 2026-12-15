@@ -29,3 +29,16 @@ func TestAllRolesMatchIssue7(t *testing.T) {
 		t.Fatal("unknown role reported as valid")
 	}
 }
+
+func TestCanSelfRegister(t *testing.T) {
+	for _, role := range []Role{RolePersona, RoleNegocio, RoleRepartidor} {
+		if !role.CanSelfRegister() {
+			t.Fatalf("%s should self-register", role)
+		}
+	}
+	for _, role := range []Role{RoleSucursal, RoleSoporte, RoleAdmin} {
+		if role.CanSelfRegister() {
+			t.Fatalf("%s should not self-register", role)
+		}
+	}
+}
