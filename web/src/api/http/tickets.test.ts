@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { createHttpApi } from '@/api/http/adapter'
+import { guardarToken, MENSAJE_SESION, tokenAcceso, tomarAvisoSesion } from '@/session/sesion'
+
+const memory = new Map<string, string>()
+
+function respuesta(datos: unknown, status = 200) {
+  return new Response(JSON.stringify({ datos }), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+const ticket = {
+  id: 'tk_1',
+  envio_id: 'env_1',
+  codigo_envio: 'YVO-4K7M',
+  asunto: 'Ayuda con YVO-4K7M',
+  categoria: 'donde_esta',
+  estado: 'abierto',
+  prioridad: 'normal',
+  abierto_por: { id: 'ana', nombre: 'Ana' },
+  asignado_a: null,
+  mensajes: [],
+  creado_en: '2026-12-15T14:30:00-05:00',
+  actualizado_en: '2026-12-15T14:30:00-05:00',
+}
+
+beforeEach(() => {
+  memory.clear()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value)
+    },
+    removeItem: (key: string) => memory.delete(key),
+  })
+  vi.stubEnv('VITE_API_URL', 'http://api.test/')
+  vi.stubEnv('VITE_USE_MOCKS', 'false')
+  guardarToken('jwt-de-prueba')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('tickets con el API real', () => {
+  it('pide ayuda en /api/v1/envios/{id}/ayuda con el JWT', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuesta(ticket, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const resultado = await createHttpApi().pedirAyuda('env_1', { categoria: 'donde_esta', mensaje: 'No se mueve.' })
+    expect(resultado.id).toBe('tk_1')
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/api/v1/envios/env_1/ayuda')
+    expect(init.method).toBe('POST')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-de-prueba')
+    expect(JSON.parse(String(init.body))).toEqual({ categoria: 'donde_esta', mensaje: 'No se mueve.' })
+  })
+
+  it('lista con el filtro de estado y sin él', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(respuesta([ticket])))
+    vi.stubGlobal('fetch', fetchMock)
+    const api = createHttpApi()
+    await api.listarTickets({ estado: 'abierto' })
+    await api.listarTickets({ estado: '' })
+    await api.listarTickets()
+    expect(fetchMock.mock.calls.map((llamada) => llamada[0])).toEqual([
+      'http://api.test/api/v1/tickets?estado=abierto',
+      'http://api.test/api/v1/tickets',
+      'http://api.test/api/v1/tickets',
+    ])
+  })
+
+  it('escribe con { cuerpo } y devuelve el ticket al día', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(respuesta({ id: 'msg_1', cuerpo: 'Ya lo estoy viendo.' }, 201))
+      .mockResolvedValueOnce(respuesta({ ...ticket, estado: 'en_atencion' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const resultado = await createHttpApi().escribirEnTicket('tk_1', 'Ya lo estoy viendo.')
+    expect(resultado.estado).toBe('en_atencion')
+    const [primera, segunda] = fetchMock.mock.calls as [string, RequestInit][]
+    expect(primera[0]).toBe('http://api.test/api/v1/tickets/tk_1/mensajes')
+    expect(JSON.parse(String(primera[1].body))).toEqual({ cuerpo: 'Ya lo estoy viendo.' })
+    expect(segunda[0]).toBe('http://api.test/api/v1/tickets/tk_1')
+  })
+
+  it('cambia el ticket con PATCH', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respuesta({ ...ticket, estado: 'resuelto', mensajes: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    const resultado = await createHttpApi().cambiarTicket('tk_1', { estado: 'resuelto', prioridad: 'alta' })
+    expect(resultado.estado).toBe('resuelto')
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/api/v1/tickets/tk_1')
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(String(init.body))).toEqual({ estado: 'resuelto', prioridad: 'alta' })
+  })
+
+  it('con un 401 borra la sesión, deja el aviso y lanza el error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
+    await expect(createHttpApi().listarTickets()).rejects.toThrow()
+    expect(tokenAcceso()).toBeNull()
+    expect(tomarAvisoSesion()).toBe(MENSAJE_SESION)
+  })
+
+  it('muestra el mensaje del servidor cuando rechaza', async () => {
+    const cuerpo = { error: { codigo: 'PROHIBIDO', mensaje: 'No puedes mover ese ticket.' } }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(cuerpo), { status: 403 })))
+    await expect(createHttpApi().cambiarTicket('tk_1', { estado: 'resuelto' })).rejects.toThrow('No puedes mover ese ticket.')
+    expect(tokenAcceso()).toBe('jwt-de-prueba')
+  })
+})

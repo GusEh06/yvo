@@ -1,3 +1,4 @@
+import { actorDeMock, cambiarTicket, escribirEnTicket, listarTickets, obtenerTicket, pedirAyuda } from '@/contrato/tickets'
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
 import { sesionDemo } from '@/session/sesion'
 import { asignarRepartidor, confirmarEnvio, crearEnvio, listarParaMesa, listarRepartidores, obtenerEnvio, obtenerRastreo, pedirCotizacion, suscribirRastreo } from '@/contrato/envios'
@@ -151,6 +152,26 @@ export function createMockApi(): YvoApi {
     async asignarEnvio(envioId, repartidorId) {
       await wait(240)
       return asignarRepartidor(envioId, repartidorId)
+    },
+    async pedirAyuda(envioId, ayuda) {
+      await wait(240)
+      return pedirAyuda(actorDeMock(), envioId, ayuda)
+    },
+    async listarTickets(filtro) {
+      await wait()
+      return listarTickets(actorDeMock(), filtro)
+    },
+    async obtenerTicket(ticketId) {
+      await wait(120)
+      return obtenerTicket(actorDeMock(), ticketId)
+    },
+    async escribirEnTicket(ticketId, cuerpo) {
+      await wait(200)
+      return escribirEnTicket(actorDeMock(), ticketId, cuerpo)
+    },
+    async cambiarTicket(ticketId, cambio) {
+      await wait(200)
+      return cambiarTicket(actorDeMock(), ticketId, cambio)
     },
     async iniciarSesion(correo, contrasena) {
       await wait(120)

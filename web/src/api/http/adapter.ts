@@ -1,3 +1,4 @@
+import type { Ticket as TicketContrato } from '@/contrato/tipos'
 import { ApiError } from '@/api/errors'
 import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { apiPaths } from '@/api/http/paths'
@@ -184,6 +185,27 @@ export function createHttpApi(): YvoApi {
       if (filtro?.q) params.set('q', filtro.q)
       const query = params.toString()
       return datos<Envio[]>(`${apiPaths.enviosContrato}${query ? `?${query}` : ''}`)
+    },
+    pedirAyuda(envioId, ayuda) {
+      return datos<TicketContrato>(apiPaths.ayuda(envioId), { method: 'POST', body: JSON.stringify(ayuda) })
+    },
+    listarTickets(filtro) {
+      const query = filtro?.estado ? `?estado=${encodeURIComponent(filtro.estado)}` : ''
+      return datos<TicketContrato[]>(`${apiPaths.tickets}${query}`)
+    },
+    obtenerTicket(ticketId) {
+      return datos<TicketContrato>(apiPaths.ticket(ticketId))
+    },
+    async escribirEnTicket(ticketId, cuerpo) {
+      await request<unknown>(apiPaths.ticketMensajes(ticketId), { method: 'POST', body: JSON.stringify({ cuerpo }) })
+      return datos<TicketContrato>(apiPaths.ticket(ticketId))
+    },
+    async cambiarTicket(ticketId, cambio) {
+      const respuesta = await datos<TicketContrato>(apiPaths.ticket(ticketId), {
+        method: 'PATCH',
+        body: JSON.stringify(cambio),
+      })
+      return respuesta && Array.isArray(respuesta.mensajes) ? respuesta : datos<TicketContrato>(apiPaths.ticket(ticketId))
     },
     iniciarSesion(correo, contrasena) {
       return datos<Sesion>(apiPaths.login, {
