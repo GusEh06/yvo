@@ -11,6 +11,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/domain"
 	"github.com/GusEh06/yvo/backend/app/facades"
 	"github.com/GusEh06/yvo/backend/app/models"
+	"github.com/GusEh06/yvo/backend/app/services/correo"
 )
 
 const (
@@ -27,13 +28,22 @@ type Service struct{}
 
 func NewService() *Service { return &Service{} }
 
-// TestingResetToken returns the latest reset token issued for correo when
-// APP_ENV=testing. The HTTP response never includes it.
-func TestingResetToken(correo string) string {
+// TestingResetToken returns the reset token delivered to the mock mailbox
+// when APP_ENV=testing. The HTTP response and the logs never include it.
+func TestingResetToken(direccion string) string {
 	if facades.Config().GetString("app.env") != "testing" {
 		return ""
 	}
-	return facades.Cache().GetString("auth:reset:" + normalizarCorreo(correo))
+	msg, ok := correo.Ultimo(normalizarCorreo(direccion))
+	if !ok {
+		return ""
+	}
+	return msg.Token
+}
+
+// VaciarBandejaPruebas drops simulated emails between tests.
+func VaciarBandejaPruebas() {
+	correo.Vaciar()
 }
 
 func (s *Service) Registrar(in RegistroInput) (SesionVista, error) {
@@ -115,35 +125,42 @@ func (s *Service) Refresh(token string) (SesionVista, error) {
 	if token == "" {
 		return SesionVista{}, validacion([]Campo{{Campo: "token_actualizacion", Mensaje: "Falta el token de actualización."}})
 	}
-	row, err := buscarActualizacion(db(), token)
-	if err != nil {
-		if isNotFound(err) {
-			return SesionVista{}, fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
-		}
-		return SesionVista{}, err
-	}
-	if row.RevocadoEn != nil {
-		return SesionVista{}, fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
-	}
-	if !time.Now().Before(row.VenceEn) {
-		return SesionVista{}, fallo(http.StatusUnauthorized, "TOKEN_VENCIDO", mensajeTokenVencido)
-	}
-	user, err := findUserByID(db(), row.UsuarioID)
-	if err != nil {
-		if isNotFound(err) {
-			return SesionVista{}, fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
-		}
-		return SesionVista{}, err
-	}
-	if user.Estado == domain.EstadoSuspendido {
-		return SesionVista{}, fallo(http.StatusForbidden, "PROHIBIDO", mensajeSuspendida)
-	}
 
 	var sesion SesionVista
-	err = facades.Orm().Transaction(func(tx contractsorm.Query) error {
-		now := time.Now()
-		if _, err := tx.Model(&models.SesionActualizacion{}).Where("id = ?", row.ID).Update("revocado_en", now); err != nil {
+	err := facades.Orm().Transaction(func(tx contractsorm.Query) error {
+		row, err := bloquearActualizacion(tx, token)
+		if err != nil {
+			if isNotFound(err) {
+				return fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
+			}
 			return err
+		}
+		if row.RevocadoEn != nil {
+			return fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
+		}
+		if !time.Now().Before(row.VenceEn) {
+			return fallo(http.StatusUnauthorized, "TOKEN_VENCIDO", mensajeTokenVencido)
+		}
+		user, err := findUserByID(tx, row.UsuarioID)
+		if err != nil {
+			if isNotFound(err) {
+				return fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
+			}
+			return err
+		}
+		if user.Estado == domain.EstadoSuspendido {
+			return fallo(http.StatusForbidden, "PROHIBIDO", mensajeSuspendida)
+		}
+		now := time.Now()
+		res, err := tx.Model(&models.SesionActualizacion{}).
+			Where("id = ?", row.ID).
+			Where("revocado_en IS NULL").
+			Update("revocado_en", now)
+		if err != nil {
+			return err
+		}
+		if res == nil || res.RowsAffected != 1 {
+			return fallo(http.StatusUnauthorized, "TOKEN_INVALIDO", mensajeTokenInvalido)
 		}
 		sesion, err = emitir(tx, user)
 		return err
@@ -215,10 +232,14 @@ func (s *Service) Olvide(in OlvideInput) error {
 	if err := registrarMensaje(user, now); err != nil {
 		return err
 	}
-	if facades.Config().GetString("app.env") == "testing" {
-		_ = facades.Cache().Put("auth:reset:"+user.Correo, token, time.Hour)
-	}
-	facades.Log().Infof("restablecer contrasena omitido destino=%s token=%s", user.Correo, token)
+	correo.Entregar(correo.Entrega{
+		Destino:   user.Correo,
+		Asunto:    "Restablece tu contraseña de Yvo",
+		Plantilla: "auth.restablecer_contrasena",
+		Cuerpo:    "Usa este enlace para restablecer tu contraseña. El token va solo en esta bandeja.",
+		Token:     token,
+	})
+	facades.Log().Infof("correo de restablecimiento omitido destino=%s", user.Correo)
 	return nil
 }
 
@@ -242,6 +263,16 @@ func (s *Service) Restablecer(in RestablecerInput) (SesionVista, error) {
 	}
 	if row.UsadoEn != nil || !time.Now().Before(row.VenceEn) {
 		return SesionVista{}, validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
+	}
+	cuenta, err := findUserByID(db(), row.UsuarioID)
+	if err != nil {
+		if isNotFound(err) {
+			return SesionVista{}, validacion([]Campo{{Campo: "token", Mensaje: mensajeEnlace}})
+		}
+		return SesionVista{}, err
+	}
+	if cuenta.Estado != domain.EstadoActivo && cuenta.Estado != domain.EstadoPendiente {
+		return SesionVista{}, fallo(http.StatusForbidden, "PROHIBIDO", mensajeSuspendida)
 	}
 	hashed, err := hashPassword(in.Contrasena)
 	if err != nil {
@@ -437,6 +468,12 @@ func emitir(q contractsorm.Query, user models.Usuario) (SesionVista, error) {
 func buscarActualizacion(q contractsorm.Query, token string) (models.SesionActualizacion, error) {
 	var row models.SesionActualizacion
 	err := q.Where("token_hash = ?", hashToken(token)).First(&row)
+	return row, found(row.ID, err)
+}
+
+func bloquearActualizacion(q contractsorm.Query, token string) (models.SesionActualizacion, error) {
+	var row models.SesionActualizacion
+	err := q.Where("token_hash = ?", hashToken(token)).LockForUpdate().First(&row)
 	return row, found(row.ID, err)
 }
 

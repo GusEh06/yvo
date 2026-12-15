@@ -4,7 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -49,6 +54,7 @@ func TestAuthTestSuite(t *testing.T) {
 func (s *AuthTestSuite) SetupTest() {
 	s.RefreshDatabase()
 	facades.Cache().Flush()
+	auth.VaciarBandejaPruebas()
 }
 
 var telSeq atomic.Uint64
@@ -372,6 +378,99 @@ func (s *AuthTestSuite) TestOlvideYRestablece() {
 	s.Equal("NO_AUTENTICADO", errorDe(vieja)["codigo"])
 }
 
+func (s *AuthTestSuite) TestOlvideNoEscribeElTokenEnElLog() {
+	correo := "log-" + uuid.NewString()[:8] + "@ejemplo.pa"
+	s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))
+	s.last.AssertCreated()
+	s.post("/api/v1/auth/olvide-contrasena", "", map[string]any{"correo": correo})
+	s.last.AssertOk()
+
+	token := auth.TestingResetToken(correo)
+	s.NotEmpty(token)
+	s.NotContains(leerLogs(), token)
+
+	var mensajes []models.MensajeSaliente
+	s.Require().NoError(facades.Orm().Query().Get(&mensajes))
+	for _, mensaje := range mensajes {
+		s.NotContains(mensaje.Asunto+mensaje.Destino+mensaje.Plantilla, token)
+		s.Equal("omitido", mensaje.Estado)
+	}
+}
+
+func (s *AuthTestSuite) TestRestablecerSuspendidoNoEmiteSesion() {
+	correo := "susp-" + uuid.NewString()[:8] + "@ejemplo.pa"
+	s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))
+	s.last.AssertCreated()
+	s.post("/api/v1/auth/olvide-contrasena", "", map[string]any{"correo": correo})
+	s.last.AssertOk()
+	token := auth.TestingResetToken(correo)
+	s.NotEmpty(token)
+
+	var user models.Usuario
+	s.Require().NoError(facades.Orm().Query().Where("correo = ?", correo).First(&user))
+	_, err := facades.Orm().Query().Model(&models.Usuario{}).Where("id = ?", user.ID).Update("estado", domain.EstadoSuspendido)
+	s.Require().NoError(err)
+
+	body := s.post("/api/v1/auth/restablecer-contrasena", "", map[string]any{
+		"token": token, "contrasena": "otra-clave-123",
+	})
+	s.last.AssertForbidden()
+	s.Equal("PROHIBIDO", errorDe(body)["codigo"])
+	s.NotContains(mustJSON(body), "token_acceso")
+
+	var otra models.Usuario
+	s.Require().NoError(facades.Orm().Query().Where("id = ?", user.ID).First(&otra))
+	s.True(facades.Hash().Check("clave-demo-123", otra.HashContrasena))
+	s.False(facades.Hash().Check("otra-clave-123", otra.HashContrasena))
+
+	var sesiones []models.SesionActualizacion
+	s.Require().NoError(facades.Orm().Query().Where("usuario_id = ?", user.ID).Get(&sesiones))
+	s.Len(sesiones, 1)
+}
+
+func (s *AuthTestSuite) TestRefreshRotacionAtomica() {
+	correo := "carrera-" + uuid.NewString()[:8] + "@ejemplo.pa"
+	creado := s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))
+	s.last.AssertCreated()
+	token := datosDe(creado)["token_actualizacion"].(string)
+	svc := auth.NewService()
+
+	const n = 8
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	type resultado struct {
+		sesion auth.SesionVista
+		err    error
+	}
+	salidas := make([]resultado, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			sesion, err := svc.Refresh(token)
+			salidas[i] = resultado{sesion: sesion, err: err}
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	exitos := 0
+	for _, salida := range salidas {
+		if salida.err == nil {
+			exitos++
+			s.NotEmpty(salida.sesion.TokenActualizacion)
+			s.NotEqual(token, salida.sesion.TokenActualizacion)
+			continue
+		}
+		var failure *auth.Failure
+		s.ErrorAs(salida.err, &failure)
+		s.Equal(http.StatusUnauthorized, failure.Status)
+		s.Equal("TOKEN_INVALIDO", failure.Codigo)
+	}
+	s.Equal(1, exitos)
+}
+
 func (s *AuthTestSuite) TestLoginDecimoIntento() {
 	correo := "limite-" + uuid.NewString()[:8] + "@ejemplo.pa"
 	s.post("/api/v1/auth/registro", "", persona(correo, telefonoNuevo()))
@@ -394,6 +493,24 @@ func (s *AuthTestSuite) claims(token string) *auth.AccessClaims {
 	})
 	s.Require().NoError(err)
 	return claims
+}
+
+func leerLogs() string {
+	var b strings.Builder
+	for _, root := range []string{"storage/logs", "../storage/logs", "../../storage/logs"} {
+		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return nil
+			}
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return nil
+			}
+			b.Write(raw)
+			return nil
+		})
+	}
+	return b.String()
 }
 
 func mustJSON(value any) string {
