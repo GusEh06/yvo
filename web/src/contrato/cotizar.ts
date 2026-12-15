@@ -18,6 +18,13 @@ export class FueraDeCobertura extends Error {
   }
 }
 
+export class SeguroInvalido extends Error {
+  constructor() {
+    super('Si aseguras, el valor tiene que ser mayor que 0 y como máximo B/. 1,000.00.')
+    this.name = 'SeguroInvalido'
+  }
+}
+
 export type MontosCotizacion = {
   kmRecta: number
   kmRuta: number
@@ -32,21 +39,26 @@ export type MontosCotizacion = {
   total: number
 }
 
-/** Anillo de la demo: hasta 2.5 km vale 3.50, hasta 10 km vale 4.50. */
-export function anilloPorKm(kmRecta: number) {
-  if (kmRecta <= 2.5) return 3.5
-  if (kmRecta <= 10) return 4.5
-  return 6
+/** Half-up: el empate sube. */
+export function halfUp(valor: number, decimales: number) {
+  const factor = 10 ** decimales
+  return Math.round(valor * factor) / factor
 }
 
-function redondear(valor: number, decimales: number) {
-  const factor = 10 ** decimales
-  return Math.round((valor + Number.EPSILON) * factor) / factor
+/** 0–3 inclusive 3.50; >3–6 4.50; >6–10 6.00; >10–15 8.00. */
+export function anilloPorKm(kmRecta: number) {
+  const km = halfUp(kmRecta, 3)
+  if (km > 15) throw new FueraDeCobertura(km)
+  if (km <= 3) return 3.5
+  if (km <= 6) return 4.5
+  if (km <= 10) return 6
+  return 8
 }
 
 /**
- * Desglose de la tarifa. El total se trunca al múltiplo de B/. 0.05 inferior,
- * como el ejemplo de B/. 8.25 en specs/api.md.
+ * Orden de specs/business-rules.md: q3 de la recta, anillo, piso de 0.400 km
+ * solo para el umbral, recargo, tamaño, seguro con mínimo 0.50 y máximo 15.00,
+ * y total half-up al cuarto de balboa.
  */
 export function calcularMontos(input: {
   kmRecta: number
@@ -55,19 +67,27 @@ export function calcularMontos(input: {
   valorDeclarado: number
   quiereSeguro: boolean
 }): MontosCotizacion {
-  if (input.kmRecta > 15) throw new FueraDeCobertura(input.kmRecta)
-  const anillo = anilloPorKm(input.kmRecta)
-  const kmUmbral = redondear(input.kmRecta * 1.4, 3)
-  const kmExceso = redondear(Math.max(0, input.kmRuta - kmUmbral), 3)
-  const recargo = redondear(kmExceso * 0.35, 4)
+  const kmRecta = halfUp(input.kmRecta, 3)
+  const kmRuta = halfUp(input.kmRuta, 3)
+  const anillo = anilloPorKm(kmRecta)
+  const baseUmbral = kmRecta >= 0.4 ? kmRecta : 0.4
+  const kmUmbral = halfUp(1.4 * baseUmbral, 3)
+  const kmExceso = halfUp(Math.max(0, kmRuta - kmUmbral), 3)
+  const recargo = halfUp(0.35 * kmExceso, 4)
   const multiplicador = MULTIPLICADOR[input.tamano]
-  const montoTamano = redondear((anillo + recargo) * multiplicador, 4)
-  const seguro = input.quiereSeguro ? redondear(input.valorDeclarado * 0.015, 2) : 0
-  const crudo = redondear(montoTamano + seguro, 4)
-  const total = Math.floor(crudo * 20 + 1e-8) / 20
+  const montoTamano = halfUp((anillo + recargo) * multiplicador, 4)
+  let seguro = 0
+  if (input.quiereSeguro) {
+    if (!(input.valorDeclarado > 0) || input.valorDeclarado > 1000) throw new SeguroInvalido()
+    const prima = halfUp(input.valorDeclarado * 0.015, 2)
+    seguro = Math.min(15, Math.max(0.5, prima))
+  }
+  const crudo = halfUp(montoTamano + seguro, 4)
+  const pasos = Math.round(crudo / 0.25)
+  const total = halfUp(pasos * 0.25, 2)
   return {
-    kmRecta: input.kmRecta,
-    kmRuta: input.kmRuta,
+    kmRecta,
+    kmRuta,
     kmUmbral,
     kmExceso,
     anillo,
@@ -87,5 +107,5 @@ export function kilometrosDeRuta(origen: { lat: number; lng: number }, destino: 
   for (let index = 1; index < ruta.length; index += 1) {
     metros += haversineMeters(ruta[index - 1], ruta[index])
   }
-  return { kmRecta: recta, kmRuta: metros / 1000, ruta }
+  return { kmRecta: halfUp(recta, 3), kmRuta: halfUp(metros / 1000, 3), ruta }
 }

@@ -104,6 +104,13 @@ export function EnviarPage() {
       setError('El celular de quien recibe tiene que ser de Panamá: 8 dígitos y empieza con 6.')
       return
     }
+    if (seguro) {
+      const declarado = Number(valor.replace(',', '.'))
+      if (!(declarado > 0) || declarado > 1000) {
+        setError('Si aseguras, el valor tiene que ser mayor que 0 y como máximo B/. 1,000.00.')
+        return
+      }
+    }
     if (contenido.trim().length < 2) {
       setError('Cuéntanos qué va dentro.')
       return
@@ -114,7 +121,7 @@ export function EnviarPage() {
       const envio = await api.crearEnvio({
         cotizacion_id: cotizacion.id,
         destinatario_nombre: nombre.trim(),
-        destinatario_telefono: telefono,
+        destinatario_telefono: `+507${telefono}`,
         contenido: contenido.trim(),
         notas: notas.trim() || null,
       })

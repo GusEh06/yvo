@@ -66,7 +66,6 @@ export type Envio = {
   monto_total: string | null
   moneda: 'PAB'
   enlace: string | null
-  ruta: { lat: number; lng: number }[]
   creado_en: string
   actualizado_en: string
 }
