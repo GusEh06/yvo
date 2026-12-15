@@ -1,7 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import '@fontsource-variable/outfit/wght.css'
+import '@fontsource-variable/bricolage-grotesque/wght.css'
+import '@fontsource/dm-mono/400.css'
+import '@fontsource/figtree/400.css'
+import '@fontsource/figtree/600.css'
+import '@fontsource/figtree/700.css'
 
 import { App } from '@/App'
 import '@/index.css'

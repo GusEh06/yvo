@@ -1,6 +1,6 @@
 import { NavLink, Outlet, Link } from 'react-router-dom'
 
-import { YvoAvatar } from '@/components/brand/YvoAvatar'
+import { YvoAvatar } from '@/brand/avatar/YvoAvatar'
 import { primaryNav } from '@/components/layout/nav'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
@@ -44,6 +44,7 @@ function SectionLinks({ className }: { className?: string }) {
 }
 
 export function AppShell() {
+  const { theme } = useTheme()
   return (
     <div className="flex min-h-dvh flex-col">
       <a className="skip-link" href="#contenido">
@@ -56,7 +57,7 @@ export function AppShell() {
             className="flex items-center gap-3 rounded-lg"
             aria-label="Yvo, inicio"
           >
-            <YvoAvatar className="h-11 w-9" />
+            <YvoAvatar state="idle" theme={theme} size={44} />
             <span className="display text-4xl">Yvo</span>
           </Link>
           <div className="flex items-center gap-6">
@@ -71,7 +72,7 @@ export function AppShell() {
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-8">
-          <YvoAvatar className="h-8 w-7" />
+          <YvoAvatar state="idle" theme={theme} size={36} />
           <p>Yvo mueve paquetes dentro de Ciudad de Panamá.</p>
         </div>
       </footer>

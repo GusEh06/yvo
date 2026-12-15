@@ -9,7 +9,7 @@ const fallback = {
 
 export type BrandColor = keyof typeof fallback
 
-/** Lee el token desde tokens.css. El fallback solo cubre el primer pintado. */
+/** Lee el alias definido en index.css a partir de yvo-tokens.css. */
 export function brandColor(name: BrandColor) {
   if (typeof document === 'undefined') return fallback[name]
   const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()

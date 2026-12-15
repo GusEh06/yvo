@@ -33,7 +33,7 @@ Son las de esa guía.
 
 Si no hay llave de mapas, el mapa es Leaflet con teselas de CARTO / OpenStreetMap. El WebSocket del seguimiento real sale de `VITE_API_URL`: cambia el protocolo (`http` a `ws`, `https` a `wss`) y conserva la ruta base, así que `https://host/yvo` habla con `wss://host/yvo`. El módulo del mock solo se carga si `VITE_USE_MOCKS` no es `false`.
 
-Los colores viven en `src/brand/tokens.css`. Cuando llegue `branding/`, ese archivo es el que se reemplaza. El isotipo provisional está en `src/components/brand/YvoAvatar.tsx`.
+Los colores son una copia de `branding/tokens/yvo-tokens.css` en `src/brand/yvo-tokens.css`. El avatar es la copia de `branding/avatar/YvoAvatar.tsx`. El contrato está en `specs/api.md`. No hay `web/.env.example` en esta rama: las variables públicas están en la tabla de abajo.
 
 La tarifa de muestra es B/. 3.50, la misma cifra que la app móvil. El tamaño no la cambia. Un recargo por desvío (ruta mayor a 1.4 veces la línea recta) está descrito en la guía de claves y queda para cuando exista `specs/api.md`.
 

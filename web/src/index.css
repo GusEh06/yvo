@@ -1,9 +1,27 @@
 @import 'tailwindcss';
-@import './brand/tokens.css';
+@import './brand/yvo-tokens.css';
+
+/* Alias para el mapa y las reglas de sección. Los valores viven en yvo-tokens.css. */
+:root {
+  --magenta: var(--brand);
+  --orange: var(--highlight);
+  --jade: var(--yvo-jade-500);
+  --blush: var(--yvo-blush);
+  --eggplant: var(--yvo-aubergine);
+  --night: var(--yvo-night);
+  --button-press: var(--yvo-magenta-800);
+  --danger: var(--destructive);
+  --route: var(--yvo-jade-500);
+  --route-casing: var(--foreground);
+}
+
+.dark {
+  --button-press: var(--yvo-magenta-500);
+}
 
 @theme inline {
-  --font-sans: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
