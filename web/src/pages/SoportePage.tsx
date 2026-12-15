@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { useApi } from '@/components/api/ApiProvider'
 import { CityMap } from '@/components/map/CityMap'
 import type { MapMarker } from '@/components/map/types'
+import { PestanasMesa, type VistaMesa } from '@/components/mesa/PestanasMesa'
+import { BandejaTickets } from '@/components/tickets/BandejaTickets'
 import { Button } from '@/components/ui/button'
 import type { Envio, EstadoEnvio, RepartidorMesa } from '@/contrato/tipos'
 import { buildRoute } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
 import { entrarMesa, rolMesa, type RolMesa } from '@/session/mesa'
-import { cerrarSesion, guardarToken, tomarAvisoSesion } from '@/session/sesion'
+import { cerrarSesion, guardarToken, guardarUsuario, tomarAvisoSesion } from '@/session/sesion'
+import { sinAtender as contarSinAtender } from '@/tickets/reglas'
 
 const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -24,13 +27,16 @@ const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
 export function SoportePage() {
   usePageTitle('Mesa')
   const api = useApi()
+  const [params, setParams] = useSearchParams()
+  const vista: VistaMesa = params.get('vista') === 'tickets' ? 'tickets' : 'envios'
+  const [sinAtender, setSinAtender] = useState(0)
   const [rol, setRol] = useState<RolMesa | null>(() => rolMesa())
   const [estado, setEstado] = useState<'' | EstadoEnvio>('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [envios, setEnvios] = useState<Envio[]>([])
   const [repartidores, setRepartidores] = useState<RepartidorMesa[]>([])
-  const [elegido, setElegido] = useState<string | null>(null)
+  const [elegido, setElegido] = useState<string | null>(() => params.get('envio'))
   const [repartidorId, setRepartidorId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -79,6 +85,32 @@ export function SoportePage() {
     }
   }, [api, rol, envio])
 
+  useEffect(() => {
+    if (!rol) return
+    let live = true
+    api
+      .listarTickets({ estado: 'abierto' })
+      .then((lista) => {
+        if (live) setSinAtender(contarSinAtender(lista))
+      })
+      .catch(() => {
+        if (live) setSinAtender(0)
+      })
+    return () => {
+      live = false
+    }
+  }, [api, rol, vista])
+
+  function cambiarVista(siguiente: VistaMesa) {
+    setParams(siguiente === 'tickets' ? { vista: 'tickets' } : {})
+  }
+
+  function abrirEnvio(envioId: string) {
+    setElegido(envioId)
+    setAviso(null)
+    setParams({})
+  }
+
   async function asignar() {
     if (!envio || !repartidorId) return
     setPendiente(true)
@@ -106,6 +138,7 @@ export function SoportePage() {
         'clave-demo-123',
       )
       guardarToken(sesion.token_acceso)
+      guardarUsuario({ id: sesion.usuario.id, nombre: sesion.usuario.nombre })
       entrarMesa(siguiente)
       setRol(siguiente)
     } catch (reason) {
@@ -148,6 +181,37 @@ export function SoportePage() {
     )
   }
 
+  if (vista === 'tickets') {
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-12">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="section-kicker">
+              <span className="section-kicker-rule" aria-hidden="true" />
+              {rol === 'admin' ? 'Admin' : 'Soporte'}
+            </p>
+            <h1 className="display mt-4 text-5xl">Lo que te escribe la gente.</h1>
+          </div>
+          <button
+            type="button"
+            className="underline underline-offset-4"
+            onClick={() => {
+              cerrarSesion()
+              setAvisoEntrada(null)
+              setRol(null)
+            }}
+          >
+            Salir
+          </button>
+        </div>
+        <div className="mt-8">
+          <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
+          <BandejaTickets envioInicial={params.get('envio')} onAbrirEnvio={abrirEnvio} />
+        </div>
+      </div>
+    )
+  }
+
   const markers: MapMarker[] = envio
     ? [
         { id: 'origen', position: envio.origen, kind: 'origin', label: envio.origen.barrio },
@@ -158,6 +222,7 @@ export function SoportePage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
       <div>
+        <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="section-kicker">

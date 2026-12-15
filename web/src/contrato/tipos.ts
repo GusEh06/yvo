@@ -183,3 +183,48 @@ export type CrearEnvio = {
   contenido: string
   notas: string | null
 }
+
+export type CategoriaTicket = 'donde_esta' | 'dano' | 'pago' | 'otro'
+
+export type EstadoTicket = 'abierto' | 'en_atencion' | 'resuelto' | 'cerrado'
+
+export type PrioridadTicket = 'normal' | 'alta'
+
+export type PersonaTicket = { id: string; nombre: string }
+
+export type MensajeTicket = {
+  id: string
+  autor: PersonaTicket
+  cuerpo: string
+  creado_en: string
+}
+
+export type Ticket = {
+  id: string
+  envio_id: string
+  codigo_envio: string
+  asunto: string
+  categoria: CategoriaTicket
+  estado: EstadoTicket
+  prioridad: PrioridadTicket
+  abierto_por: PersonaTicket
+  asignado_a: PersonaTicket | null
+  mensajes: MensajeTicket[]
+  creado_en: string
+  actualizado_en: string
+}
+
+export type PedirAyuda = {
+  categoria: CategoriaTicket
+  mensaje: string
+}
+
+export type CambiarTicket = {
+  estado?: EstadoTicket
+  prioridad?: PrioridadTicket
+  asignado_a?: string | null
+}
+
+export type FiltroTickets = {
+  estado?: EstadoTicket | ''
+}

@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { useApi } from '@/components/api/ApiProvider'
 import type { Envio } from '@/contrato/tipos'
+import { AyudaEnvio } from '@/components/tickets/AyudaEnvio'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney, formatPhone } from '@/lib/format'
 
@@ -85,6 +86,7 @@ export function EnvioPage() {
               </Link>
             </p>
           ) : null}
+          <AyudaEnvio envioId={envio.id} codigo={envio.codigo} />
         </>
       ) : null}
     </div>

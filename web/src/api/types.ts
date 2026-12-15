@@ -1,3 +1,4 @@
+import type { CambiarTicket, FiltroTickets, PedirAyuda, Ticket as TicketContrato } from '@/contrato/tipos'
 import type { Confirmacion, Cotizacion, CrearEnvio, Envio, FiltroMesa, MarcoWs, Negocio, PedirCotizacion, RastreoPublico, RepartidorMesa, ResumenMensual, Sesion } from '@/contrato/tipos'
 
 /**
@@ -191,6 +192,11 @@ export type YvoApi = {
   listarMesa(filtro?: FiltroMesa): Promise<Envio[]>
   listarRepartidores(lat: number, lng: number): Promise<RepartidorMesa[]>
   asignarEnvio(envioId: string, repartidorId: string): Promise<Envio>
+  pedirAyuda(envioId: string, ayuda: PedirAyuda): Promise<TicketContrato>
+  listarTickets(filtro?: FiltroTickets): Promise<TicketContrato[]>
+  obtenerTicket(ticketId: string): Promise<TicketContrato>
+  escribirEnTicket(ticketId: string, cuerpo: string): Promise<TicketContrato>
+  cambiarTicket(ticketId: string, cambio: CambiarTicket): Promise<TicketContrato>
   iniciarSesion(correo: string, contrasena: string): Promise<Sesion>
   obtenerNegocio(): Promise<Negocio>
   resumenMes(mes: string): Promise<ResumenMensual>

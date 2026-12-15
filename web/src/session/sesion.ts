@@ -5,6 +5,7 @@ import { salirMesa } from '@/session/mesa'
 
 const CLAVE = 'yvo.token'
 const AVISO = 'yvo.aviso'
+const USUARIO = 'yvo.usuario'
 export const MENSAJE_SESION = 'Tu sesión venció. Vuelve a entrar.'
 export const RUTA_ENTRADA = '/soporte'
 
@@ -23,6 +24,24 @@ export function olvidarToken() {
 export function cerrarSesion() {
   salirMesa()
   olvidarToken()
+  borrar(USUARIO)
+}
+
+/** Quién entró, para saber cuáles mensajes y tickets son suyos. Vive con el token, en la misma sesión del navegador. */
+export function guardarUsuario(usuario: { id: string; nombre: string }) {
+  escribir(USUARIO, JSON.stringify({ id: usuario.id, nombre: usuario.nombre }))
+}
+
+export function usuarioActual(): { id: string; nombre: string } | null {
+  const crudo = leer(USUARIO)
+  if (!crudo) return null
+  try {
+    const valor = JSON.parse(crudo) as { id?: unknown; nombre?: unknown }
+    if (typeof valor.id === 'string' && typeof valor.nombre === 'string') return { id: valor.id, nombre: valor.nombre }
+  } catch {
+    /* se ignora un valor dañado */
+  }
+  return null
 }
 
 export function tomarAvisoSesion() {

@@ -1,0 +1,174 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { resetContratoForTests } from '@/contrato/envios'
+import {
+  actorDeMock,
+  ADMIN,
+  ANA,
+  cambiarTicket,
+  CARLA,
+  escribirEnTicket,
+  listarTickets,
+  obtenerTicket,
+  pedirAyuda,
+  resetTicketsForTests,
+  type Actor,
+} from '@/contrato/tickets'
+import { entrarMesa } from '@/session/mesa'
+
+const CLAVE = 'yvo.contrato.tickets.v1'
+const memory = new Map<string, string>()
+
+function installStorage() {
+  memory.clear()
+  const caja = {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value)
+    },
+    removeItem: (key: string) => memory.delete(key),
+    clear: () => memory.clear(),
+    key: (index: number) => [...memory.keys()][index] ?? null,
+    get length() {
+      return memory.size
+    },
+  }
+  vi.stubGlobal('localStorage', caja)
+  vi.stubGlobal('sessionStorage', caja)
+}
+
+const OTRA: Actor = { id: 'a1000009-0000-4000-8000-000000000009', nombre: 'Marta', rol: 'persona' }
+
+afterEach(() => {
+  resetTicketsForTests()
+  resetContratoForTests()
+  vi.unstubAllGlobals()
+})
+
+describe('tickets del mock', () => {
+  it('siembra tres tickets: soporte los ve todos y Ana los suyos', () => {
+    installStorage()
+    expect(listarTickets(CARLA).map((item) => item.codigo_envio).sort()).toEqual(['YVO-2219', 'YVO-4K7M', 'YVO-8D4C'])
+    expect(listarTickets(ANA)).toHaveLength(3)
+    expect(listarTickets(OTRA)).toHaveLength(0)
+    expect(listarTickets(CARLA, { estado: 'resuelto' }).map((item) => item.codigo_envio)).toEqual(['YVO-8D4C'])
+  })
+
+  it('AC-43: pedir ayuda crea un ticket abierto con el mensaje de Ana', () => {
+    installStorage()
+    const nuevo = pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'dano', mensaje: '  Llegó con la caja abierta.  ' })
+    expect(nuevo.estado).toBe('abierto')
+    expect(nuevo.asunto).toBe('Ayuda con YVO-3N1A')
+    expect(nuevo.categoria).toBe('dano')
+    expect(nuevo.prioridad).toBe('normal')
+    expect(nuevo.abierto_por.nombre).toBe('Ana')
+    expect(nuevo.mensajes.map((item) => item.cuerpo)).toEqual(['Llegó con la caja abierta.'])
+    expect(listarTickets(CARLA, { estado: 'abierto' }).map((item) => item.id)).toContain(nuevo.id)
+  })
+
+  it('AC-44: pedir ayuda otra vez devuelve el mismo ticket y no crea otro', () => {
+    installStorage()
+    const primero = pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'dano', mensaje: 'Llegó con la caja abierta.' })
+    const total = listarTickets(CARLA).length
+    const segundo = pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Otra cosa distinta.' })
+    expect(segundo.id).toBe(primero.id)
+    expect(segundo.mensajes).toHaveLength(1)
+    expect(listarTickets(CARLA)).toHaveLength(total)
+  })
+
+  it('el envío con ticket en atención también devuelve ese', () => {
+    installStorage()
+    const existente = pedirAyuda(ANA, 'env_demo_espera', { categoria: 'otro', mensaje: 'Sigue sin repartidor.' })
+    expect(existente.id).toBe('tk_demo_espera')
+    expect(existente.estado).toBe('en_atencion')
+  })
+
+  it('después de resuelto y cerrado, un envío puede abrir un ticket nuevo', () => {
+    installStorage()
+    const resuelto = obtenerTicket(ANA, 'tk_demo_pago')
+    expect(resuelto.estado).toBe('resuelto')
+    const nuevo = pedirAyuda(ANA, resuelto.envio_id, { categoria: 'pago', mensaje: 'Otro cobro raro.' })
+    expect(nuevo.id).not.toBe(resuelto.id)
+    expect(nuevo.estado).toBe('abierto')
+  })
+
+  it('rechaza lo que no se puede: categoría, mensaje, envío y soporte pidiendo ayuda', () => {
+    installStorage()
+    expect(() => pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'raro' as never, mensaje: 'Hola, hay un problema.' })).toThrow('Elige qué pasa.')
+    expect(() => pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: ' ' })).toThrow('Escribe un mensaje.')
+    expect(() => pedirAyuda(ANA, 'env_no_existe', { categoria: 'otro', mensaje: 'Hola, hay un problema.' })).toThrow('Ese envío no está.')
+    expect(() => pedirAyuda(CARLA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Hola, hay un problema.' })).toThrow('PROHIBIDO')
+  })
+
+  it('soporte que escribe en uno abierto lo pasa a en atención', () => {
+    installStorage()
+    const respuesta = escribirEnTicket(CARLA, 'tk_demo_donde', 'Ya lo estoy viendo.')
+    expect(respuesta.estado).toBe('en_atencion')
+    expect(respuesta.mensajes).toHaveLength(2)
+    expect(respuesta.mensajes[1].autor.nombre).toBe('Carla')
+    expect(obtenerTicket(ANA, 'tk_demo_donde').estado).toBe('en_atencion')
+  })
+
+  it('AC-46: Carla lo marca resuelto y Ana lo ve resuelto', () => {
+    installStorage()
+    const movido = cambiarTicket(CARLA, 'tk_demo_donde', { estado: 'resuelto' })
+    expect(movido.estado).toBe('resuelto')
+    expect(obtenerTicket(ANA, 'tk_demo_donde').estado).toBe('resuelto')
+  })
+
+  it('el flujo no retrocede ni salta a un estado que no toca', () => {
+    installStorage()
+    expect(() => cambiarTicket(CARLA, 'tk_demo_pago', { estado: 'abierto' })).toThrow('TRANSICION_INVALIDA')
+    expect(() => cambiarTicket(CARLA, 'tk_demo_espera', { estado: 'cerrado' })).toThrow('TRANSICION_INVALIDA')
+    expect(cambiarTicket(ADMIN, 'tk_demo_pago', { estado: 'cerrado' }).estado).toBe('cerrado')
+    expect(() => escribirEnTicket(CARLA, 'tk_demo_pago', 'Una última cosa.')).toThrow('cerrado')
+  })
+
+  it('Ana reabre un ticket resuelto o cerrado escribiendo', () => {
+    installStorage()
+    const reabierto = escribirEnTicket(ANA, 'tk_demo_pago', 'Sigue sin cuadrarme.')
+    expect(reabierto.estado).toBe('abierto')
+    cambiarTicket(CARLA, 'tk_demo_pago', { estado: 'resuelto' })
+    cambiarTicket(CARLA, 'tk_demo_pago', { estado: 'cerrado' })
+    expect(escribirEnTicket(ANA, 'tk_demo_pago', 'Quiero que lo vean otra vez.').estado).toBe('abierto')
+  })
+
+  it('solo soporte y admin mueven un ticket, y una persona no ve los de otra', () => {
+    installStorage()
+    expect(() => cambiarTicket(ANA, 'tk_demo_donde', { estado: 'resuelto' })).toThrow('PROHIBIDO')
+    expect(() => obtenerTicket(OTRA, 'tk_demo_donde')).toThrow('Ese ticket no está.')
+    expect(() => escribirEnTicket(OTRA, 'tk_demo_donde', 'Yo también.')).toThrow('Ese ticket no está.')
+  })
+
+  it('cambia prioridad y asignación, y no acepta a quien no es de soporte', () => {
+    installStorage()
+    const alto = cambiarTicket(CARLA, 'tk_demo_donde', { prioridad: 'alta', asignado_a: CARLA.id })
+    expect(alto.prioridad).toBe('alta')
+    expect(alto.asignado_a).toEqual({ id: CARLA.id, nombre: 'Carla' })
+    expect(cambiarTicket(CARLA, 'tk_demo_donde', { asignado_a: null }).asignado_a).toBeNull()
+    expect(() => cambiarTicket(CARLA, 'tk_demo_donde', { asignado_a: ANA.id })).toThrow('Esa persona no está en soporte.')
+  })
+
+  it('guarda en localStorage y lo recupera después de recargar', () => {
+    installStorage()
+    const nuevo = pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'pago', mensaje: 'No me llegó el recibo.' })
+    expect(memory.has(CLAVE)).toBe(true)
+    resetTicketsForTests()
+    expect(obtenerTicket(ANA, nuevo.id).mensajes[0].cuerpo).toBe('No me llegó el recibo.')
+  })
+
+  it('sin localStorage sigue en memoria', () => {
+    vi.stubGlobal('localStorage', undefined)
+    const nuevo = pedirAyuda(ANA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Una duda sobre el envío.' })
+    expect(obtenerTicket(ANA, nuevo.id).id).toBe(nuevo.id)
+  })
+
+  it('el actor del mock sale del rol de la mesa: sin rol es Ana', () => {
+    installStorage()
+    expect(actorDeMock().nombre).toBe('Ana')
+    entrarMesa('soporte')
+    expect(actorDeMock().nombre).toBe('Carla')
+    entrarMesa('admin')
+    expect(actorDeMock().nombre).toBe('Admin')
+  })
+})
