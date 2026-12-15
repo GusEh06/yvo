@@ -2,9 +2,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ruta = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/mapa/ruta-panama.json'), 'utf8'),
+const crudo = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../docs/mocks/ruta-simulador-panama.json'), 'utf8'),
 );
+const ruta = {
+  envioId: 'f6000001-0000-4000-8000-000000000001',
+  puntos: (crudo.datos?.puntos ?? crudo.puntos).map((punto) => ({ lat: punto.lat, lng: punto.lng })),
+};
 
 const args = new Map();
 const argv = process.argv.slice(2);

@@ -4,12 +4,11 @@ import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
-import { espacio } from '@/tema/tokens';
+import { espacio, tipo } from '@/tema/tokens';
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { tipo } from '@/tema/tokens';
 
 export default function Recoger() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -80,7 +79,7 @@ export default function Recoger() {
             uri={foto}
             onChange={setFoto}
             titulo="Foto de la recogida"
-            detalle={`Toma una foto del paquete en ${envio.recogida.direccion}. Así ${envio.remitente.nombre.split(' ')[0]} sabe que ya salió.`}
+            detalle={`Toma una foto del paquete en ${envio.origen.direccion}. Así quien lo envía sabe que ya salió.`}
           />
         </View>
       </View>

@@ -28,7 +28,7 @@ export default function Simulador() {
         <Volver />
         <Text style={tipo.titulo}>Simulación</Text>
         <Text style={[tipo.secundario, estilos.texto]}>
-          El recorrido de Ana sale por Avenida Central España, en Obarrio, baja por Calle Moisés Levy y toma el Corredor Sur hasta Town Center, en Costa del Este.
+          El recorrido de demostración sale de Obarrio, baja por El Cangrejo y Bella Vista, y llega al Casco Antiguo.
         </Text>
         <View style={estilos.mapa}>
           <Mapa
@@ -43,7 +43,7 @@ export default function Simulador() {
         </View>
         {enCamino ? (
           <Text style={tipo.secundario}>
-            {terminado ? 'Llegó a Costa del Este.' : activo ? `Va por el punto ${indice + 1} de ${total}.` : 'Lista para caminar la ruta.'}
+            {terminado ? 'Llegó al Casco Antiguo.' : activo ? `Va por el punto ${indice + 1} de ${total}.` : 'Lista para caminar la ruta.'}
           </Text>
         ) : (
           <Text style={tipo.cuerpo}>

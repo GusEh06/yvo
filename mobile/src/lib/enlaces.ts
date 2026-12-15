@@ -1,11 +1,11 @@
 import * as Linking from 'expo-linking';
 
-export function enlaceHttps(id: string) {
-  return `https://yvo.pa/seguimiento/${id}`;
+export function enlaceHttps(token: string) {
+  return `https://yvo.pa/r/${token}`;
 }
 
-export function enlaceEsquema(id: string) {
-  return `yvo://seguimiento/${id}`;
+export function enlaceEsquema(token: string) {
+  return `yvo://rastreo/${token}`;
 }
 
 export function enlaceActual(id: string) {

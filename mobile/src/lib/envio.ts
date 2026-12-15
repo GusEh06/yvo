@@ -1,9 +1,13 @@
-import type { EstadoEnvio, Lugar } from '@/datos';
+import type { Direccion, EstadoEnvio } from '@/datos';
 
-export function fraseEstado(estado: EstadoEnvio) {
+export function fraseEstado(estado: EstadoEnvio): string {
   switch (estado) {
-    case 'creado':
-      return 'Recién creado';
+    case 'borrador':
+      return 'Todavía es un borrador';
+    case 'cotizado':
+      return 'La tarifa ya quedó fija';
+    case 'confirmado':
+      return 'Estamos buscando un repartidor';
     case 'asignado':
       return 'Por aceptar';
     case 'aceptado':
@@ -12,6 +16,8 @@ export function fraseEstado(estado: EstadoEnvio) {
       return 'Recogido, falta salir';
     case 'en_camino':
       return 'En camino';
+    case 'incidencia':
+      return 'Hay un problema con este envío';
     case 'entregado':
       return 'Entregado';
     case 'cancelado':
@@ -23,6 +29,6 @@ export function esPendiente(estado: EstadoEnvio) {
   return estado !== 'entregado' && estado !== 'cancelado';
 }
 
-export function fraseLugar(lugar: Lugar) {
-  return `${lugar.barrio} · ${lugar.direccion}`;
+export function fraseLugar(lugar: Direccion) {
+  return lugar.direccion.includes(lugar.barrio) ? lugar.direccion : `${lugar.barrio} · ${lugar.direccion}`;
 }

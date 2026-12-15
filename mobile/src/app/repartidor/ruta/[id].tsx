@@ -52,7 +52,7 @@ export default function EnCamino() {
             lat: ubicacion.coords.latitude,
             lng: ubicacion.coords.longitude,
             rumbo: ubicacion.coords.heading ?? 0,
-            velocidad: ubicacion.coords.speed ?? 0,
+            velocidad_kmh: ubicacion.coords.speed ?? 0,
           });
         },
       );
@@ -92,7 +92,7 @@ export default function EnCamino() {
   const ruta = puntosDe(envio.id);
   const posicion = datos?.posicion;
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
-  const centro = posicion ?? { lat: envio.recogida.lat, lng: envio.recogida.lng };
+  const centro = posicion ?? { lat: envio.origen.lat, lng: envio.origen.lng };
   const falta = ruta && posicion ? formatoDistancia(metrosDesde(ruta, indice)) : 'Compartiendo tu ubicación';
 
   return (
@@ -103,16 +103,16 @@ export default function EnCamino() {
         ruta={ruta ?? undefined}
         recorrido={ruta && posicion ? ruta.slice(0, indice + 1) : undefined}
         marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : undefined}
-        origen={{ lat: envio.recogida.lat, lng: envio.recogida.lng }}
-        destino={{ lat: envio.entrega.lat, lng: envio.entrega.lng }}
+        origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
+        destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
       />
       <View style={[estilos.volver, { top: insets.top + 8 }]}>
         <Volver />
       </View>
       <View style={[estilos.hoja, { paddingBottom: Math.max(insets.bottom, espacio.lg) }]}>
-        <Text style={tipo.seccion}>Vas para {envio.entrega.barrio}</Text>
-        <Text style={tipo.cuerpo}>{envio.entrega.direccion}</Text>
-        <Text style={tipo.secundario}>{envio.destinatario.nombre} te espera</Text>
+        <Text style={tipo.seccion}>Vas para {envio.destino.barrio}</Text>
+        <Text style={tipo.cuerpo}>{envio.destino.direccion}</Text>
+        <Text style={tipo.secundario}>{envio.destinatario_nombre} te espera</Text>
         <Text style={estilos.ubicacion}>
           {simulando ? 'Recorriendo la ruta de demostración' : gps === 'denegado' ? 'No tengo el GPS de este teléfono' : falta}
         </Text>

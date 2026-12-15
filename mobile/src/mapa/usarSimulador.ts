@@ -11,7 +11,7 @@ type Opciones = {
   rapido?: boolean;
 };
 
-/** Camina la ruta de Obarrio a Costa del Este y publica cada punto con enviarPosicion. */
+/** Camina la polilínea de docs/mocks y publica cada punto con enviarPosicion. */
 export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
   const paso = useRef(0);
   const [indice, setIndice] = useState(0);
@@ -22,8 +22,6 @@ export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
     if (!activo) return;
     let vivo = true;
     paso.current = 0;
-    setIndice(0);
-    setTerminado(false);
     const salto = rapido ? 3 : 1;
     const espera = rapido ? 220 : 700;
 
@@ -39,7 +37,7 @@ export function useSimulador({ envioId, activo, rapido = true }: Opciones) {
           lat: actual.lat,
           lng: actual.lng,
           rumbo: rumboGrados(actual, siguiente),
-          velocidad: rapido ? 24 : 9,
+          velocidad_kmh: rapido ? 24 : 9,
         })
         .catch(() => undefined);
       const proximo = Math.min(i + salto, puntos.length - 1);

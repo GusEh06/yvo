@@ -1,7 +1,7 @@
 import { EstadoCargando, EstadoError, EstadoVacio } from '@/componentes/Estados';
 import { Marca } from '@/componentes/Marca';
 import { Pantalla } from '@/componentes/Pantalla';
-import { cliente, useEnvios, useSesion, type Envio } from '@/datos';
+import { useEnvios, useSesion, type Envio } from '@/datos';
 import { esPendiente, fraseEstado, fraseLugar } from '@/lib/envio';
 import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
@@ -84,10 +84,8 @@ function Fila({ envio, ultima }: { envio: Envio; ultima: boolean }) {
       style={[estilos.fila, !ultima && estilos.filaBorde]}
     >
       <View style={estilos.filaTexto}>
-        <Text style={tipo.cuerpoFuerte}>{envio.destinatario.nombre}</Text>
-        <Text style={tipo.secundario}>
-          {envio.entrega.direccion.includes(envio.entrega.barrio) ? envio.entrega.direccion : fraseLugar(envio.entrega)}
-        </Text>
+        <Text style={tipo.cuerpoFuerte}>{envio.destinatario_nombre}</Text>
+        <Text style={tipo.secundario}>{fraseLugar(envio.destino)}</Text>
         <View style={estilos.estado}>
           {enCamino ? <View style={estilos.punto} /> : null}
           <Text style={[tipo.cuerpo, enCamino && estilos.enCamino]}>{fraseEstado(envio.estado)}</Text>

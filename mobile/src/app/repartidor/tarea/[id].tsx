@@ -4,7 +4,6 @@ import { Pantalla } from '@/componentes/Pantalla';
 import { Paradas } from '@/componentes/Paradas';
 import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
-import { fraseEstado } from '@/lib/envio';
 import { compartirWhatsApp } from '@/lib/whatsapp';
 import { espacio, tipo } from '@/tema/tokens';
 
@@ -103,16 +102,16 @@ export default function DetalleTarea() {
     >
       <View style={estilos.margen}>
         <Volver />
-        <Text style={[tipo.titulo, estilos.titulo]}>{envio.destinatario.nombre}</Text>
+        <Text style={[tipo.titulo, estilos.titulo]}>{envio.destinatario_nombre}</Text>
         <Text style={tipo.secundario}>{envio.codigo}</Text>
         <View style={estilos.bloque}>
-          <Acento titulo={fraseEstado(envio.estado)}>
-            <Text style={tipo.cuerpo}>{envio.descripcion}</Text>
-            <Text style={tipo.secundario}>{envio.ventana}</Text>
+          <Acento titulo={envio.estado_texto}>
+            <Text style={tipo.cuerpo}>{envio.contenido}</Text>
+            <Text style={tipo.secundario}>{envio.monto_total ? `B/. ${envio.monto_total}` : 'Tarifa por confirmar'}</Text>
           </Acento>
         </View>
         <View style={estilos.bloque}>
-          <Paradas recogida={envio.recogida} entrega={envio.entrega} />
+          <Paradas recogida={envio.origen} entrega={envio.destino} />
         </View>
       </View>
     </Pantalla>

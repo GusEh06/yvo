@@ -25,7 +25,7 @@ export default function Entregar() {
     return (
       <Pantalla pie={<Boton etiqueta="Volver a tus entregas" onPress={() => router.replace('/repartidor')} />}>
         <View style={estilos.margen}>
-          <Text style={tipo.titulo}>Listo, {envio.destinatario.nombre.split(' ')[0]} ya recibió el paquete.</Text>
+          <Text style={tipo.titulo}>Listo, {envio.destinatario_nombre.split(' ')[0]} ya recibió el paquete.</Text>
           <Text style={[tipo.secundario, estilos.apoyo]}>La entrega quedó registrada con foto.</Text>
         </View>
       </Pantalla>
@@ -76,7 +76,7 @@ export default function Entregar() {
     }
   }
 
-  const nombre = envio.destinatario.nombre.split(' ')[0];
+  const nombre = envio.destinatario_nombre.split(' ')[0];
 
   return (
     <Pantalla

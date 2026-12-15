@@ -32,14 +32,15 @@ export default function Seguimiento() {
     );
   }
 
-  const { envio, posicion, repartidor } = datos;
+  const { envio, posicion } = datos;
+  const repartidor = envio.repartidor;
   const ruta = puntosDe(envio.id);
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
-  const centro = posicion ?? { lat: envio.entrega.lat, lng: envio.entrega.lng };
+  const centro = posicion ?? { lat: envio.destino.lat, lng: envio.destino.lng };
   const nombre = repartidor?.nombre.split(' ')[0];
   const frase =
     envio.estado === 'en_camino' && nombre
-      ? `${nombre} va hacia ${envio.entrega.barrio}`
+      ? `${nombre} va hacia ${envio.destino.barrio}`
       : envio.estado === 'entregado'
         ? 'Ya llegó'
         : 'Tu envío todavía no sale';
@@ -52,22 +53,22 @@ export default function Seguimiento() {
         ruta={ruta ?? undefined}
         recorrido={ruta && posicion ? ruta.slice(0, indice + 1) : undefined}
         marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : undefined}
-        origen={{ lat: envio.recogida.lat, lng: envio.recogida.lng }}
-        destino={{ lat: envio.entrega.lat, lng: envio.entrega.lng }}
+        origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
+        destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
       />
       <View style={[estilos.marca, { top: insets.top + 12 }]}>
         <Marca tamano={28} />
       </View>
       <View style={[estilos.hoja, { paddingBottom: Math.max(insets.bottom, espacio.lg) }]}>
         <Text style={tipo.seccion}>{frase}</Text>
-        <Text style={tipo.cuerpo}>{envio.entrega.direccion}</Text>
+        <Text style={tipo.cuerpo}>{envio.destino.direccion}</Text>
         <Text style={tipo.secundario}>
-          {envio.descripcion} · {fraseEstado(envio.estado)}
+          {envio.contenido} · {fraseEstado(envio.estado)}
         </Text>
         {ruta && posicion ? <Text style={estilos.falta}>{formatoDistancia(metrosDesde(ruta, indice))}</Text> : null}
         {repartidor ? (
           <Text style={tipo.secundario}>
-            {repartidor.nombre} · {repartidor.vehiculo} {repartidor.placa}
+            {repartidor.nombre} · {repartidor.vehiculo}
           </Text>
         ) : null}
       </View>

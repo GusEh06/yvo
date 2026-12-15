@@ -1,10 +1,9 @@
-import { colores, espacio } from '@/tema/tokens';
-import type { Lugar } from '@/datos';
-import { tipo } from '@/tema/tokens';
+import type { Direccion } from '@/datos';
+import { colores, espacio, tipo } from '@/tema/tokens';
 
 import { StyleSheet, Text, View } from 'react-native';
 
-export function Paradas({ recogida, entrega }: { recogida: Lugar; entrega: Lugar }) {
+export function Paradas({ recogida, entrega }: { recogida: Direccion; entrega: Direccion }) {
   return (
     <View style={estilos.bloque}>
       <Parada color={colores.magenta} titulo="Recoger" lugar={recogida} />
@@ -14,7 +13,7 @@ export function Paradas({ recogida, entrega }: { recogida: Lugar; entrega: Lugar
   );
 }
 
-function Parada({ color, titulo, lugar }: { color: string; titulo: string; lugar: Lugar }) {
+function Parada({ color, titulo, lugar }: { color: string; titulo: string; lugar: Direccion }) {
   return (
     <View style={estilos.parada}>
       <View style={[estilos.punto, { backgroundColor: color }]} />
