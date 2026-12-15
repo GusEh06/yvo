@@ -22,7 +22,7 @@ El prototipo corre completo en local, con todo en mock y sin claves (`./scripts/
 | Demo | Un comando levanta Postgres, la API y la web |
 | Pruebas | Backend (contra Postgres), web, móvil y una prueba e2e del flujo completo, todas en CI |
 
-Lo que falta, con su issue: pagos con Stripe en prueba (#20), facturas y correo con Resend (#21), sucursales y miembros por API (#18), usuarios y activación de repartidores del admin (#54; la pantalla `/admin` de la web ya existe, pero esas rutas no están en el backend), prueba de Routes con clave real (#53), Google Maps real (#59), la presentación (#63) y la entrega (#27). El orden está en la épica [#64](https://github.com/GusEh06/yvo/issues/64).
+Lo que falta, con su issue: pagos con Stripe en prueba (#20), facturas y correo con Resend (#21), sucursales y miembros por API (#18), prueba de Routes con clave real (#53), Google Maps real (#59), la presentación (#63) y la entrega (#27). El orden está en la épica [#64](https://github.com/GusEh06/yvo/issues/64).
 
 ## Cómo está armado
 
@@ -223,12 +223,13 @@ La interfaz va en español de Panamá, de tú. Sin etiquetas chiquitas en las es
 | Lo que pide la guía | Dónde está | Estado |
 | --- | --- | --- |
 | Repositorio con ramas, issues, commits y PRs | [AGENTS.md](AGENTS.md), [WORKFLOW.md](WORKFLOW.md) y el historial de [PRs](https://github.com/GusEh06/yvo/pulls?q=is%3Apr) | Listo |
-| Specs (outcome, architecture, business-rules, api, acceptance, ai-log) | [specs/](specs/outcome.md) | Listas. `specs/ai-log.md` todavía no tiene las entradas de F1 y F2 |
+| Specs (outcome, architecture, business-rules, api, acceptance, ai-log) | [specs/](specs/outcome.md) | Listas |
 | Modelo de datos | [specs/data-model.md](specs/data-model.md) | Escrito. Describe `facturas` y `lineas_factura`, que aún no tienen migración (#21), y no trae `tokens_restablecimiento` ni `idempotencia`, que sí existen |
 | Diagrama de arquitectura | Final: [docs/architecture/arquitectura-yvo-final.png](docs/architecture/arquitectura-yvo-final.png) (fuente [.drawio](docs/architecture/arquitectura-yvo-final.drawio)). Original: [docs/architecture/](docs/architecture/README.md). Texto: [specs/architecture.md](specs/architecture.md) | Listo |
 | README y changelog | este archivo y [CHANGELOG.md](CHANGELOG.md) | Listos |
 | Pruebas automatizadas y unitarias | [backend/tests/feature/](backend/tests/feature/permisos_test.go), pruebas de paquete en `backend/app`, vitest en `web/`, jest en `mobile/` y [tests/e2e/](tests/e2e/flujo-completo.mjs). Cómo correrlas arriba y en [docs/ci.md](docs/ci.md) | Listas y en CI |
-| Aplicación | `backend/`, `web/`, `mobile/` y la demo con `./scripts/demo.sh` | Funciona de punta a punta en mock. Falta Stripe (#20), facturas y Resend (#21), el admin de usuarios (#54) y Google Maps real (#59) |
-| Bitácora de IA | [specs/ai-log.md](specs/ai-log.md) | Con F0 y el paso a desarrollo local |
-| Presentación y video | Guion, notas y preguntas en [docs/presentacion/](docs/presentacion/README.md). Video de respaldo: (enlace pendiente) | Guion listo. Láminas y video pendientes (#63) |
+| Aplicación | `backend/`, `web/`, `mobile/` y la demo con `./scripts/demo.sh` | Funciona de punta a punta en mock. Falta Stripe (#20), facturas y Resend (#21) y Google Maps real (#59) |
+| Bitácora de IA | [specs/ai-log.md](specs/ai-log.md) | Con F0, el paso a desarrollo local con Orca, F1, F2, el desarrollo local en la PC de Gus y Orca. En cada entrada el modelo «no consta» y falta que Gus lo confirme |
+| Presentación y video | Guion, notas y preguntas en [docs/presentacion/](docs/presentacion/README.md). Video de la demo: (enlace pendiente) | Guion listo. Deck HTML y video de la demo pendientes (#63) |
 | Entrega en Teams | — | Pendiente (#27) |
+
