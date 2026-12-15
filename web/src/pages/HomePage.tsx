@@ -67,7 +67,7 @@ export function HomePage() {
           <h2 id="tarifa-titulo" className="display text-4xl">
             La tarifa
           </h2>
-          <p className="display mt-4 text-6xl">{formatMoney(rates[0]?.amount ?? 0)}</p>
+          <p className="amount mt-4 text-5xl">{formatMoney(rates[0]?.amount ?? 0)}</p>
           <p className="mt-3">La misma dentro de la ciudad. El tamaño no la cambia.</p>
           {fallback ? (
             <p className="mt-3 text-danger" role="alert">
