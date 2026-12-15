@@ -636,7 +636,7 @@ Con `MAPS_PROVIDER=mock` (el defecto) solo resuelve estas consultas, que están 
 - `Vía España, San Francisco, Ciudad de Panamá`
 - `Aeropuerto Internacional de Tocumen, Panamá`
 
-Cualquier otra, en `mock`, es `503` `PROVEEDOR_NO_DISPONIBLE` con mensaje «Sin clave de mapas. Usa una dirección de la demo.» Con `MAPS_PROVIDER=google` se llama a Geocoding. La clave es `GOOGLE_MAPS_SERVER_KEY`.
+Cualquier otra, en `mock`, es `503` `PROVEEDOR_NO_DISPONIBLE` con mensaje «Sin clave de mapas. Usa una dirección de la demo.» Con `MAPS_PROVIDER=google` se llama a Geocoding. La clave es `GOOGLE_MAPS_SERVER_KEY`. Con `google`, una consulta sin resultados es `422` `VALIDACION` con `detalles.campos` en `consulta` y el mensaje «No encontramos esa dirección en Panamá.». Si la llamada a Google falla, `503` `PROVEEDOR_NO_DISPONIBLE`.
 
 ### `POST /api/v1/geo/ruta`
 
