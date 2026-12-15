@@ -753,7 +753,8 @@ func (s *ShipmentSuite) TestSeederDeLaDemo() {
 		e := item.(map[string]any)
 		byCode[e["codigo"].(string)] = e
 	}
-	s.Require().Len(byCode, 3)
+	// The three of the contract plus the three extras (#55).
+	s.Require().Len(byCode, 6)
 	s.Equal("en_camino", byCode["YVO-4K7M"]["estado"])
 	s.Equal("8.25", byCode["YVO-4K7M"]["monto_total"])
 	s.Equal("Ricardo va en camino a Casco Antiguo.", byCode["YVO-4K7M"]["estado_texto"])

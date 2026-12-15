@@ -33,7 +33,8 @@ const (
 )
 
 // ShipmentSeeder inserts YVO-4K7M (en camino, Ricardo), YVO-2B9Q (cotizado,
-// María) and YVO-8H2C (entregado, José). It needs UserSeeder, RepartoSeeder and the tariff
+// María) and YVO-8H2C (entregado, José), plus the extra shipments of the demo
+// (see SembrarExtras). It needs UserSeeder, RepartoSeeder and the tariff
 // migration. Every shipment is looked up by its code, so a second run adds
 // nothing.
 type ShipmentSeeder struct{}
@@ -73,7 +74,13 @@ func (s *ShipmentSeeder) Run() error {
 	} else if err := SembrarEnvios(ctx, db, now); err != nil {
 		return err
 	}
-	return ubicacionDeEntrega(ctx, db)
+	if err := SembrarExtras(ctx, db, now); err != nil {
+		return err
+	}
+	if err := ubicacionDeEntrega(ctx, db); err != nil {
+		return err
+	}
+	return renovarCotizaciones(ctx, db, now)
 }
 
 // puertas are the three addresses of the demo (docs/mocks/geo-ejemplos.json).
