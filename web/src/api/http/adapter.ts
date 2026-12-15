@@ -3,7 +3,7 @@ import { apiBaseUrl, websocketOrigin } from '@/api/env'
 import { apiPaths } from '@/api/http/paths'
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
 import type { MarcoWs, RepartidorMesa, Sesion } from '@/contrato/tipos'
-import { tokenAcceso } from '@/session/sesion'
+import { sesionVencida, tokenAcceso } from '@/session/sesion'
 
 function baseUrl() {
   try {
@@ -24,6 +24,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   })
+  if (response.status === 401 && !path.includes('/auth/login')) {
+    sesionVencida()
+  }
   if (!response.ok) {
     let message = `El servidor respondió ${response.status}.`
     try {

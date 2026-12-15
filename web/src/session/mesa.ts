@@ -1,17 +1,19 @@
+import { borrar, leer, escribir } from '@/session/almacen'
+
 export type RolMesa = 'soporte' | 'admin'
 
 const CLAVE = 'yvo.mesa'
 
 export function rolMesa(): RolMesa | null {
-  const valor = localStorage.getItem(CLAVE)
+  const valor = leer(CLAVE)
   if (valor === 'soporte' || valor === 'admin') return valor
   return null
 }
 
 export function entrarMesa(rol: RolMesa) {
-  localStorage.setItem(CLAVE, rol)
+  escribir(CLAVE, rol)
 }
 
 export function salirMesa() {
-  localStorage.removeItem(CLAVE)
+  borrar(CLAVE)
 }

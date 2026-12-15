@@ -1,21 +1,42 @@
 import { ApiError } from '@/api/errors'
 import type { Sesion } from '@/contrato/tipos'
+import { borrar, leer, escribir } from '@/session/almacen'
+import { salirMesa } from '@/session/mesa'
 
 const CLAVE = 'yvo.token'
+const AVISO = 'yvo.aviso'
+export const MENSAJE_SESION = 'Tu sesión venció. Vuelve a entrar.'
+export const RUTA_ENTRADA = '/soporte'
 
 export function tokenAcceso() {
-  if (typeof sessionStorage === 'undefined') return null
-  return sessionStorage.getItem(CLAVE)
+  return leer(CLAVE)
 }
 
 export function guardarToken(token: string) {
-  if (typeof sessionStorage === 'undefined') return
-  sessionStorage.setItem(CLAVE, token)
+  escribir(CLAVE, token)
 }
 
 export function olvidarToken() {
-  if (typeof sessionStorage === 'undefined') return
-  sessionStorage.removeItem(CLAVE)
+  borrar(CLAVE)
+}
+
+export function cerrarSesion() {
+  salirMesa()
+  olvidarToken()
+}
+
+export function tomarAvisoSesion() {
+  const aviso = leer(AVISO)
+  if (aviso) borrar(AVISO)
+  return aviso
+}
+
+/** Borra rol y token, deja el aviso y abre la entrada de la mesa. */
+export function sesionVencida() {
+  cerrarSesion()
+  escribir(AVISO, MENSAJE_SESION)
+  if (typeof window === 'undefined') return
+  window.location.assign(RUTA_ENTRADA)
 }
 
 /** Carla (soporte) y el admin de la demo. La contraseña es la del contrato. */

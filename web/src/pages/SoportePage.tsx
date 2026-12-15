@@ -9,8 +9,8 @@ import type { Envio, EstadoEnvio, RepartidorMesa } from '@/contrato/tipos'
 import { buildRoute } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
-import { entrarMesa, rolMesa, salirMesa, type RolMesa } from '@/session/mesa'
-import { guardarToken, olvidarToken } from '@/session/sesion'
+import { entrarMesa, rolMesa, type RolMesa } from '@/session/mesa'
+import { cerrarSesion, guardarToken, tomarAvisoSesion } from '@/session/sesion'
 
 const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -36,6 +36,7 @@ export function SoportePage() {
   const [aviso, setAviso] = useState<string | null>(null)
   const [pendiente, setPendiente] = useState(false)
   const [entrando, setEntrando] = useState(false)
+  const [avisoEntrada, setAvisoEntrada] = useState<string | null>(() => tomarAvisoSesion())
 
   const envio = envios.find((item) => item.id === elegido) ?? null
 
@@ -125,6 +126,11 @@ export function SoportePage() {
         <p className="mt-4 max-w-xl text-xl">
           Entras como Carla Ruiz o como el admin de la demo. El cliente guarda el JWT y lo manda en cada pedido.
         </p>
+        {avisoEntrada ? (
+          <p className="mt-4 text-xl" role="status">
+            {avisoEntrada}
+          </p>
+        ) : null}
         {error ? (
           <p className="mt-4 text-danger" role="alert">
             {error}
@@ -164,8 +170,8 @@ export function SoportePage() {
             type="button"
             className="underline underline-offset-4"
             onClick={() => {
-              salirMesa()
-              olvidarToken()
+              cerrarSesion()
+              setAvisoEntrada(null)
               setRol(null)
             }}
           >
