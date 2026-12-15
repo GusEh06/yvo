@@ -1252,7 +1252,7 @@ Misma lista que `GET /api/v1/envios`, sin el filtro de visibilidad. Soporte tamb
 
 ### `GET /api/v1/admin/usuarios`
 
-Filtro `rol` y `estado`. Solo admin.
+Solo admin. Filtros: `rol` (uno de los seis roles) y `estado` (`activo`, `pendiente` o `suspendido`), un valor cada uno. Orden: solo `orden=creado_en` (con `dir`). Un valor que no existe, o cualquier otro `orden`, es `422` `VALIDACION`.
 
 ### `POST /api/v1/admin/usuarios`
 
@@ -1269,7 +1269,7 @@ Crea `soporte` o `admin`.
 }
 ```
 
-`201` Usuario.
+`201` Usuario. La cuenta nace `activo`. `telefono` es obligatorio y va en formato E.164. `contrasena` tiene de 8 a 72 caracteres.
 
 ### `PATCH /api/v1/admin/repartidores/{usuario_id}`
 
@@ -1278,6 +1278,8 @@ Crea `soporte` o `admin`.
 ```
 
 `200` el perfil de repartidor. Es la aprobación.
+
+El cuerpo lleva los dos campos: `estado` `activo` y `estado_operativo` `disponible`. Otro valor, o que falte uno, es `422` `VALIDACION`. Aprobar a quien no está `pendiente` es `409` `TRANSICION_INVALIDA`, con `detalles.desde` y `detalles.hacia`. Un `usuario_id` que no es uuid es `404` `NO_ENCONTRADO`.
 
 ### `GET /api/v1/admin/repartidores/disponibles?lat=8.9824&lng=-79.5196`
 
