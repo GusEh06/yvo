@@ -51,7 +51,8 @@ SELECT e.id::text, e.codigo, e.token_rastreo, e.cotizacion_id::text, t.version, 
 	e.origen, e.destino, e.destinatario_nombre, e.destinatario_telefono, e.contenido, e.notas,
 	e.tamano, e.valor_declarado::text, e.quiere_seguro, e.monto_total::text, e.moneda,
 	e.pin_bloqueado, e.pin_intentos, e.foto_recogida_url, e.foto_entrega_url,
-	e.confirmado_en, e.creado_en, e.actualizado_en
+	e.confirmado_en, e.creado_en, e.actualizado_en,
+	ub.lat::float8, ub.lng::float8, ub.rumbo::float8, ub.velocidad_kmh::float8, ub.precision_m::float8, ub.registrado_en
 FROM envios e
 LEFT JOIN tarifas t ON t.id = e.tarifa_id
 LEFT JOIN usuarios ru ON ru.id = e.repartidor_id
@@ -61,7 +62,12 @@ LEFT JOIN LATERAL (
 	FROM asignaciones a JOIN usuarios u ON u.id = a.repartidor_id
 	WHERE a.envio_id = e.id AND a.estado = 'ofrecida'
 	ORDER BY a.ofrecida_en DESC LIMIT 1
-) oferta ON TRUE`
+) oferta ON TRUE
+LEFT JOIN LATERAL (
+	SELECT u.lat, u.lng, u.rumbo, u.velocidad_kmh, u.precision_m, u.registrado_en
+	FROM ubicaciones u WHERE u.envio_id = e.id
+	ORDER BY u.registrado_en DESC, u.id DESC LIMIT 1
+) ub ON TRUE`
 
 func scanEnvio(row scanner) (Envio, error) {
 	var (
@@ -75,6 +81,9 @@ func scanEnvio(row scanner) (Envio, error) {
 		valor, moneda                        string
 		confirmado                           sql.NullTime
 		creado, actualizado                  time.Time
+		ubLat, ubLng                         sql.NullFloat64
+		ubRumbo, ubVelocidad, ubPrecision    sql.NullFloat64
+		ubRegistrado                         sql.NullTime
 	)
 	err := row.Scan(
 		&e.ID, &e.Codigo, &token, &cotizacion, &version, &e.Estado,
@@ -84,6 +93,7 @@ func scanEnvio(row scanner) (Envio, error) {
 		&e.Tamano, &valor, &e.QuiereSeguro, &monto, &moneda,
 		&e.PinBloqueado, &e.PinIntentos, &fotoRecogida, &fotoEntrega,
 		&confirmado, &creado, &actualizado,
+		&ubLat, &ubLng, &ubRumbo, &ubVelocidad, &ubPrecision, &ubRegistrado,
 	)
 	if err != nil {
 		return Envio{}, err
@@ -139,8 +149,17 @@ func scanEnvio(row scanner) (Envio, error) {
 	if e.Destino.Barrio != nil {
 		barrio = *e.Destino.Barrio
 	}
-	// ubicacion_actual and the "cerca" phase arrive with GPS ingest (#12).
-	e.FaseMapa, e.EstadoTexto = FaseYTexto(domain.ShipmentStatus(e.Estado), e.MontoTotal, nombre, barrio, false)
+	cerca := false
+	if ubLat.Valid && ubLng.Valid && ubRegistrado.Valid {
+		e.UbicacionActual = &Ubicacion{
+			Lat: ubLat.Float64, Lng: ubLng.Float64,
+			Rumbo: nullFloat(ubRumbo), VelocidadKmh: nullFloat(ubVelocidad), PrecisionM: nullFloat(ubPrecision),
+			RegistradoEn: tariff.FormatTime(ubRegistrado.Time),
+		}
+		km := domain.DistanciaKm(ubLat.Float64, ubLng.Float64, e.Destino.Lat, e.Destino.Lng)
+		cerca = domain.MetrosRedondeados(km) <= domain.MetrosRedondeados(kmCerca())
+	}
+	e.FaseMapa, e.EstadoTexto = FaseYTexto(domain.ShipmentStatus(e.Estado), e.MontoTotal, nombre, barrio, cerca)
 	return e, nil
 }
 
@@ -166,7 +185,9 @@ func actualizarEstado(ctx context.Context, q querier, id string, desde, hacia do
 	args := &sqlArgs{}
 	parts := []string{"estado = " + args.add(string(hacia)), "actualizado_en = " + args.add(now)}
 	if col, ok := tiempoDeEstado[hacia]; ok && desde != hacia {
-		parts = append(parts, col+" = "+args.add(now))
+		// The first time wins: a rejected or expired offer must not move
+		// confirmado_en, the date the monthly spend uses.
+		parts = append(parts, col+" = COALESCE("+col+", "+args.add(now)+")")
 	}
 	keys := make([]string, 0, len(sets))
 	for k := range sets {
@@ -276,6 +297,25 @@ func liberarRepartidor(ctx context.Context, q querier, repartidorID, envioID str
 			AND estado IN ('aceptado', 'recogido', 'en_camino', 'incidencia')
 		)`, repartidorID, envioID)
 	return err
+}
+
+func nullFloat(v sql.NullFloat64) *float64 {
+	if !v.Valid {
+		return nil
+	}
+	f := v.Float64
+	return &f
+}
+
+// kmCerca is KM_CERCA (0.400 by default): at that distance or less from the
+// destination door an en_camino shipment shows the "cerca" phase.
+func kmCerca() float64 {
+	raw := strings.TrimSpace(os.Getenv("KM_CERCA"))
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v < 0 {
+		return 0.4
+	}
+	return v
 }
 
 func nullable(v sql.NullString) *string {
