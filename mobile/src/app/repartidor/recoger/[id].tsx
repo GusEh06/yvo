@@ -5,6 +5,7 @@ import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
 import { puntoParaFoto } from '@/lib/punto';
+import { useUbicacionRepartidor } from '@/mapa/gps';
 import { espacio, tipo } from '@/tema/tokens';
 
 import { router, useLocalSearchParams } from 'expo-router';
@@ -14,6 +15,7 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function Recoger() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { envio, estado, error, recargar } = useEnvio(id);
+  useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado);
   const [foto, setFoto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -54,8 +56,12 @@ export default function Recoger() {
     setOcupado(true);
     setFallo(null);
     try {
-      await cliente.confirmarRecogida(actual.id, foto, await puntoParaFoto(actual.origen));
-      await cliente.iniciarRuta(actual.id);
+      await cliente.confirmarRecogida(actual.id, foto, await puntoParaFoto());
+      try {
+        await cliente.iniciarRuta(actual.id);
+      } catch {
+        // La pantalla de la ruta vuelve a salir si el envío sigue recogido.
+      }
       router.replace({ pathname: '/repartidor/ruta/[id]', params: { id: actual.id } });
     } catch (causa) {
       setFallo(causa instanceof Error ? causa.message : 'No pude confirmar la recogida.');

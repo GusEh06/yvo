@@ -6,6 +6,7 @@ import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { cliente, useEnvio } from '@/datos';
 import { puntoParaFoto } from '@/lib/punto';
+import { useUbicacionRepartidor } from '@/mapa/gps';
 import { espacio, tipo } from '@/tema/tokens';
 
 import * as Haptics from 'expo-haptics';
@@ -16,6 +17,7 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function Entregar() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { envio, estado, error, recargar } = useEnvio(id);
+  useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado);
   const [pin, setPin] = useState('');
   const [foto, setFoto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -68,7 +70,7 @@ export default function Entregar() {
     setOcupado(true);
     setFallo(null);
     try {
-      await cliente.confirmarEntrega(actual.id, pin, foto, await puntoParaFoto(actual.destino));
+      await cliente.confirmarEntrega(actual.id, pin, foto, await puntoParaFoto());
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setListo(true);
     } catch (causa) {

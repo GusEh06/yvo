@@ -5,6 +5,7 @@ import { Paradas } from '@/componentes/Paradas';
 import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
 import { compartirWhatsApp } from '@/lib/whatsapp';
+import { useUbicacionRepartidor } from '@/mapa/gps';
 import { espacio, tipo } from '@/tema/tokens';
 
 import * as Haptics from 'expo-haptics';
@@ -15,6 +16,7 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function DetalleTarea() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { envio, estado, error, recargar } = useEnvio(id);
+  useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado);
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
 

@@ -7,6 +7,7 @@ export { enviosDeMocks } from './fixtures';
 export { ErrorYvo } from './tipos';
 export type {
   Direccion,
+  EntradaUbicacion,
   Envio,
   EstadoCarga,
   EstadoEnvio,

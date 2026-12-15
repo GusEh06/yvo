@@ -4,12 +4,12 @@ import { Mapa } from '@/componentes/Mapa';
 import { Volver } from '@/componentes/Volver';
 import { cliente, useSeguimiento } from '@/datos';
 import { compartirWhatsApp } from '@/lib/whatsapp';
+import { useUbicacionRepartidor } from '@/mapa/gps';
 import { formatoDistancia, indiceCercano, metrosDesde } from '@/mapa/geometria';
 import { puntosDe } from '@/mapa/ruta';
 import { useSimulador } from '@/mapa/usarSimulador';
 import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
-import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -19,10 +19,10 @@ export default function EnCamino() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { datos, estado, error, recargar } = useSeguimiento(id);
   const [simulando, setSimulando] = useState(false);
-  const [gps, setGps] = useState<'pendiente' | 'activo' | 'denegado'>('pendiente');
   const insets = useSafeAreaInsets();
   const envio = datos?.envio;
   const enCamino = envio?.estado === 'en_camino';
+  const gps = useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado, simulando);
 
   useEffect(() => {
     if (envio?.estado !== 'recogido') return;
@@ -30,38 +30,6 @@ export default function EnCamino() {
   }, [envio?.estado, envio?.id]);
 
   useSimulador({ envioId: envio?.id ?? '', activo: simulando && enCamino });
-
-  useEffect(() => {
-    if (!enCamino || simulando || !envio) return;
-    let vivo = true;
-    let sub: Location.LocationSubscription | undefined;
-    void (async () => {
-      const permiso = await Location.requestForegroundPermissionsAsync();
-      if (!vivo) return;
-      if (!permiso.granted) {
-        setGps('denegado');
-        return;
-      }
-      setGps('activo');
-      sub = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.Balanced, timeInterval: 4000, distanceInterval: 15 },
-        (ubicacion) => {
-          if (!id) return;
-          void cliente.enviarPosicion({
-            envioId: id,
-            lat: ubicacion.coords.latitude,
-            lng: ubicacion.coords.longitude,
-            rumbo: ubicacion.coords.heading ?? 0,
-            velocidad_kmh: ubicacion.coords.speed ?? 0,
-          });
-        },
-      );
-    })();
-    return () => {
-      vivo = false;
-      sub?.remove();
-    };
-  }, [enCamino, simulando, id]);
 
   if (estado === 'cargando' && !envio) {
     return (
