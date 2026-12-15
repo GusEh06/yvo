@@ -33,6 +33,7 @@ const (
 	repPrueba2 = "a9000002-0000-4000-8000-000000000002"
 	repPrueba3 = "a9000003-0000-4000-8000-000000000003"
 	repPedro   = "a1000007-0000-4000-8000-000000000007"
+	repRicardo = "a1000008-0000-4000-8000-000000000008"
 )
 
 var (
@@ -929,9 +930,9 @@ func (s *CourierSuite) TestDisponibilidadPerfilYLista() {
 func (s *CourierSuite) TestSeederDeReparto() {
 	db, err := facades.Orm().Query().DB()
 	s.Require().NoError(err)
+	s.Require().NoError((&seeders.RepartoSeeder{}).Run())
+	s.Require().NoError((&seeders.RepartoSeeder{}).Run())
 	s.Require().NoError(seeders.SembrarEnvios(context.Background(), db, time.Now().Truncate(time.Second)))
-	s.Require().NoError((&seeders.RepartoSeeder{}).Run())
-	s.Require().NoError((&seeders.RepartoSeeder{}).Run())
 	s.Equal("1", s.sh.scalar(`SELECT count(*)::text FROM ubicaciones WHERE envio_id = 'f6000001-0000-4000-8000-000000000001'`))
 	s.Equal("repartidor", s.sh.scalar(`SELECT rol FROM usuarios WHERE id = $1`, repPedro))
 	status, body := s.sh.call(http.MethodGet, "/api/v1/envios/f6000001-0000-4000-8000-000000000001", s.sh.tok(envAna), nil)
@@ -940,9 +941,12 @@ func (s *CourierSuite) TestSeederDeReparto() {
 	s.Equal(8.9748, ub["lat"])
 	s.Equal(-79.5382, ub["lng"])
 	s.Equal("en_camino", envDatos(body)["fase_mapa"])
-	s.Equal("8.974800", s.sh.scalar(`SELECT lat::text FROM repartidores WHERE usuario_id = $1`, envJose))
+	// Ricardo carries YVO-4K7M; José waits at the Obarrio branch, disponible.
+	s.Equal("8.974800", s.sh.scalar(`SELECT lat::text FROM repartidores WHERE usuario_id = $1`, repRicardo))
+	s.Equal("8.982400", s.sh.scalar(`SELECT lat::text FROM repartidores WHERE usuario_id = $1`, envJose))
 	// Pedro is the free courier of the demo: assign 2B9Q to him automatically.
 	s.sh.exec(`UPDATE repartidores SET estado_operativo = 'disponible', lat = 8.9810, lng = -79.5210 WHERE usuario_id = $1`, repPedro)
+	s.sh.exec(`UPDATE repartidores SET estado_operativo = 'fuera_de_turno' WHERE usuario_id = $1`, envJose)
 	status, body = s.sh.call(http.MethodPost, "/api/v1/envios/f6000002-0000-4000-8000-000000000002/confirmar", s.sh.tok(envMaria), map[string]any{})
 	s.Require().Equal(http.StatusOK, status, body)
 	status, body = s.sh.call(http.MethodPost, "/api/v1/envios/f6000002-0000-4000-8000-000000000002/asignar", s.sh.tok(envCarla), map[string]any{"modo": "automatico"})

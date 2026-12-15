@@ -742,6 +742,7 @@ func (s *ShipmentSuite) TestListenerRecibeCambios() {
 func (s *ShipmentSuite) TestSeederDeLaDemo() {
 	db, err := facades.Orm().Query().DB()
 	s.Require().NoError(err)
+	s.Require().NoError((&seeders.RepartoSeeder{}).Run())
 	s.Require().NoError(seeders.SembrarEnvios(context.Background(), db, time.Now().Truncate(time.Second)))
 	s.Require().NoError((&seeders.ShipmentSeeder{}).Run())
 
@@ -755,13 +756,14 @@ func (s *ShipmentSuite) TestSeederDeLaDemo() {
 	s.Require().Len(byCode, 3)
 	s.Equal("en_camino", byCode["YVO-4K7M"]["estado"])
 	s.Equal("8.25", byCode["YVO-4K7M"]["monto_total"])
-	s.Equal("José va en camino a Casco Antiguo.", byCode["YVO-4K7M"]["estado_texto"])
-	s.Equal("José", byCode["YVO-4K7M"]["repartidor"].(map[string]any)["nombre"])
+	s.Equal("Ricardo va en camino a Casco Antiguo.", byCode["YVO-4K7M"]["estado_texto"])
+	s.Equal("Ricardo", byCode["YVO-4K7M"]["repartidor"].(map[string]any)["nombre"])
 	s.Equal("cotizado", byCode["YVO-2B9Q"]["estado"])
 	s.Equal("3.50", byCode["YVO-2B9Q"]["monto_total"])
 	s.Equal("entregado", byCode["YVO-8H2C"]["estado"])
 	s.Equal("4.75", byCode["YVO-8H2C"]["monto_total"])
-	s.Equal("ocupado", s.scalar(`SELECT estado_operativo FROM repartidores WHERE usuario_id = $1`, envJose))
+	// José, the simulated courier, stays free for the route simulator.
+	s.Equal("disponible", s.scalar(`SELECT estado_operativo FROM repartidores WHERE usuario_id = $1`, envJose))
 	hash := s.scalar(`SELECT pin_hash FROM envios WHERE codigo = 'YVO-4K7M'`)
 	s.NoError(bcrypt.CompareHashAndPassword([]byte(hash), []byte(seeders.DemoPinEnCamino)))
 
