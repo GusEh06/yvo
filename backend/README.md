@@ -94,6 +94,9 @@ Contrato en `specs/api.md`, estados y permisos en `specs/business-rules.md`. Tod
 | GET | `/api/v1/envios/{envio_id}/linea-de-tiempo` | participantes, soporte, admin |
 | POST | `/api/v1/envios/{envio_id}/asignar` | soporte, admin. Solo `modo: manual` (el automático es #10) |
 | GET | `/api/v1/admin/envios` | soporte, admin |
+| POST | `/api/v1/geo/geocodificar` | persona, negocio, sucursal, soporte, admin. Con `MAPS_PROVIDER=mock` (el defecto) solo resuelve las cuatro direcciones de la demo y el resto es `503`. Con `google` llama a Geocoding con `GOOGLE_MAPS_SERVER_KEY` |
+| GET | `/api/v1/negocios/mio` | negocio, sucursal |
+| GET | `/api/v1/negocios/mio/resumen?mes=AAAA-MM` | negocio (todo el negocio), sucursal (solo las suyas), soporte y admin (no tienen negocio: `404`). Suma `monto_total` de `confirmado_en` del mes en hora de Panamá, sin cancelados |
 
 Cada cambio de estado bloquea la fila (`SELECT ... FOR UPDATE`) y hace un `UPDATE ... WHERE estado = ?`, así dos solicitudes no pueden mover el mismo envío dos veces. `shipments.Escuchar` recibe cada cambio ya confirmado: ahí se conectan #11 y #12.
 
