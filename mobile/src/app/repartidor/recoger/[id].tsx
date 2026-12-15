@@ -4,6 +4,7 @@ import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
+import { puntoParaFoto } from '@/lib/punto';
 import { espacio, tipo } from '@/tema/tokens';
 
 import { router, useLocalSearchParams } from 'expo-router';
@@ -53,7 +54,7 @@ export default function Recoger() {
     setOcupado(true);
     setFallo(null);
     try {
-      await cliente.confirmarRecogida(actual.id, foto);
+      await cliente.confirmarRecogida(actual.id, foto, await puntoParaFoto(actual.origen));
       await cliente.iniciarRuta(actual.id);
       router.replace({ pathname: '/repartidor/ruta/[id]', params: { id: actual.id } });
     } catch (causa) {

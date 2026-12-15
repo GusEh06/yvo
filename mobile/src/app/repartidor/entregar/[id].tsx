@@ -5,6 +5,7 @@ import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { cliente, useEnvio } from '@/datos';
+import { puntoParaFoto } from '@/lib/punto';
 import { espacio, tipo } from '@/tema/tokens';
 
 import * as Haptics from 'expo-haptics';
@@ -67,7 +68,7 @@ export default function Entregar() {
     setOcupado(true);
     setFallo(null);
     try {
-      await cliente.confirmarEntrega(actual.id, pin, foto);
+      await cliente.confirmarEntrega(actual.id, pin, foto, await puntoParaFoto(actual.destino));
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       setListo(true);
     } catch (causa) {
