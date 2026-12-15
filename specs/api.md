@@ -880,7 +880,9 @@ Cuerpo vacío. `200` Envio `en_camino`. También ocurre solo con la primera ubic
 
 `lat` y `lng` son obligatorios. `registrado_en` es opcional y por defecto es la hora del servidor. Es la hora que el cliente dice que tomó el punto: solo etiqueta el punto. Si viene más de 30 segundos en el futuro, `422` `VALIDACION` con el campo `registrado_en`.
 
-Si el punto anterior se guardó hace menos de 4 segundos, `guardada` es false y `motivo` es `demasiado_pronto`. El intervalo se mide con la hora del servidor, contra la hora en que llegó el último punto guardado. `registrado_en` no lo cambia. No se emite evento. El cliente reparte envía como mucho cada 4 segundos y como poco cada 15, mientras el envío está `aceptado`, `recogido` o `en_camino`. El simulador no usa este límite.
+Si el punto anterior se guardó hace menos de 4 segundos, `guardada` es false y `motivo` es `demasiado_pronto`. El intervalo se mide con la hora del servidor, contra la hora en que llegó el último punto guardado. `registrado_en` no lo cambia. No se emite evento.
+
+Si `registrado_en` no es más nuevo que el mayor `registrado_en` ya guardado para ese envío (una ubicación antigua, por ejemplo una que llega tarde o en desorden), el punto se guarda igual y la respuesta es `guardada: true` con el punto en `ubicacion`. Pero no cuenta como posición actual: no mueve la posición del repartidor, no cambia `ubicacion_actual` del envío ni del enlace público, no se emite `envio.ubicacion` y no puede disparar la fase `cerca`. Con el mismo `registrado_en` que el último, gana el que se guardó primero. Si es la primera ubicación guardada con el envío `recogido`, sigue pasando a `en_camino`. La respuesta no dice si el punto es el actual. El cliente reparte envía como mucho cada 4 segundos y como poco cada 15, mientras el envío está `aceptado`, `recogido` o `en_camino`. El simulador no usa este límite.
 
 `409` `TRANSICION_INVALIDA` (con `desde` igual a `hacia`) si el envío no está en uno de esos tres estados. Para un repartidor que no es el asignado, el envío no existe: `404`. La primera ubicación guardada con el envío `recogido` lo pasa a `en_camino`.
 
@@ -1286,6 +1288,17 @@ Sobre de todo lo que baja:
 
 Si el cliente no manda `ping` en 60 segundos, el servidor cierra con código `4001`.
 
+Cada conexión puede estar suscrita a 100 canales como máximo. Con el canal 101, el servidor responde `suscripcion.rechazada` con código `DEMASIADAS_SOLICITUDES` y no suscribe. Volver a pedir un canal que ya escucha no cuenta como uno nuevo, y `desuscribir` libera el lugar.
+
+El servidor responde a `suscribir` con `suscripcion.ok` o con `suscripcion.rechazada`. `suscripcion.rechazada` baja en estos casos, y la conexión sigue abierta:
+
+- El nombre del canal no tiene forma válida (tipo desconocido, id que no es UUID, token de rastreo mal formado). Es `PROHIBIDO`, igual que un canal al que no tiene derecho: no se distingue, para no revelar qué canales existen.
+- El canal es válido pero esa sesión no puede escucharlo, por ejemplo el socket público pidiendo otro canal que su `rastreo.{token}`. Es `PROHIBIDO`.
+- Ya tiene 100 canales. Es `DEMASIADAS_SOLICITUDES`.
+- Falló la comprobación de permisos por un error del servidor. Es `ERROR_INTERNO`.
+
+Los mensajes que no son JSON, no son texto o traen una acción que no existe se ignoran sin respuesta. Un mensaje de más de 4096 bytes cierra la conexión.
+
 ### Canales
 
 | Canal | Quién puede suscribirse |
@@ -1305,7 +1318,7 @@ Si el cliente no manda `ping` en 60 segundos, el servidor cierra con código `40
 | --- | --- | --- |
 | `conexion.lista` | el socket, sin canal | `{ "servicio": "yvo-api" }` |
 | `suscripcion.ok` | el canal | `{ "canal": "..." }` |
-| `suscripcion.rechazada` | el canal | `{ "canal": "...", "codigo": "PROHIBIDO", "mensaje": "No puedes escuchar ese canal." }` |
+| `suscripcion.rechazada` | el canal | `{ "canal": "...", "codigo": "PROHIBIDO", "mensaje": "No puedes escuchar ese canal." }`. `canal` repite el pedido, con los UUID en minúsculas, o el texto recibido si no tiene forma de canal (hasta 200 caracteres). `codigo` es `PROHIBIDO`, `DEMASIADAS_SOLICITUDES` ("Ya escuchas demasiados canales.") o `ERROR_INTERNO` ("No pudimos suscribirte. Inténtalo de nuevo."). Los casos están en [Mensajes del cliente](#websocket--get-apiv1ws) |
 | `pong` | el socket | `{ "ahora": "2026-12-15T14:24:00-05:00" }` |
 | `envio.estado` | `envio`, `rastreo`, `negocio`, `sucursal`, `soporte` | Envio. En `rastreo`, el recorte público |
 | `envio.timeline` | igual | un evento de la línea de tiempo. En `rastreo`, solo si `publico` |
