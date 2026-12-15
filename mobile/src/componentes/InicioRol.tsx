@@ -4,10 +4,11 @@ import { Marca } from '@/componentes/Marca';
 import { Pantalla } from '@/componentes/Pantalla';
 import { cliente, type Rol, type Sesion } from '@/datos';
 import { useEnvios, useSesion } from '@/datos/hooks';
-import { espacio, tipo } from '@/tema/tokens';
+import { fraseEstado } from '@/lib/envio';
+import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
 import { Redirect, router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Props = {
   rol: Rol;
@@ -17,9 +18,10 @@ type Props = {
   frase: (cantidad: number) => string;
   vacioTitulo: string;
   vacioDetalle: string;
+  puedeCrear?: boolean;
 };
 
-export function InicioRol({ rol, saludo, apoyo, seccion, frase, vacioTitulo, vacioDetalle }: Props) {
+export function InicioRol({ rol, saludo, apoyo, seccion, frase, vacioTitulo, vacioDetalle, puedeCrear = false }: Props) {
   const sesion = useSesion();
   const { envios, estado, error, recargar } = useEnvios();
 
@@ -52,10 +54,31 @@ export function InicioRol({ rol, saludo, apoyo, seccion, frase, vacioTitulo, vac
             {estado === 'listo' && envios.length === 0 ? (
               <EstadoVacio titulo={vacioTitulo} detalle={vacioDetalle} />
             ) : null}
-            {estado === 'listo' && envios.length > 0 ? <Text style={tipo.cuerpo}>{frase(envios.length)}</Text> : null}
+            {estado === 'listo' && envios.length > 0 ? (
+              <View style={estilos.lista}>
+                <Text style={tipo.cuerpo}>{frase(envios.length)}</Text>
+                {puedeCrear
+                  ? [...envios].reverse().map((envio) => (
+                      <Pressable
+                        key={envio.id}
+                        accessibilityRole="button"
+                        onPress={() => router.push({ pathname: '/seguimiento/[id]', params: { id: envio.id } })}
+                        style={estilos.fila}
+                      >
+                        <View style={estilos.filaTexto}>
+                          <Text style={tipo.cuerpoFuerte}>{envio.destino.direccion}</Text>
+                          <Text style={tipo.secundario}>{fraseEstado(envio.estado)}</Text>
+                        </View>
+                        {envio.monto_total ? <Text style={tipo.secundario}>B/. {envio.monto_total}</Text> : null}
+                      </Pressable>
+                    ))
+                  : null}
+              </View>
+            ) : null}
           </Acento>
         </View>
         <View style={estilos.accion}>
+          {puedeCrear ? <Boton etiqueta="Nuevo envío" onPress={() => router.push('/envio/nuevo')} /> : null}
           <Boton etiqueta="Cambiar de rol" variante="texto" onPress={() => void cambiar()} />
         </View>
       </View>
@@ -81,5 +104,23 @@ const estilos = StyleSheet.create({
   },
   accion: {
     marginTop: espacio.xxxl,
+    gap: espacio.sm,
+  },
+  lista: {
+    gap: espacio.sm,
+    marginTop: espacio.sm,
+  },
+  fila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.md,
+    backgroundColor: colores.blanco,
+    borderRadius: radio.fila,
+    paddingHorizontal: espacio.lg,
+    paddingVertical: espacio.md,
+  },
+  filaTexto: {
+    flex: 1,
+    gap: espacio.xs,
   },
 });

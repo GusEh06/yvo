@@ -125,6 +125,32 @@ describe('cliente HTTP', () => {
     expect(caminos.every((item) => item.startsWith('/api/v1/'))).toBe(true);
   });
 
+  it('crea el envío en /api/v1 con destinatario, celular y dirección en notas', async () => {
+    const llamadas: { url: string; init?: RequestInit }[] = [];
+    globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      llamadas.push({ url: String(entrada), init });
+      return respuesta(201, { datos: envio('borrador') });
+    }) as unknown as typeof fetch;
+
+    const api = crearHttp('http://localhost:3000');
+    const creado = await api.crearEnvio({
+      destinatario_nombre: 'Luis Gómez',
+      destinatario_telefono: '+50760003333',
+      contenido: 'Paquete',
+      notas: 'Calle 50, Obarrio',
+    });
+    expect(creado.estado).toBe('borrador');
+    const alta = llamadas[0];
+    expect(new URL(alta.url).pathname).toBe('/api/v1/envios');
+    expect(alta.init?.method).toBe('POST');
+    expect(JSON.parse(String(alta.init?.body))).toEqual({
+      destinatario_nombre: 'Luis Gómez',
+      destinatario_telefono: '+50760003333',
+      contenido: 'Paquete',
+      notas: 'Calle 50, Obarrio',
+    });
+  });
+
   it('entra con correo y contraseña y usa el token de acceso', async () => {
     const llamadas: { url: string; init?: RequestInit }[] = [];
     globalThis.fetch = jest.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {

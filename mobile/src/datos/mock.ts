@@ -81,6 +81,7 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
   let sesion: Sesion | null = null;
   const rastros = new Map<string, Ubicacion[]>();
   const oyentes = new Set<() => void>();
+  let secuencia = 0;
 
   function publicar() {
     oyentes.forEach((oyente) => oyente());
@@ -185,21 +186,26 @@ export function crearMock(opciones?: { envios?: Envio[]; pines?: Record<string, 
       if (!sesion || sesion.rol === 'repartidor') {
         throw new ErrorYvo('datos', 'Entra como persona o negocio para crear un envío.');
       }
-      if (!datos.contenido.trim() || !datos.destinatario_nombre.trim()) {
-        throw new ErrorYvo('datos', 'Revisa el contenido y el nombre de quien recibe.');
+      if (!datos.contenido.trim() || !datos.destinatario_nombre.trim() || !datos.destinatario_telefono.trim()) {
+        throw new ErrorYvo('datos', 'Revisa el nombre, el celular y qué envías.');
       }
+      const direccion = datos.notas?.trim() ?? '';
       const base = clonar(enviosDeMocks[0]);
       const envio: Envio = {
         ...base,
-        id: `f6${Date.now().toString(16).padStart(6, '0').slice(-6)}-0000-4000-8000-000000000099`,
-        codigo: 'YVO-NUEV',
+        id: `f6000099-0000-4000-8000-${String(++secuencia).padStart(12, '0')}`,
+        codigo: `YVO-N${String(secuencia).padStart(3, '0')}`,
         token_rastreo: null,
         estado: datos.cotizacion_id ? 'cotizado' : 'borrador',
         usuario_id: sesion.usuarioId,
         negocio_id: sesion.usuario.negocio_id,
         repartidor: null,
+        destino: direccion
+          ? { ...base.destino, direccion, barrio: 'Ciudad de Panamá', referencia: null }
+          : base.destino,
+        monto_total: '3.50',
         destinatario_nombre: datos.destinatario_nombre.trim(),
-        destinatario_telefono: datos.destinatario_telefono,
+        destinatario_telefono: datos.destinatario_telefono.trim(),
         contenido: datos.contenido.trim(),
         notas: datos.notas ?? null,
         cotizacion_id: datos.cotizacion_id ?? null,

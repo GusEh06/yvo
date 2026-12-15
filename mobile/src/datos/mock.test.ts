@@ -30,6 +30,43 @@ describe('mock alineado a docs/mocks', () => {
     expect((await api.listarEnvios()).map((envio) => envio.codigo).sort()).toEqual(['YVO-4K7M', 'YVO-8H2C']);
   });
 
+  it('persona y negocio crean a tarifa fija y la persona ve lo que recibe', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    expect(
+      await codigo(() =>
+        api.crearEnvio({
+          contenido: 'Paquete',
+          destinatario_nombre: 'Ana',
+          destinatario_telefono: '+50760001111',
+          notas: 'Calle 50',
+        }),
+      ),
+    ).toBe('datos');
+
+    await api.entrar('negocio');
+    const creado = await api.crearEnvio({
+      contenido: 'Paquete',
+      destinatario_nombre: 'María Delgado',
+      destinatario_telefono: '+50760001111',
+      notas: 'Casa 12, San Francisco',
+    });
+    expect(creado.estado).toBe('borrador');
+    expect(creado.monto_total).toBe('3.50');
+    expect(creado.destino.direccion).toBe('Casa 12, San Francisco');
+    expect(creado.notas).toBe('Casa 12, San Francisco');
+    expect((await api.listarEnvios()).some((envio) => envio.id === creado.id)).toBe(true);
+
+    await api.entrar('persona');
+    const deMaria = (await api.listarEnvios()).map((envio) => envio.codigo);
+    expect(deMaria).toContain('YVO-2B9Q');
+    expect(deMaria).toContain(creado.codigo);
+
+    const seguimiento = await api.seguimiento(creado.id);
+    expect(seguimiento.envio.destinatario_nombre).toBe('María Delgado');
+    expect(seguimiento.envio.monto_total).toBe('3.50');
+  });
+
   it('la persona también ve el envío donde es quien recibe', async () => {
     const recibido = {
       ...enviosDeMocks[0],
