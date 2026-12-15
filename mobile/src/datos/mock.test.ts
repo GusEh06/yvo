@@ -1,5 +1,6 @@
 import { enviosDeMocks, ID_JOSE, ID_RICARDO, rastreoDeMocks } from './fixtures';
 import { crearMock } from './mock';
+import { pinBloqueado } from '../lib/pin';
 import { ErrorYvo } from './tipos';
 
 const FOTO = 'file:///paquete.jpg';
@@ -97,6 +98,33 @@ describe('mock alineado a docs/mocks', () => {
     await api.entrar('repartidor');
     const aceptado = await api.aceptarTarea(oferta.id);
     expect(aceptado.repartidor).toMatchObject({ id: ID_JOSE, nombre: 'José' });
+  });
+
+  it('cuenta los intentos del PIN en singular o plural y bloquea al quinto', async () => {
+    const api = crearMock();
+    await api.entrar('repartidor');
+    const fallos: ErrorYvo[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      try {
+        await api.confirmarEntrega(EN_CAMINO, '0000', FOTO);
+      } catch (error) {
+        fallos.push(error as ErrorYvo);
+      }
+    }
+    expect(fallos.map((fallo) => fallo.message)).toEqual([
+      'Ese PIN no es. Te quedan 4 intentos.',
+      'Ese PIN no es. Te quedan 3 intentos.',
+      'Ese PIN no es. Te quedan 2 intentos.',
+      'Ese PIN no es. Te queda 1 intento.',
+      'El PIN quedó bloqueado. Pide a soporte que lo regenere.',
+    ]);
+    expect(fallos[3].intentosRestantes).toBe(1);
+    expect(fallos[4].bloqueado).toBe(true);
+    // Al reabrir el envío, el GET ya trae pin_bloqueado y el botón queda apagado.
+    const reabierto = await api.obtenerEnvio(EN_CAMINO);
+    expect(reabierto.pin_bloqueado).toBe(true);
+    expect(pinBloqueado(reabierto)).toBe(true);
+    expect(await codigo(() => api.confirmarEntrega(EN_CAMINO, '4821', FOTO))).toBe('pin_incorrecto');
   });
 
   it('persona y negocio crean a tarifa fija y la persona ve lo que recibe', async () => {

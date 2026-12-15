@@ -7,15 +7,17 @@ import (
 	"time"
 
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
+	"github.com/GusEh06/yvo/backend/app/services/tickets"
 )
 
 // Servicio is the tracking use case: the public link, the sockets and the
 // fan-out of shipment changes.
 type Servicio struct {
-	envios *shipments.Service
-	limite *Limite
-	hub    *Hub
-	parar  func()
+	envios  *shipments.Service
+	tickets *tickets.Service
+	limite  *Limite
+	hub     *Hub
+	parar   func()
 }
 
 // NuevoServicio builds a service over a shipments service. A nil envios uses
@@ -24,16 +26,25 @@ func NuevoServicio(envios *shipments.Service) *Servicio {
 	if envios == nil {
 		envios = shipments.New()
 	}
-	return &Servicio{envios: envios, limite: NuevoLimite(LimiteRastreo, VentanaRastreo, nil), hub: NuevoHub()}
+	return &Servicio{
+		envios: envios, tickets: tickets.NewService(envios),
+		limite: NuevoLimite(LimiteRastreo, VentanaRastreo, nil), hub: NuevoHub(),
+	}
 }
 
 // Hub exposes the socket registry.
 func (s *Servicio) Hub() *Hub { return s.hub }
 
-// Escuchar subscribes the broadcaster to every committed shipment change.
-// It returns the function that stops it.
+// Escuchar subscribes the broadcaster to every committed shipment and ticket
+// change. It returns the function that stops it.
 func (s *Servicio) Escuchar() func() {
-	stop := shipments.Escuchar(NuevoDifusor(s.hub))
+	difusor := NuevoDifusor(s.hub)
+	stopEnvios := shipments.Escuchar(difusor)
+	stopTickets := tickets.Escuchar(difusor)
+	stop := func() {
+		stopEnvios()
+		stopTickets()
+	}
 	s.parar = stop
 	return stop
 }

@@ -250,7 +250,7 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | actor_id | uuid | sí | |
 | actor_rol | text | sí | `sistema` cuando lo hace el servidor sin usuario (por ejemplo, una oferta que vence) |
 | mensaje | text | no | |
-| publico | boolean | no | `pin_regenerado` es false |
+| publico | boolean | no | `pin_regenerado` y `ticket_abierto` son false |
 | metadatos | jsonb | no | default `{}` |
 | ocurrido_en | timestamptz | no | |
 
@@ -304,7 +304,7 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | creado_en | timestamptz | no | |
 | actualizado_en | timestamptz | no | |
 
-Índices: `(estado, creado_en)`, `(envio_id)`.
+Índices: `(estado, creado_en)`, `(envio_id)` y uno único sobre `(envio_id)` donde `estado` es `abierto` o `en_atencion`.
 
 ## mensajes_ticket
 
@@ -312,8 +312,8 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | --- | --- | --- | --- |
 | id | uuid | no | pk |
 | ticket_id | uuid | no | fk |
-| autor_id | uuid | no | fk `usuarios` |
-| cuerpo | text | no | |
+| autor_id | uuid | no | fk `usuarios`. La API devuelve su `rol` en `autor.rol`, sin guardarlo aquí |
+| cuerpo | text | no | de 3 a 1000 caracteres, lo valida la API |
 | creado_en | timestamptz | no | |
 
 Índice `(ticket_id, creado_en)`.

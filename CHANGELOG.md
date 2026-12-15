@@ -9,6 +9,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ### Changed
 
+- Móvil: la entrega queda apagada al reabrir un envío con el PIN bloqueado (`pin_bloqueado` del GET) y el aviso dice «Te queda 1 intento» en singular (notas de AsisQA del #51).
 - Móvil: en los mocks, `YVO-4K7M` (PIN `4821`) lo lleva Ricardo Vega y José Mendoza queda libre, como en #76. El rol repartidor de la demo entra como Ricardo y las pruebas cubren a los dos.
 - Móvil: la app funciona contra el API real (#58) con `EXPO_PUBLIC_USE_MOCKS=false`: login y registro con token en el almacén seguro y renovación automática, errores del sobre `{ error }`, reintentos con espera creciente, WebSocket `/api/v1/ws` con reconexión, confirmar envío con PIN, botón del simulador del servidor y el enlace `yvo://rastreo/{token}`. La sesión del repartidor vuelve a mostrar la placa (Ricardo `M246801`, José `M123456`).
 - El desarrollo sigue en local con la suite de Orca de Gus: sin agentes en la nube. `AGENTS.md` reescrito con cómo tomar una issue, correr el stack y las reglas.

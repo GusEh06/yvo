@@ -1,4 +1,5 @@
 import { crearHttp, interpretarFallo } from './http';
+import { pinBloqueado } from '../lib/pin';
 import { camino } from './maquina';
 import { ErrorYvo, type Envio } from './tipos';
 
@@ -295,6 +296,23 @@ function claves(headers: HeadersInit | undefined) {
   return Object.keys(headers).map((clave) => clave.toLowerCase());
 }
 
+describe('pin_bloqueado en el GET del envío', () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+
+  it('obtenerEnvio trae pin_bloqueado tal cual lo manda el servidor', async () => {
+    globalThis.fetch = jest.fn(async () =>
+      respuesta(200, { datos: { ...envio('en_camino'), pin_bloqueado: true, pin_intentos: 5 } }),
+    ) as unknown as typeof fetch;
+    const api = crearHttp('http://localhost:3000');
+    const abierto = await api.obtenerEnvio(envio('en_camino').id);
+    expect(abierto.pin_bloqueado).toBe(true);
+    expect(pinBloqueado(abierto)).toBe(true);
+  });
+});
+
 describe('errores HTTP', () => {
   it('lee el sobre error del contrato', () => {
     expect(interpretarFallo(404, { error: { codigo: 'NO_ENCONTRADO', mensaje: 'No está.' } }).codigo).toBe('no_encontrado');
@@ -313,6 +331,15 @@ describe('errores HTTP', () => {
     expect(conIntentos.intentosRestantes).toBe(4);
     expect(conIntentos.message).toBe('Ese PIN no es. Te quedan 4 intentos.');
     expect(conIntentos.bloqueado).toBe(false);
+    const unico = interpretarFallo(422, {
+      error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es.', detalles: { intentos_restantes: 1 } },
+    });
+    expect(unico.message).toBe('Ese PIN no es. Te queda 1 intento.');
+    expect(unico.intentosRestantes).toBe(1);
+    const delServidor = interpretarFallo(422, {
+      error: { codigo: 'PIN_INVALIDO', mensaje: 'Ese PIN no es. Te quedan 1 intentos.', detalles: { intentos_restantes: 1 } },
+    });
+    expect(delServidor.message).toBe('Ese PIN no es. Te queda 1 intento.');
     const bloqueado = interpretarFallo(423, { error: { codigo: 'PIN_BLOQUEADO', mensaje: 'El PIN quedó bloqueado.' } });
     expect(bloqueado.bloqueado).toBe(true);
     expect(bloqueado.codigo).toBe('pin_incorrecto');
