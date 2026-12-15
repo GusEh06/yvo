@@ -1,0 +1,53 @@
+name: backend
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: yvo
+          POSTGRES_USER: yvo
+          POSTGRES_PASSWORD: yvo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U yvo -d yvo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_NAME: Yvo
+      APP_ENV: testing
+      APP_KEY: 0123456789abcdef0123456789abcdef
+      DB_CONNECTION: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: yvo
+      DB_USERNAME: yvo
+      DB_PASSWORD: yvo
+      DB_SSLMODE: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache-dependency-path: backend/go.sum
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test ./...
