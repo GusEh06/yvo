@@ -1,13 +1,12 @@
-// Package tracking will stream courier position and status changes for one
-// shipment, including the public unauthenticated tracking link (issue #12).
+// Package tracking is the real-time and public side of a shipment (issue #12).
 //
-// Already in place (issue #11): couriers post GPS points with
-// POST /api/v1/envios/{id}/ubicacion (package courier), stored in the
-// ubicaciones table, and shipment reads expose ubicacion_actual and the
-// "cerca" phase. Every point also reaches shipments listeners as a Cambio
-// with Ubicacion set, ready for a broadcaster.
+//   - GET /api/v1/rastreo/{token}: the public cut of a shipment, no auth.
+//   - GET /api/v1/ws: the WebSocket. The query carries access_token (JWT) or
+//     token_rastreo. Clients subscribe to the channels of specs/api.md.
 //
-// Still planned:
-//   - one WebSocket channel per shipment
-//   - GET /api/v1/tracking/{token} without auth, hiding sensitive fields
+// Courier GPS points (#11) and every committed state change reach the
+// sockets through shipments.Escuchar: Difusor turns each shipments.Cambio
+// into frames. The public cut (Recorte) is the only shape that ever leaves
+// on a rastreo channel: no amount, content, declared value, PIN, phone or
+// internal id.
 package tracking

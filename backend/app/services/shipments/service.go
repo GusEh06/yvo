@@ -495,9 +495,19 @@ func (s *Service) Cancelar(ctx context.Context, actor Actor, id, motivo string) 
 		if err := actualizarEstado(ctx, tx, cur.ID, desde, domain.ShipmentCancelled, now, sets); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, `
+		// The open offer, if any, is cancelled with the shipment. The listeners
+		// get it as an Asignacion so the courier hears oferta_retirada (#12).
+		paso := Paso{Desde: desde, Hacia: domain.ShipmentCancelled, Tipo: domain.EventoCancelado}
+		var repartidor, modo string
+		err := tx.QueryRowContext(ctx, `
 			UPDATE asignaciones SET estado = 'cancelada', responde_en = $2, motivo = 'envio_cancelado'
-			WHERE envio_id = $1 AND estado = 'ofrecida'`, cur.ID, now); err != nil {
+			WHERE envio_id = $1 AND estado = 'ofrecida'
+			RETURNING repartidor_id::text, modo`, cur.ID, now).Scan(&repartidor, &modo)
+		switch {
+		case err == nil:
+			motivo := "envio_cancelado"
+			paso.Asignacion = &Asignacion{EnvioID: cur.ID, RepartidorID: repartidor, Modo: modo, Estado: "cancelada", Motivo: &motivo}
+		case !errors.Is(err, sql.ErrNoRows):
 			return nil, err
 		}
 		if cur.RepartidorID != nil {
@@ -505,7 +515,7 @@ func (s *Service) Cancelar(ctx context.Context, actor Actor, id, motivo string) 
 				return nil, err
 			}
 		}
-		return []Paso{{Desde: desde, Hacia: domain.ShipmentCancelled, Tipo: domain.EventoCancelado}}, nil
+		return []Paso{paso}, nil
 	})
 }
 

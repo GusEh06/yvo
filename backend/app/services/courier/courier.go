@@ -228,7 +228,10 @@ func ValidarUbicacion(in UbicacionInput, now time.Time) (time.Time, error) {
 // event). The gap is measured with the server clock against the reception
 // time of the last stored point (recibido_en), never with the client's
 // registrado_en, which only labels the point. The first point while recogido
-// moves the shipment to en_camino.
+// moves the shipment to en_camino. A point whose registrado_en is not newer
+// than the latest stored one is kept but does not become the current
+// position: ubicacion_actual, the courier's position and the WebSocket
+// ignore it.
 func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, in UbicacionInput) (ResultadoUbicacion, error) {
 	at, err := ValidarUbicacion(in, s.envios.Ahora())
 	if err != nil {
@@ -241,8 +244,8 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 		if !asignado || (estado != domain.ShipmentAccepted && estado != domain.ShipmentPickedUp && estado != domain.ShipmentInTransit) {
 			return nil, shipments.ErrTransicion(estado, estado)
 		}
-		var ultimo sql.NullTime
-		if err := tx.QueryRowContext(ctx, `SELECT max(recibido_en) FROM ubicaciones WHERE envio_id = $1`, cur.ID).Scan(&ultimo); err != nil {
+		var ultimo, ultimoRegistrado sql.NullTime
+		if err := tx.QueryRowContext(ctx, `SELECT max(recibido_en), max(registrado_en) FROM ubicaciones WHERE envio_id = $1`, cur.ID).Scan(&ultimo, &ultimoRegistrado); err != nil {
 			return nil, err
 		}
 		if ultimo.Valid && now.Sub(ultimo.Time) < UbicacionIntervaloMin {
@@ -260,8 +263,14 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			cur.ID, actor.UsuarioID, u.Lat, u.Lng, u.Rumbo, u.VelocidadKmh, u.PrecisionM, at, now); err != nil {
 			return nil, err
 		}
-		if err := moverRepartidor(ctx, tx, actor.UsuarioID, u.Lat, u.Lng, at); err != nil {
-			return nil, err
+		// Only a point newer than the latest stored registrado_en moves the
+		// current position. An old one (a late retry, a client clock behind)
+		// is stored but is neither the courier's position nor broadcast.
+		actual := !ultimoRegistrado.Valid || at.After(ultimoRegistrado.Time)
+		if actual {
+			if err := moverRepartidor(ctx, tx, actor.UsuarioID, u.Lat, u.Lng, at); err != nil {
+				return nil, err
+			}
 		}
 		var pasos []shipments.Paso
 		if estado == domain.ShipmentPickedUp {
@@ -271,7 +280,9 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			pasos = append(pasos, shipments.Paso{Desde: estado, Hacia: domain.ShipmentInTransit, Tipo: domain.EventoEnCamino})
 			estado = domain.ShipmentInTransit
 		}
-		pasos = append(pasos, shipments.Paso{Desde: estado, Hacia: estado, Ubicacion: &u})
+		if actual {
+			pasos = append(pasos, shipments.Paso{Desde: estado, Hacia: estado, Ubicacion: &u})
+		}
 		res = ResultadoUbicacion{Guardada: true, Ubicacion: &u}
 		return pasos, nil
 	})

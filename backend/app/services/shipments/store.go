@@ -66,7 +66,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
 	SELECT u.lat, u.lng, u.rumbo, u.velocidad_kmh, u.precision_m, u.registrado_en
 	FROM ubicaciones u WHERE u.envio_id = e.id
-	ORDER BY u.registrado_en DESC, u.id DESC LIMIT 1
+	ORDER BY u.registrado_en DESC, u.id ASC LIMIT 1
 ) ub ON TRUE`
 
 func scanEnvio(row scanner) (Envio, error) {
