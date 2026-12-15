@@ -1,4 +1,4 @@
-.DS_Store
+# Secretos: nunca se suben al repo
 .env
 .env.*
 !.env.example
@@ -9,6 +9,11 @@
 *.jks
 google-services.json
 GoogleService-Info.plist
+
+# Sistema y editores
+.DS_Store
+.idea/
+.vscode/
 node_modules/
 dist/
 build/
@@ -20,5 +25,3 @@ bin/
 *.test
 __pycache__/
 *.pyc
-.idea/
-.vscode/
