@@ -10,6 +10,7 @@ import { buildRoute } from '@/domain/geo'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
 import { entrarMesa, rolMesa, salirMesa, type RolMesa } from '@/session/mesa'
+import { guardarToken, olvidarToken } from '@/session/sesion'
 
 const estados: { valor: '' | EstadoEnvio; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -34,6 +35,7 @@ export function SoportePage() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [pendiente, setPendiente] = useState(false)
+  const [entrando, setEntrando] = useState(false)
 
   const envio = envios.find((item) => item.id === elegido) ?? null
 
@@ -45,13 +47,26 @@ export function SoportePage() {
       .then((next) => {
         if (!live) return
         setEnvios(next)
-        setElegido((actual) => actual ?? next[0]?.id ?? null)
+        setError(null)
+        setElegido((actual) => (actual && next.some((item) => item.id === actual) ? actual : (next[0]?.id ?? null)))
       })
       .catch((reason: unknown) => {
         if (live) setError(reason instanceof Error ? reason.message : 'No pudimos abrir la mesa.')
       })
+    return () => {
+      live = false
+    }
+  }, [api, rol, estado, desde, hasta])
+
+  useEffect(() => {
+    setRepartidorId('')
+  }, [elegido])
+
+  useEffect(() => {
+    if (!rol || !envio) return
+    let live = true
     api
-      .listarRepartidores()
+      .listarRepartidores(envio.origen.lat, envio.origen.lng)
       .then((next) => {
         if (live) setRepartidores(next)
       })
@@ -61,7 +76,7 @@ export function SoportePage() {
     return () => {
       live = false
     }
-  }, [api, rol, estado, desde, hasta])
+  }, [api, rol, envio])
 
   async function asignar() {
     if (!envio || !repartidorId) return
@@ -71,13 +86,31 @@ export function SoportePage() {
     try {
       const actualizado = await api.asignarEnvio(envio.id, repartidorId)
       setEnvios((lista) => lista.map((item) => (item.id === actualizado.id ? actualizado : item)))
-      setAviso(`${actualizado.repartidor?.nombre ?? 'El repartidor'} quedó con ${actualizado.codigo}.`)
-      const libres = await api.listarRepartidores()
+      const libres = await api.listarRepartidores(envio.origen.lat, envio.origen.lng)
       setRepartidores(libres)
+      setAviso(`Le ofrecimos el envío a ${actualizado.repartidor?.nombre ?? 'un repartidor'}.`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No pudimos asignar.')
     } finally {
       setPendiente(false)
+    }
+  }
+
+  async function entrar(siguiente: RolMesa) {
+    setEntrando(true)
+    setError(null)
+    try {
+      const sesion = await api.iniciarSesion(
+        siguiente === 'admin' ? 'admin@yvo.pa' : 'carla@yvo.pa',
+        'clave-demo-123',
+      )
+      guardarToken(sesion.token_acceso)
+      entrarMesa(siguiente)
+      setRol(siguiente)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No pudimos entrar.')
+    } finally {
+      setEntrando(false)
     }
   }
 
@@ -89,25 +122,19 @@ export function SoportePage() {
           Mesa
         </p>
         <h1 className="display mt-5 text-5xl md:text-6xl">Esta mesa es de soporte y de admin.</h1>
-        <p className="mt-4 max-w-xl text-xl">En la demo no hay contraseña. Entras con uno de estos dos roles.</p>
+        <p className="mt-4 max-w-xl text-xl">
+          Entras como Carla Ruiz o como el admin de la demo. El cliente guarda el JWT y lo manda en cada pedido.
+        </p>
+        {error ? (
+          <p className="mt-4 text-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
         <div className="mt-8 flex flex-col items-start gap-4">
-          <Button
-            type="button"
-            onClick={() => {
-              entrarMesa('soporte')
-              setRol('soporte')
-            }}
-          >
+          <Button type="button" disabled={entrando} onClick={() => void entrar('soporte')}>
             Entro como soporte
           </Button>
-          <Button
-            type="button"
-            variant="surface"
-            onClick={() => {
-              entrarMesa('admin')
-              setRol('admin')
-            }}
-          >
+          <Button type="button" variant="surface" disabled={entrando} onClick={() => void entrar('admin')}>
             Entro como admin
           </Button>
         </div>
@@ -138,6 +165,7 @@ export function SoportePage() {
             className="underline underline-offset-4"
             onClick={() => {
               salirMesa()
+              olvidarToken()
               setRol(null)
             }}
           >
@@ -218,7 +246,7 @@ export function SoportePage() {
             {envio.codigo}
           </h2>
           <p className="mt-2 text-xl">{envio.estado_texto}</p>
-          <p className="mt-2">{envio.monto_total ? formatMoney(Number(envio.monto_total)) : 'Sin tarifa'}</p>
+          <p className="amount mt-2">{envio.monto_total ? formatMoney(Number(envio.monto_total)) : 'Sin tarifa'}</p>
           <div className="mt-4 h-72">
             <CityMap
               ariaLabel={`Mapa de ${envio.codigo}`}
@@ -230,40 +258,44 @@ export function SoportePage() {
           </div>
           {envio.token_rastreo ? (
             <p className="mt-4">
-              <Link to={`/r/${envio.token_rastreo}`} className="underline underline-offset-4">
+              <Link to={`/r/${encodeURIComponent(envio.token_rastreo)}`} className="underline underline-offset-4">
                 Ver el seguimiento público
               </Link>
             </p>
           ) : null}
-          <fieldset className="mt-8">
-            <legend className="text-lg font-medium">
-              {envio.repartidor ? `Ahora lo lleva ${envio.repartidor.nombre}. ¿Lo cambias?` : '¿Quién lo lleva?'}
-            </legend>
-            <div className="mt-3 divide-y divide-border">
-              {repartidores.map((persona) => (
-                <label key={persona.id} className="flex items-start gap-3 py-3">
-                  <input
-                    type="radio"
-                    name="repartidor"
-                    className="mt-1.5 h-5 w-5 accent-[#c81e68]"
-                    disabled={!persona.disponible && envio.repartidor?.id !== persona.id}
-                    checked={repartidorId === persona.id}
-                    onChange={() => setRepartidorId(persona.id)}
-                  />
-                  <span>
-                    <span className="block text-lg">{persona.nombre}</span>
-                    <span className="block">
-                      {persona.vehiculo} · {persona.zona}
-                      {persona.disponible ? '' : ' · ya va en otro envío'}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <Button type="button" className="mt-4" disabled={!repartidorId || pendiente} onClick={() => void asignar()}>
-            {pendiente ? 'Asignando…' : envio.repartidor ? 'Cambiar repartidor' : 'Asignar'}
-          </Button>
+          {envio.estado === 'confirmado' ? (
+            <>
+              <fieldset className="mt-8">
+                <legend className="text-lg font-medium">¿A quién se lo ofrecemos?</legend>
+                <div className="mt-3 divide-y divide-border">
+                  {repartidores.map((persona) => (
+                    <label key={persona.usuario_id} className="flex items-start gap-3 py-3">
+                      <input
+                        type="radio"
+                        name="repartidor"
+                        className="mt-1.5 h-5 w-5 accent-[#c81e68]"
+                        disabled={persona.estado_operativo !== 'disponible'}
+                        checked={repartidorId === persona.usuario_id}
+                        onChange={() => setRepartidorId(persona.usuario_id)}
+                      />
+                      <span>
+                        <span className="block text-lg">{persona.nombre}</span>
+                        <span className="block">
+                          {persona.vehiculo} · {persona.placa} · {persona.distancia_km} km
+                          {persona.estado_operativo === 'disponible' ? '' : ' · ya va en otro envío'}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Button type="button" className="mt-4" disabled={!repartidorId || pendiente} onClick={() => void asignar()}>
+                {pendiente ? 'Asignando…' : 'Asignar'}
+              </Button>
+            </>
+          ) : (
+            <p className="mt-8">Este envío ya no se reasigna. Solo se ofrece uno que está confirmado.</p>
+          )}
           {aviso ? <p className="mt-4 text-lg">{aviso}</p> : null}
         </section>
       ) : null}

@@ -119,12 +119,23 @@ export type MarcoWs = {
   datos: unknown
 }
 
+export type EstadoOperativo = 'pendiente' | 'disponible' | 'ocupado' | 'fuera_de_turno'
+
+/** Perfil de GET /admin/repartidores/disponibles más la distancia a la puerta. */
 export type RepartidorMesa = {
-  id: string
+  usuario_id: string
   nombre: string
   vehiculo: string
-  zona: string
-  disponible: boolean
+  placa: string
+  estado_operativo: EstadoOperativo
+  distancia_km: string
+}
+
+export type Sesion = {
+  token_acceso: string
+  token_actualizacion: string
+  expira_en: number
+  tipo_token: 'Bearer'
 }
 
 export type FiltroMesa = {

@@ -1,4 +1,5 @@
 import type { ShipmentFilter, TrackingEvent, YvoApi } from '@/api/types'
+import { sesionDemo } from '@/session/sesion'
 import { asignarRepartidor, confirmarEnvio, crearEnvio, listarParaMesa, listarRepartidores, obtenerEnvio, obtenerRastreo, pedirCotizacion, suscribirRastreo } from '@/contrato/envios'
 import {
   assignCourier,
@@ -142,13 +143,17 @@ export function createMockApi(): YvoApi {
       await wait()
       return listarParaMesa(filtro)
     },
-    async listarRepartidores() {
+    async listarRepartidores(lat, lng) {
       await wait()
-      return listarRepartidores()
+      return listarRepartidores(lat, lng)
     },
     async asignarEnvio(envioId, repartidorId) {
       await wait(240)
       return asignarRepartidor(envioId, repartidorId)
+    },
+    async iniciarSesion(correo, contrasena) {
+      await wait(120)
+      return sesionDemo(correo, contrasena)
     },
   }
 }
