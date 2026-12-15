@@ -66,6 +66,7 @@ export type Envio = {
   monto_total: string | null
   moneda: 'PAB'
   enlace: string | null
+  confirmado_en: string | null
   creado_en: string
   actualizado_en: string
 }
@@ -131,11 +132,42 @@ export type RepartidorMesa = {
   distancia_km: string
 }
 
+export type Usuario = {
+  id: string
+  nombre: string
+  apellido: string
+  correo: string
+  telefono: string
+  rol: string
+  estado: string
+  negocio_id: string | null
+  sucursal_ids: string[]
+  creado_en: string
+}
+
 export type Sesion = {
   token_acceso: string
   token_actualizacion: string
   expira_en: number
   tipo_token: 'Bearer'
+  usuario: Usuario
+}
+
+export type Negocio = {
+  id: string
+  nombre_comercial: string
+  ruc: string
+  modo_facturacion: 'mensual' | 'por_envio'
+  correo_facturacion: string
+  dueno_id: string
+}
+
+export type ResumenMensual = {
+  mes: string
+  moneda: 'PAB'
+  monto_total: string
+  envios_contados: number
+  por_sucursal: { sucursal_id: string; nombre: string; monto: string; envios: number }[]
 }
 
 export type FiltroMesa = {

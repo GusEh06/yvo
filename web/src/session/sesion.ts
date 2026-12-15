@@ -43,10 +43,23 @@ export function sesionVencida() {
 export function sesionDemo(correo: string, contrasena: string): Sesion {
   const conocida = (correo === 'carla@yvo.pa' || correo === 'admin@yvo.pa') && contrasena === 'clave-demo-123'
   if (!conocida) throw new ApiError('Correo o contraseña no cuadran.')
+  const admin = correo === 'admin@yvo.pa'
   return {
     token_acceso: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo',
     token_actualizacion: 'demo-refresh',
     expira_en: 3600,
     tipo_token: 'Bearer',
+    usuario: {
+      id: admin ? 'a1000006-0000-4000-8000-000000000006' : 'a1000005-0000-4000-8000-000000000005',
+      nombre: admin ? 'Admin' : 'Carla',
+      apellido: admin ? 'Yvo' : 'Ruiz',
+      correo,
+      telefono: admin ? '+50760006666' : '+50760005555',
+      rol: admin ? 'admin' : 'soporte',
+      estado: 'activo',
+      negocio_id: null,
+      sucursal_ids: [],
+      creado_en: '2026-12-01T14:00:00.000Z',
+    },
   }
 }

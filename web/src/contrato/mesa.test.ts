@@ -45,6 +45,7 @@ function envioEn(id: string, creado: string): Envio {
     monto_total: '3.50',
     moneda: 'PAB',
     enlace: null,
+    confirmado_en: creado,
     creado_en: creado,
     actualizado_en: creado,
   }
@@ -84,12 +85,11 @@ describe('asignarRepartidor', () => {
     if (!espera || !enCamino) throw new Error('faltan los envíos de la demo')
     const gente = listarRepartidores(espera.origen.lat, espera.origen.lng)
     const maria = gente.find((persona) => persona.nombre === 'María')
-    const jose = gente.find((persona) => persona.nombre === 'José')
-    if (!maria || !jose) throw new Error('faltan los repartidores')
-    expect(jose.estado_operativo).toBe('ocupado')
+    if (!maria) throw new Error('falta María')
+    expect(gente.find((persona) => persona.nombre === 'José')).toBeUndefined()
     expect(maria.estado_operativo).toBe('disponible')
     expect(() => asignarRepartidor(enCamino.id, maria.usuario_id)).toThrow(/TRANSICION_INVALIDA/)
-    expect(() => asignarRepartidor(espera.id, jose.usuario_id)).toThrow(/no está disponible/)
+    expect(() => asignarRepartidor(espera.id, 'a1000004-0000-4000-8000-000000000004')).toThrow(/no está disponible/)
     const ofrecido = asignarRepartidor(espera.id, maria.usuario_id)
     expect(ofrecido.estado).toBe('asignado')
     expect(ofrecido.estado_texto).toBe('Le ofrecimos el envío a María.')

@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
-import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa } from '@/contrato/tipos'
+import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
 import { buildRoute, haversineMeters, pointAlong } from '@/domain/geo'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
@@ -68,10 +68,93 @@ function rutaDe(envio: Envio) {
 }
 const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
 
+const PUNTO_OBARRIO = { lat: 8.9824, lng: -79.5196 }
+const PUNTO_SAN_FRANCISCO = { lat: 8.9925, lng: -79.5078 }
+const PUNTO_CASCO_ANTIGUO = { lat: 8.9521, lng: -79.5347 }
+
+/** Monto de la tarifa v1 para un par de puntos, con la misma función que usa la cotización. */
+export function montoDeTarifa(origen: Punto, destino: Punto, tamano: Tamano, valorDeclarado: number, quiereSeguro: boolean) {
+  const distancia = kilometrosDeRuta(origen, destino)
+  const montos = calcularMontos({
+    kmRecta: distancia.kmRecta,
+    kmRuta: distancia.kmRuta,
+    tamano,
+    valorDeclarado,
+    quiereSeguro,
+  })
+  return montos.total.toFixed(2)
+}
+
+function historial(codigo: string, estado: Envio['estado'], monto: string, creado: string, texto: string): Envio {
+  return {
+    id: `env_${codigo}`,
+    codigo,
+    token_rastreo: null,
+    cotizacion_id: null,
+    estado,
+    estado_texto: texto,
+    repartidor: null,
+    origen: {
+      barrio: 'Obarrio',
+      direccion: 'Calle 50, Obarrio, Ciudad de Panamá',
+      referencia: null,
+      lat: 8.9824,
+      lng: -79.5196,
+    },
+    destino: {
+      barrio: 'San Francisco',
+      direccion: 'Vía España, San Francisco, Ciudad de Panamá',
+      referencia: null,
+      lat: 8.9925,
+      lng: -79.5078,
+    },
+    destinatario_nombre: 'Ana Pérez',
+    destinatario_telefono: '+50760002222',
+    contenido: 'Pedido del local',
+    notas: null,
+    tamano: 'sobre',
+    valor_declarado: '0.00',
+    quiere_seguro: false,
+    monto_total: monto,
+    moneda: 'PAB',
+    enlace: null,
+    confirmado_en: creado,
+    creado_en: creado,
+    actualizado_en: creado,
+  }
+}
+
+function asegurarHistorial(data: Base) {
+  // Lo guardado por versiones anteriores no traía confirmado_en.
+  for (const envio of data.envios) {
+    if (envio.confirmado_en === undefined) {
+      envio.confirmado_en = envio.estado === 'borrador' || envio.estado === 'cotizado' ? null : envio.creado_en
+    }
+  }
+  // Obarrio a San Francisco en sobre: recta de unos 1.7 km, anillo de B/. 3.50 y sin desvío.
+  const monto = montoDeTarifa(PUNTO_OBARRIO, PUNTO_SAN_FRANCISCO, 'sobre', 0, false)
+  const pasados = [
+    historial('YVO-8D4C', 'entregado', monto, '2026-12-02T15:00:00.000Z', 'Ya llegó a San Francisco.'),
+    historial('YVO-3N1A', 'entregado', monto, '2026-11-20T15:00:00.000Z', 'Ya llegó a San Francisco.'),
+  ]
+  for (const pasado of pasados) {
+    const guardado = data.envios.find((item) => item.codigo === pasado.codigo)
+    if (guardado) {
+      guardado.monto_total = pasado.monto_total
+      guardado.confirmado_en = pasado.confirmado_en
+    } else {
+      data.envios.push(pasado)
+    }
+  }
+  const espera = data.envios.find((item) => item.codigo === 'YVO-2219')
+  if (espera) espera.monto_total = montoDeTarifa(PUNTO_CASCO_ANTIGUO, PUNTO_OBARRIO, 'sobre', 0, false)
+}
+
 function sembrarDemo(data: Base) {
   const ya = data.envios.find((item) => item.token_rastreo === DEMO_TOKEN)
   if (ya) {
     reiniciarDemo(ya, ya.creado_en)
+    asegurarHistorial(data)
     return
   }
   const origen: Direccion = {
@@ -109,6 +192,7 @@ function sembrarDemo(data: Base) {
     monto_total: '8.25',
     moneda: 'PAB',
     enlace: `http://localhost:5173/r/${DEMO_TOKEN}`,
+    confirmado_en: momento,
     creado_en: momento,
     actualizado_en: momento,
   }
@@ -129,9 +213,10 @@ function sembrarDemo(data: Base) {
     tamano: 'sobre',
     valor_declarado: '0.00',
     quiere_seguro: false,
-    monto_total: '3.50',
+    monto_total: montoDeTarifa(destino, origen, 'sobre', 0, false),
     moneda: 'PAB',
     enlace: 'http://localhost:5173/r/trk_esperaYvo2219demo0001',
+    confirmado_en: momento,
     creado_en: momento,
     actualizado_en: momento,
   }
@@ -139,6 +224,7 @@ function sembrarDemo(data: Base) {
   rutas.set(envio.id, buildRoute(origen, destino))
   rutas.set(espera.id, buildRoute(espera.origen, espera.destino))
   reiniciarDemo(envio, momento)
+  asegurarHistorial(data)
 }
 
 /** El recorrido simulado no se guarda. Si una visita anterior lo dejó entregado, vuelve a salir. */
@@ -312,6 +398,7 @@ export function crearEnvio(pedido: CrearEnvio): Envio {
     monto_total: cotizacion.monto_total,
     moneda: 'PAB',
     enlace: null,
+    confirmado_en: null,
     creado_en: momento,
     actualizado_en: momento,
   }
@@ -331,7 +418,9 @@ export function confirmarEnvio(envioId: string): Confirmacion {
   envio.estado = 'confirmado'
   envio.token_rastreo = token
   envio.enlace = `${typeof location !== 'undefined' ? location.origin : 'http://localhost:5173'}/r/${token}`
-  envio.actualizado_en = ahoraIso()
+  const momento = ahoraIso()
+  envio.confirmado_en = momento
+  envio.actualizado_en = momento
   envio.estado_texto = textoEstado(envio)
   db().pines[envio.id] = pin
   guardar()
@@ -486,6 +575,7 @@ export function listarRepartidores(lat: number, lng: number): RepartidorMesa[] {
       ...item,
       distancia_km: (haversineMeters({ lat, lng }, { lat: plat, lng: plng }) / 1000).toFixed(3),
     }))
+    .filter((item) => item.estado_operativo === 'disponible')
     .sort((a, b) => Number(a.distancia_km) - Number(b.distancia_km) || a.usuario_id.localeCompare(b.usuario_id))
 }
 
