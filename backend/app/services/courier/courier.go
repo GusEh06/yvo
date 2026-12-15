@@ -233,6 +233,18 @@ func ValidarUbicacion(in UbicacionInput, now time.Time) (time.Time, error) {
 // position: ubicacion_actual, the courier's position and the WebSocket
 // ignore it.
 func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, in UbicacionInput) (ResultadoUbicacion, error) {
+	return s.ubicar(ctx, actor, id, in, true)
+}
+
+// UbicarSimulado is Ubicar for the server-side simulator (#52): the same
+// transition, storage and broadcast, without the 4 s minimum gap, because
+// the simulator sets its own pace (2 s by default). Nothing in the HTTP
+// layer calls it.
+func (s *Service) UbicarSimulado(ctx context.Context, actor shipments.Actor, id string, in UbicacionInput) (ResultadoUbicacion, error) {
+	return s.ubicar(ctx, actor, id, in, false)
+}
+
+func (s *Service) ubicar(ctx context.Context, actor shipments.Actor, id string, in UbicacionInput, limitar bool) (ResultadoUbicacion, error) {
 	at, err := ValidarUbicacion(in, s.envios.Ahora())
 	if err != nil {
 		return ResultadoUbicacion{}, err
@@ -248,7 +260,7 @@ func (s *Service) Ubicar(ctx context.Context, actor shipments.Actor, id string, 
 		if err := tx.QueryRowContext(ctx, `SELECT max(recibido_en), max(registrado_en) FROM ubicaciones WHERE envio_id = $1`, cur.ID).Scan(&ultimo, &ultimoRegistrado); err != nil {
 			return nil, err
 		}
-		if ultimo.Valid && now.Sub(ultimo.Time) < UbicacionIntervaloMin {
+		if limitar && ultimo.Valid && now.Sub(ultimo.Time) < UbicacionIntervaloMin {
 			res = ResultadoUbicacion{Guardada: false, Motivo: MotivoDemasiadoPronto}
 			return nil, nil
 		}
