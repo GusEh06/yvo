@@ -24,8 +24,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     let message = `El servidor respondió ${response.status}.`
     try {
-      const body = (await response.json()) as { message?: string }
-      if (body.message) message = body.message
+      const body = (await response.json()) as { message?: string; error?: { mensaje?: string } }
+      if (body.error?.mensaje) message = body.error.mensaje
+      else if (body.message) message = body.message
     } catch {
       /* el cuerpo no vino en JSON */
     }
@@ -33,6 +34,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+function datos<T>(path: string, init?: RequestInit) {
+  return request<{ datos: T }>(path, init).then((body) => body.datos)
 }
 
 function poll<T>(read: () => Promise<T>, listener: (value: T) => void) {
@@ -132,6 +137,18 @@ export function createHttpApi(): YvoApi {
         listener({ type: 'error', message: 'Se cortó el seguimiento en vivo.' })
       }
       return () => socket.close()
+    },
+    cotizar(pedido) {
+      return datos(apiPaths.cotizaciones, { method: 'POST', body: JSON.stringify(pedido) })
+    },
+    crearEnvio(pedido) {
+      return datos(apiPaths.enviosContrato, { method: 'POST', body: JSON.stringify(pedido) })
+    },
+    confirmarEnvio(envioId) {
+      return datos(apiPaths.confirmarEnvio(envioId), { method: 'POST', body: '{}' })
+    },
+    obtenerEnvio(envioId) {
+      return datos(apiPaths.envioContrato(envioId))
     },
   }
 }

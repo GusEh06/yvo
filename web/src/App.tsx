@@ -3,6 +3,8 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ApiProvider } from '@/components/api/ApiProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
+import { EnvioPage } from '@/pages/EnvioPage'
+import { EnviarPage } from '@/pages/EnviarPage'
 import { HomePage } from '@/pages/HomePage'
 import { NegocioPage } from '@/pages/NegocioPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -16,6 +18,8 @@ export function App() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
+            <Route path="enviar" element={<EnviarPage />} />
+            <Route path="envios/:envioId" element={<EnvioPage />} />
             <Route path="persona" element={<HomePage />} />
             <Route path="negocio" element={<NegocioPage />} />
             <Route path="soporte" element={<SoportePage />} />
