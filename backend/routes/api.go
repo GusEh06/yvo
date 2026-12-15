@@ -5,6 +5,7 @@ import (
 
 	"github.com/GusEh06/yvo/backend/app/domain"
 	"github.com/GusEh06/yvo/backend/app/facades"
+	adminhttp "github.com/GusEh06/yvo/backend/app/http/controllers/admin"
 	authhttp "github.com/GusEh06/yvo/backend/app/http/controllers/auth"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/demo"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/geo"
@@ -33,6 +34,7 @@ func Api() {
 	geoCtrl := geo.NewController()
 	negocioCtrl := negocio.NewController()
 	ayuda := ticket.NewController()
+	cuentas := adminhttp.NewController()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -109,6 +111,11 @@ func Api() {
 	admin.Post("/demo/simulador/iniciar", demoCtrl.Start)
 	admin.Post("/demo/simulador/detener", demoCtrl.Stop)
 	admin.Get("/demo/simulador/{envio_id}", demoCtrl.Show)
+
+	// Cuentas (#54): solo admin. Aprobar repartidores y crear soporte o admin.
+	admin.Get("/admin/usuarios", cuentas.Index)
+	admin.Post("/admin/usuarios", cuentas.Store)
+	admin.Patch("/admin/repartidores/{usuario_id}", cuentas.Approve)
 
 	// Geocodificación y negocio (#77). geocodificar: todos menos repartidor.
 	// /negocios/mio: negocio y sucursal. El resumen también lo piden soporte y admin.
