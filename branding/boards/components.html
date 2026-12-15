@@ -1,0 +1,58 @@
+<!doctype html><meta charset=utf-8><link rel="stylesheet" href="../tokens/yvo-tokens.css"><style>
+html{background:#FFF4F7}body{padding:36px;display:flex;gap:28px;width:1752px;box-sizing:border-box;font-family:Figtree,sans-serif}
+.p{flex:1;background:var(--background);color:var(--foreground);border-radius:20px;padding:34px;display:flex;flex-direction:column;gap:24px;border:1px solid var(--border)}
+.mu{color:var(--muted-foreground)}
+.k{font:400 15px Figtree;color:var(--muted-foreground);margin-bottom:10px}
+.r{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.b{border-radius:12px;font:600 15px Figtree;padding:12px 20px;display:inline-block}
+.pri{background:var(--primary);color:var(--primary-foreground)}.sec{box-shadow:inset 0 0 0 1.5px var(--input);color:var(--foreground)}
+.ok{background:#14B8A6;color:#0B1224}.dis{background:var(--muted);color:var(--muted-foreground);opacity:.7}
+.dark .dis{background:#19243F}.lnk{color:var(--primary);font:600 15px Figtree;text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+:root .lnk{color:#AF2867}.dark .lnk{color:#FF8DBB}
+.st{display:flex;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border);font-size:15.5px}.st b{width:160px;font-weight:700}.st span{color:var(--muted-foreground)}
+.s0{color:var(--muted-foreground)}.s1{color:#AF2867}.dark .s1{color:#FF8DBB}.s2{color:#B55700}.dark .s2{color:#FF9A3D}.s3{color:#0A6A60}.dark .s3{color:#5FD8CB}.s4{color:#B3261E}.dark .s4{color:#FF9B91}
+.f{flex:1}.f label{display:block;font:600 14px Figtree;margin-bottom:6px}
+.in{background:var(--card);border:1.5px solid var(--input);border-radius:12px;padding:12px 14px;font:400 15px Figtree}
+.in.err{border-color:var(--destructive)}.msg{color:var(--destructive);font:500 13.5px/1.35 Figtree;margin-top:6px}
+.card2{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow-card)}
+.mono{font-family:"DM Mono";font-weight:500}
+.rt{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600}.rt i{flex:1;border-top:3px dotted var(--brand)}
+.toast{background:var(--popover);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow-pop)}
+.toast b{display:block;font:600 15px Figtree}.toast span{font-size:14px;color:var(--muted-foreground)}
+.two{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+.empty{background:var(--card);border:1px dashed var(--input);border-radius:16px;padding:20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;height:calc(100% - 28px)}
+.empty b{font:700 18px "Bricolage Grotesque"}.empty span:not(.b){font-size:14px;color:var(--muted-foreground)}
+.sw{width:50px;height:30px;border-radius:99px;background:#14B8A6;position:relative}.sw:after{content:"";position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:99px;background:#fff}
+</style><body><div class="p ">
+<div class="g"><div class="k">Botones</div><div class="r"><span class="b pri">Reservar envío</span><span class="b sec">Compartir enlace</span><span class="b ok">Marcar entregado</span><span class="b dis">No disponible</span><span class="lnk">Cancelar</span></div></div>
+<div class="g"><div class="k">Estados: una palabra con color, nada de etiquetas</div>
+<div class="st"><b class="s0">Reservado</b><span>Estamos buscando quién te lo lleva.</span></div>
+<div class="st"><b class="s1">En camino</b><span>Marisol llega en unos 12 min.</span></div>
+<div class="st"><b class="s2">Con tranque</b><span>Va 10 min más tarde de lo previsto.</span></div>
+<div class="st"><b class="s3">Entregado</b><span>Llegó a las 3:42 p. m.</span></div>
+<div class="st"><b class="s4">No se pudo entregar</b><span>Nadie abrió en la dirección.</span></div></div>
+<div class="g"><div class="k">Campos</div><div class="r" style="align-items:flex-start;gap:16px"><div class="f"><label>¿A dónde lo llevamos?</label><div class="in">Torre del Mar, Costa del Este</div></div>
+<div class="f"><label>Dirección de entrega</label><div class="in err">Casa azul cerca del súper</div><div class="msg">No encontramos esa dirección en el mapa. Prueba con el nombre del edificio o un punto de referencia.</div></div></div></div>
+<div class="g"><div class="k">Tarjeta de envío, vista del negocio</div><div class="card2"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font:700 34px 'Bricolage Grotesque';letter-spacing:-.02em">B/. 4.50</div><div class="mono mu">YV-4F7K2</div></div>
+<div class="mu" style="font-size:14px;margin-top:-6px">Tarifa fija. Siempre la misma.</div>
+<div class="rt"><span>Av. Balboa</span><i></i><span>Costa del Este</span></div><div class="mu" style="font-size:14px"><b class="s1">En camino</b> · Marisol llega a las 3:42 p. m.</div></div></div>
+<div class="g"><div class="k">Aviso</div><div class="toast"><img src="../logo/yvo-d-icon.svg" width="40" style="border-radius:10px"><div><b>Marisol va en camino con tu paquete</b><span>Llega en unos 12 min. Míralo en vivo.</span></div></div></div>
+<div class="g two"><div><div class="k">Estado vacío</div><div class="empty"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 216 216" width="84" height="84" role="img" aria-label="Yvo"><g><path d="M173.5 26.5 L152.5 112.8 A54 54 0 1 1 87.2 47.5 Z" fill="#9C8A9B" stroke="#9C8A9B" stroke-width="16" stroke-linejoin="round"/><path d="M70.2 91.8 Q84.2 107.8 98.2 91.8" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M110.2 91.8 Q124.2 107.8 138.2 91.8" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g></svg><b>Todavía no has mandado nada hoy</b><span>Cuando mandes el primero, lo verás moverse en el mapa.</span><span class="b pri" style="margin-top:6px">Mandar un envío</span></div></div>
+<div><div class="k">App del repartidor</div><div class="card2" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Estoy disponible</b><span class="sw"></span></div><span class="mu" style="font-size:14px;line-height:1.35">Tu ubicación se comparte solo mientras llevas un envío.</span></div></div></div>
+</div><div class="p dark">
+<div class="g"><div class="k">Botones</div><div class="r"><span class="b pri">Reservar envío</span><span class="b sec">Compartir enlace</span><span class="b ok">Marcar entregado</span><span class="b dis">No disponible</span><span class="lnk">Cancelar</span></div></div>
+<div class="g"><div class="k">Estados: una palabra con color, nada de etiquetas</div>
+<div class="st"><b class="s0">Reservado</b><span>Estamos buscando quién te lo lleva.</span></div>
+<div class="st"><b class="s1">En camino</b><span>Marisol llega en unos 12 min.</span></div>
+<div class="st"><b class="s2">Con tranque</b><span>Va 10 min más tarde de lo previsto.</span></div>
+<div class="st"><b class="s3">Entregado</b><span>Llegó a las 3:42 p. m.</span></div>
+<div class="st"><b class="s4">No se pudo entregar</b><span>Nadie abrió en la dirección.</span></div></div>
+<div class="g"><div class="k">Campos</div><div class="r" style="align-items:flex-start;gap:16px"><div class="f"><label>¿A dónde lo llevamos?</label><div class="in">Torre del Mar, Costa del Este</div></div>
+<div class="f"><label>Dirección de entrega</label><div class="in err">Casa azul cerca del súper</div><div class="msg">No encontramos esa dirección en el mapa. Prueba con el nombre del edificio o un punto de referencia.</div></div></div></div>
+<div class="g"><div class="k">Tarjeta de envío, vista del negocio</div><div class="card2"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font:700 34px 'Bricolage Grotesque';letter-spacing:-.02em">B/. 4.50</div><div class="mono mu">YV-4F7K2</div></div>
+<div class="mu" style="font-size:14px;margin-top:-6px">Tarifa fija. Siempre la misma.</div>
+<div class="rt"><span>Av. Balboa</span><i></i><span>Costa del Este</span></div><div class="mu" style="font-size:14px"><b class="s1">En camino</b> · Marisol llega a las 3:42 p. m.</div></div></div>
+<div class="g"><div class="k">Aviso</div><div class="toast"><img src="../logo/yvo-d-icon.svg" width="40" style="border-radius:10px"><div><b>Marisol va en camino con tu paquete</b><span>Llega en unos 12 min. Míralo en vivo.</span></div></div></div>
+<div class="g two"><div><div class="k">Estado vacío</div><div class="empty"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 216 216" width="84" height="84" role="img" aria-label="Yvo"><g><path d="M173.5 26.5 L152.5 112.8 A54 54 0 1 1 87.2 47.5 Z" fill="#8C97B2" stroke="#8C97B2" stroke-width="16" stroke-linejoin="round"/><path d="M70.2 91.8 Q84.2 107.8 98.2 91.8" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M110.2 91.8 Q124.2 107.8 138.2 91.8" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g></svg><b>Todavía no has mandado nada hoy</b><span>Cuando mandes el primero, lo verás moverse en el mapa.</span><span class="b pri" style="margin-top:6px">Mandar un envío</span></div></div>
+<div><div class="k">App del repartidor</div><div class="card2" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Estoy disponible</b><span class="sw"></span></div><span class="mu" style="font-size:14px;line-height:1.35">Tu ubicación se comparte solo mientras llevas un envío.</span></div></div></div>
+</div>

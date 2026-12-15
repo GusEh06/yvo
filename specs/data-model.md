@@ -1,0 +1,437 @@
+# Modelo de datos
+
+PostgreSQL 16. Los nombres de columna coinciden con las claves JSON de [api.md](api.md) cuando el valor es escalar. Las direcciones van en `jsonb` con el esquema `Direccion` del contrato. Las reglas de negocio están en [business-rules.md](business-rules.md).
+
+La tabla `jobs` la crea Goravel en el scaffold del [PR #28](https://github.com/GusEh06/yvo/pull/28). No es del dominio y este documento no la cambia.
+
+Convenciones: clave primaria `uuid` (salvo eventos y ubicaciones, que usan `bigint` generado). Tiempos `timestamptz`. Borrado físico no se usa en usuarios, negocios ni envíos: se cambia `estado`. Las claves foráneas son `ON DELETE RESTRICT`. Los montos cobrados son `numeric(12,2)`. Los intermedios de la fórmula (`monto_recargo`, `monto_tamano`, `monto_crudo`) son `numeric(12,4)`. Los kilómetros son `numeric(8,3)`.
+
+`fase_mapa` y `estado_texto` no tienen columna. Se calculan al leer.
+
+## Diagrama
+
+```mermaid
+erDiagram
+  usuarios ||--o| negocios : "dueno"
+  negocios ||--|{ sucursales : tiene
+  usuarios ||--o{ miembros_sucursal : opera
+  sucursales ||--o{ miembros_sucursal : incluye
+  usuarios ||--o| repartidores : perfil
+  tarifas ||--o{ pares_celda : versiona
+  tarifas ||--o{ cotizaciones : aplica
+  pares_celda ||--o{ cotizaciones : base
+  cotizaciones ||--o| envios : congela
+  usuarios ||--o{ envios : crea
+  negocios ||--o{ envios : contrata
+  sucursales ||--o{ envios : origina
+  usuarios ||--o{ envios : reparte
+  envios ||--o{ eventos_envio : registra
+  envios ||--o{ ubicaciones : rastrea
+  envios ||--o{ asignaciones : ofrece
+  envios ||--o{ tickets : abre
+  tickets ||--|{ mensajes_ticket : contiene
+  envios ||--o| pagos : cobra
+  negocios ||--o{ facturas : recibe
+  facturas ||--|{ lineas_factura : detalla
+  envios ||--o{ lineas_factura : aparece
+  usuarios ||--o{ sesiones_actualizacion : renueva
+  envios ||--o| sesiones_simulador : anima
+  usuarios ||--o{ mensajes_salientes : destino
+```
+
+`negocios.dueno_id` y `usuarios.negocio_id` se apuntan. Se insertan en una transacción con las dos claves foráneas `DEFERRABLE INITIALLY DEFERRED`.
+
+## usuarios
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| correo | citext | no | único, guardado en minúsculas |
+| telefono | text | sí | único si no es nulo. E.164 |
+| nombre | text | no | |
+| apellido | text | no | |
+| hash_contrasena | text | no | bcrypt |
+| rol | text | no | `persona`, `negocio`, `sucursal`, `repartidor`, `soporte`, `admin` |
+| estado | text | no | `activo`, `pendiente`, `suspendido` |
+| negocio_id | uuid | sí | fk `negocios`. Obligatorio si el rol es `negocio` o `sucursal`. Nulo en los demás |
+| creado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+Índices: único `correo`. Único parcial `telefono` donde no es nulo. Índice `negocio_id`.
+
+Check: el rol y la presencia de `negocio_id` se cumplen juntos, como dice la tabla.
+
+## negocios
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| dueno_id | uuid | no | fk `usuarios`, único |
+| nombre_comercial | text | no | |
+| ruc | text | sí | dato de ejemplo, no se valida contra la DGI |
+| modo_facturacion | text | no | `por_envio` o `mensual` |
+| correo_facturacion | citext | no | |
+| creado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+## sucursales
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| negocio_id | uuid | no | fk |
+| nombre | text | no | |
+| direccion | text | no | |
+| referencia | text | sí | |
+| barrio | text | no | |
+| lat | numeric(9,6) | no | |
+| lng | numeric(9,6) | no | |
+| h3 | char(15) | no | resolución 9, minúsculas |
+| es_principal | boolean | no | |
+| activa | boolean | no | |
+| creado_en | timestamptz | no | |
+
+Índices: `negocio_id`. Único parcial `(negocio_id)` donde `es_principal`.
+
+## miembros_sucursal
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| usuario_id | uuid | no | fk `usuarios` |
+| sucursal_id | uuid | no | fk |
+| creado_en | timestamptz | no | |
+
+Único `(usuario_id, sucursal_id)`. La sucursal tiene que ser del mismo `negocio_id` que el usuario. Eso lo garantiza la aplicación al insertar.
+
+## repartidores
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| usuario_id | uuid | no | pk y fk `usuarios` |
+| vehiculo | text | no | en el prototipo, `moto` |
+| placa | text | sí | |
+| estado_operativo | text | no | `pendiente`, `disponible`, `ocupado`, `fuera_de_turno` |
+| es_simulado | boolean | no | default false |
+| lat | numeric(9,6) | sí | última posición conocida |
+| lng | numeric(9,6) | sí | |
+| h3 | char(15) | sí | |
+| ubicacion_en | timestamptz | sí | |
+| aprobado_en | timestamptz | sí | |
+
+## tarifas
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| version | integer | no | único, empieza en 1 |
+| vigente_desde | timestamptz | no | |
+| vigente_hasta | timestamptz | sí | nulo solo en la vigente |
+| configuracion | jsonb | no | el JSON de precio de business-rules |
+| creada_por | uuid | no | fk `usuarios` |
+| creada_en | timestamptz | no | |
+
+Único parcial de una sola fila con `vigente_hasta` nulo.
+
+## pares_celda
+
+La base de distancia, sin tamaño ni seguro. Una fila por par y versión.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| tarifa_id | uuid | no | fk |
+| h3_origen | char(15) | no | |
+| h3_destino | char(15) | no | |
+| centro_origen_lat | numeric(9,6) | no | |
+| centro_origen_lng | numeric(9,6) | no | |
+| centro_destino_lat | numeric(9,6) | no | |
+| centro_destino_lng | numeric(9,6) | no | |
+| km_recta | numeric(8,3) | no | |
+| monto_anillo | numeric(12,2) | no | |
+| km_ruta | numeric(8,3) | no | |
+| km_umbral | numeric(8,3) | no | |
+| km_exceso | numeric(8,3) | no | |
+| monto_recargo | numeric(12,4) | no | |
+| ruta | jsonb | no | arreglo de `{lat, lng}` |
+| calculado_en | timestamptz | no | |
+
+Único `(tarifa_id, h3_origen, h3_destino)`. No se inserta fila si el par está fuera de cobertura.
+
+## cotizaciones
+
+Solo se guardan las que entran en cobertura. Una cotización vencida o ya usada no se recalcula: se crea otra.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| tarifa_id | uuid | no | fk |
+| par_celda_id | uuid | no | fk |
+| usuario_id | uuid | no | fk, quien cotiza |
+| negocio_id | uuid | sí | fk |
+| sucursal_id | uuid | sí | fk |
+| estado | text | no | `vigente`, `usada`, `vencida` |
+| origen | jsonb | no | `Direccion` |
+| destino | jsonb | no | `Direccion` |
+| tamano | text | no | `sobre`, `pequeno`, `mediano`, `grande` |
+| multiplicador | numeric(6,2) | no | copia del que se aplicó |
+| valor_declarado | numeric(12,2) | no | |
+| quiere_seguro | boolean | no | |
+| km_recta | numeric(8,3) | no | copia |
+| km_ruta | numeric(8,3) | no | copia |
+| km_umbral | numeric(8,3) | no | copia |
+| km_exceso | numeric(8,3) | no | copia |
+| monto_anillo | numeric(12,2) | no | |
+| monto_recargo | numeric(12,4) | no | |
+| monto_tamano | numeric(12,4) | no | |
+| monto_seguro | numeric(12,2) | no | |
+| monto_crudo | numeric(12,4) | no | |
+| monto_total | numeric(12,2) | no | múltiplo de 0.25 |
+| moneda | char(3) | no | `PAB` |
+| vence_en | timestamptz | no | |
+| creado_en | timestamptz | no | |
+
+Índices: `(usuario_id, creado_en desc)`, `(estado, vence_en)`.
+
+## envios
+
+El `monto_total` se copia de la cotización al crear el envío y no se vuelve a calcular.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| codigo | text | no | único. `YVO-` y 4 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` |
+| token_rastreo | text | sí | único. Nulo hasta confirmar. `trk_` + 22 caracteres |
+| cotizacion_id | uuid | sí | único, fk. Nulo solo en `borrador` |
+| tarifa_id | uuid | sí | fk, copia |
+| usuario_id | uuid | no | creador |
+| negocio_id | uuid | sí | |
+| sucursal_id | uuid | sí | |
+| repartidor_id | uuid | sí | fk `usuarios` |
+| estado | text | no | los diez estados de business-rules |
+| origen | jsonb | no | |
+| destino | jsonb | no | |
+| destinatario_nombre | text | no | |
+| destinatario_telefono | text | no | |
+| contenido | text | no | 1 a 140 caracteres |
+| notas | text | sí | |
+| tamano | text | no | copia |
+| valor_declarado | numeric(12,2) | no | copia |
+| quiere_seguro | boolean | no | copia |
+| monto_total | numeric(12,2) | sí | nulo solo en `borrador` |
+| moneda | char(3) | no | `PAB` |
+| pin_hash | text | sí | nulo hasta confirmar |
+| pin_intentos | integer | no | default 0 |
+| pin_bloqueado | boolean | no | default false |
+| foto_recogida_url | text | sí | |
+| foto_entrega_url | text | sí | |
+| motivo_cancelacion | text | sí | |
+| confirmado_en | timestamptz | sí | es la fecha que usa el gasto mensual |
+| asignado_en | timestamptz | sí | |
+| aceptado_en | timestamptz | sí | |
+| recogido_en | timestamptz | sí | |
+| en_camino_en | timestamptz | sí | |
+| entregado_en | timestamptz | sí | |
+| cancelado_en | timestamptz | sí | |
+| creado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+Índices: únicos `codigo`, `token_rastreo`, `cotizacion_id`. `(estado, creado_en desc)`. `(negocio_id, confirmado_en desc)` donde `negocio_id` no es nulo. `(sucursal_id, creado_en desc)`. `(repartidor_id, estado)`. `(usuario_id, creado_en desc)`.
+
+## eventos_envio
+
+La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. El `mensaje` es la frase que se mostró en ese momento y no se reescribe.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | bigint | no | pk generada |
+| envio_id | uuid | no | fk |
+| tipo | text | no | `cotizado`, `confirmado`, `asignado`, `aceptado`, `rechazado`, `recogido`, `en_camino`, `entregado`, `cancelado`, `incidencia`, `incidencia_resuelta`, `pin_regenerado`, `ticket_abierto` |
+| actor_id | uuid | sí | |
+| actor_rol | text | sí | |
+| mensaje | text | no | |
+| publico | boolean | no | `pin_regenerado` es false |
+| metadatos | jsonb | no | default `{}` |
+| ocurrido_en | timestamptz | no | |
+
+Índice `(envio_id, ocurrido_en)`.
+
+## ubicaciones
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | bigint | no | pk |
+| envio_id | uuid | no | fk |
+| repartidor_id | uuid | no | fk `usuarios` |
+| lat | numeric(9,6) | no | |
+| lng | numeric(9,6) | no | |
+| rumbo | numeric(5,1) | sí | grados |
+| velocidad_kmh | numeric(5,1) | sí | |
+| precision_m | numeric(6,1) | sí | |
+| registrado_en | timestamptz | no | |
+
+Índice `(envio_id, registrado_en desc)`.
+
+## asignaciones
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| envio_id | uuid | no | fk |
+| repartidor_id | uuid | no | fk `usuarios` |
+| modo | text | no | `manual` o `automatico` |
+| estado | text | no | `ofrecida`, `aceptada`, `rechazada`, `expirada`, `cancelada` |
+| motivo | text | sí | |
+| ofrecida_en | timestamptz | no | |
+| responde_en | timestamptz | sí | |
+| expira_en | timestamptz | no | |
+
+Índices: `(repartidor_id, estado)`, `(envio_id, ofrecida_en desc)`.
+
+## tickets
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| envio_id | uuid | no | fk |
+| abierto_por | uuid | no | fk `usuarios` |
+| asignado_a | uuid | sí | fk `usuarios` |
+| asunto | text | no | |
+| categoria | text | no | `donde_esta`, `dano`, `pago`, `otro` |
+| estado | text | no | `abierto`, `en_atencion`, `resuelto`, `cerrado` |
+| prioridad | text | no | `normal` o `alta` |
+| creado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+Índices: `(estado, creado_en)`, `(envio_id)`.
+
+## mensajes_ticket
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| ticket_id | uuid | no | fk |
+| autor_id | uuid | no | fk `usuarios` |
+| cuerpo | text | no | |
+| creado_en | timestamptz | no | |
+
+Índice `(ticket_id, creado_en)`.
+
+## pagos
+
+Una fila por envío, como máximo. No se guarda el `client_secret`.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| envio_id | uuid | no | único, fk |
+| usuario_id | uuid | no | fk |
+| proveedor | text | no | `stripe` |
+| modo | text | no | `mock` o `stripe`. Copia `PAYMENTS_PROVIDER` al crear el pago |
+| stripe_payment_intent_id | text | sí | |
+| monto | numeric(12,2) | no | igual a `envios.monto_total` |
+| moneda | char(3) | no | `PAB` |
+| estado | text | no | `requiere_accion`, `pagado`, `fallido`, `reembolsado`, `no_aplica` |
+| creado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+## facturas
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| negocio_id | uuid | no | fk |
+| periodo | char(7) | no | `2026-12` |
+| periodo_inicio | date | no | |
+| periodo_fin | date | no | |
+| monto_total | numeric(12,2) | no | |
+| estado | text | no | `borrador`, `emitida`, `enviada`, `anulada` |
+| correo_destino | citext | no | |
+| resend_id | text | sí | |
+| emitida_en | timestamptz | sí | |
+| creada_en | timestamptz | no | |
+
+Único `(negocio_id, periodo)`.
+
+## lineas_factura
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| factura_id | uuid | no | fk |
+| envio_id | uuid | no | fk |
+| descripcion | text | no | |
+| monto | numeric(12,2) | no | |
+
+Único `(factura_id, envio_id)`.
+
+## sesiones_actualizacion
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| usuario_id | uuid | no | fk |
+| token_hash | text | no | único. Nunca el token en claro |
+| vence_en | timestamptz | no | |
+| revocado_en | timestamptz | sí | |
+| creado_en | timestamptz | no | |
+
+Índice `(usuario_id)`.
+
+## sesiones_simulador
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| envio_id | uuid | no | único, fk |
+| repartidor_id | uuid | no | fk |
+| estado | text | no | `corriendo`, `detenido`, `completado` |
+| indice_actual | integer | no | |
+| intervalo_ms | integer | no | |
+| hasta | text | no | `recogido` o `en_camino` |
+| iniciado_en | timestamptz | no | |
+| actualizado_en | timestamptz | no | |
+
+## mensajes_salientes
+
+Bitácora del correo. No guarda el PIN. Con `EMAIL_PROVIDER=log` el estado queda `omitido` y el texto va al log.
+
+| Columna | Tipo | Nulo | Notas |
+| --- | --- | --- | --- |
+| id | uuid | no | pk |
+| canal | text | no | `correo` |
+| proveedor | text | no | `log` o `resend`. Copia `EMAIL_PROVIDER` |
+| destino | text | no | |
+| asunto | text | no | |
+| plantilla | text | no | |
+| referencia_tipo | text | no | `factura` o `envio` |
+| referencia_id | uuid | no | |
+| estado | text | no | `pendiente`, `enviado`, `omitido` |
+| proveedor_id | text | sí | |
+| creado_en | timestamptz | no | |
+
+Índice `(referencia_tipo, referencia_id)`.
+
+## Direccion dentro del jsonb
+
+```json
+{
+  "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+  "referencia": "Local 2",
+  "barrio": "Obarrio",
+  "lat": 8.9824,
+  "lng": -79.5196,
+  "h3": "8966a50684bffff",
+  "contacto_nombre": "Ana Pérez",
+  "contacto_telefono": "+50760002222"
+}
+```
+
+`lat` y `lng` son números. `h3` lo recalcula el servidor a partir de ellos. Si el cliente manda otro `h3`, se ignora.
+
+## Integridad que no cabe en una clave
+
+- `envios.monto_total` es igual a `cotizaciones.monto_total` de su cotización.
+- `envios.estado` solo cambia por las transiciones de business-rules.
+- Un ticket `abierto` o `en_atencion` es como máximo uno por `envio_id`.
+- `repartidores.estado_operativo = ocupado` mientras ese usuario tenga un envío en `aceptado`, `recogido`, `en_camino` o `incidencia`.

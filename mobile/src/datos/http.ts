@@ -1,15 +1,56 @@
 import type { ClienteYvo } from './contrato';
-import { caminoEnvio, exigirFoto, exigirPin, exigirPosicion, exigirTransicion, PREFIJO_API } from './maquina';
-import { ErrorYvo, type Envio, type NuevoEnvio, type Posicion, type Rol, type Seguimiento, type Sesion } from './tipos';
+import { camino, exigirFoto, exigirTransicion, exigirUbicacion } from './maquina';
+import {
+  ErrorYvo,
+  type CodigoError,
+  type Envio,
+  type RastreoPublico,
+  type ResultadoUbicacion,
+  type Sesion,
+  type Ubicacion,
+} from './tipos';
+
+type CuerpoError = { error?: { codigo?: string; mensaje?: string } };
+
+const CODIGOS: Record<string, CodigoError> = {
+  NO_AUTENTICADO: 'sesion',
+  TOKEN_INVALIDO: 'sesion',
+  TOKEN_VENCIDO: 'sesion',
+  NO_ENCONTRADO: 'no_encontrado',
+  TRANSICION_INVALIDA: 'estado_invalido',
+  PIN_INVALIDO: 'pin_incorrecto',
+  PIN_BLOQUEADO: 'pin_incorrecto',
+  VALIDACION: 'datos',
+  FUERA_DE_COBERTURA: 'datos',
+};
+
+export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
+  const error = (cuerpo as CuerpoError | null)?.error;
+  const mensaje = error?.mensaje ?? 'El servidor no pudo completar eso.';
+  if (error?.codigo && CODIGOS[error.codigo]) return new ErrorYvo(CODIGOS[error.codigo], mensaje);
+  if (status === 404) return new ErrorYvo('no_encontrado', mensaje);
+  if (status === 401 || status === 403) return new ErrorYvo('sesion', mensaje);
+  if (status === 409) return new ErrorYvo('estado_invalido', mensaje);
+  if (status === 422 || status === 423) return new ErrorYvo('datos', mensaje);
+  if (status >= 500) return new ErrorYvo('servidor', mensaje);
+  return new ErrorYvo('datos', mensaje);
+}
+
+function desempaquetar<T>(cuerpo: unknown): T {
+  if (cuerpo && typeof cuerpo === 'object' && 'datos' in cuerpo) {
+    return (cuerpo as { datos: T }).datos;
+  }
+  throw new ErrorYvo('datos', 'La respuesta no trae datos.');
+}
 
 /**
- * Cliente contra EXPO_PUBLIC_API_URL. Los caminos son los de `contrato.ts`
- * (`/api/v1`, el mismo prefijo que GET /api/v1/health). Si specs/api.md
- * cambia nombres, este archivo es el único que hay que ajustar.
+ * Cliente contra EXPO_PUBLIC_API_URL. Todas las rutas usan /api/v1.
+ * Antes de cada POST del repartidor se valida la misma máquina que el mock.
  */
 export function crearHttp(baseUrl: string): ClienteYvo {
-  let sesion: Sesion | null = null;
-  const rastros = new Map<string, Posicion[]>();
+  let token: string | null = null;
+  let sesion: ReturnType<ClienteYvo['sesionActual']> = null;
+  const rastros = new Map<string, Ubicacion[]>();
   const oyentes = new Set<() => void>();
   let reloj: ReturnType<typeof setInterval> | null = null;
 
@@ -17,64 +58,77 @@ export function crearHttp(baseUrl: string): ClienteYvo {
     oyentes.forEach((oyente) => oyente());
   }
 
-  function recordar(envioId: string, puntos: Posicion[]) {
-    if (puntos.length === 0) return;
-    rastros.set(envioId, puntos.slice(-600));
-  }
-
-  async function pedir<T>(ruta: string, init?: RequestInit): Promise<T> {
+  async function pedir(ruta: string, init?: RequestInit): Promise<unknown> {
     let respuesta: Response;
     try {
       respuesta = await fetch(`${baseUrl}${ruta}`, {
         ...init,
         headers: {
           Accept: 'application/json',
-          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
           ...init?.headers,
         },
       });
     } catch {
       throw new ErrorYvo('red', 'No hay conexión con el servidor de Yvo.');
     }
-
-    if (respuesta.status === 204) return undefined as T;
-
+    if (respuesta.status === 204) return null;
     let cuerpo: unknown = null;
     try {
       cuerpo = await respuesta.json();
     } catch {
       cuerpo = null;
     }
-
     if (!respuesta.ok) throw interpretarFallo(respuesta.status, cuerpo);
+    return cuerpo;
+  }
 
-    return cuerpo as T;
+  async function leerEnvio(id: string) {
+    return desempaquetar<Envio>(await pedir(camino(`/envios/${encodeURIComponent(id)}`)));
   }
 
   return {
-    async entrar(rol: Rol) {
-      sesion = await pedir<Sesion>(`${PREFIJO_API}/sesion`, {
+    async entrar(rol) {
+      const cuerpo = await pedir(camino('/auth/login'), {
         method: 'POST',
         body: JSON.stringify({ rol }),
       });
+      const datos = desempaquetar<{ token_acceso: string; usuario: SesionUsuario }>(cuerpo);
+      token = datos.token_acceso;
+      const usuario = {
+        ...datos.usuario,
+        apellido: datos.usuario.apellido ?? '',
+        sucursal_ids: datos.usuario.sucursal_ids ?? [],
+        negocio_id: datos.usuario.negocio_id ?? null,
+      };
+      const actual: Sesion = {
+        rol: usuario.rol,
+        usuarioId: usuario.id,
+        nombre: `${usuario.nombre} ${usuario.apellido}`.trim(),
+        detalle: usuario.rol,
+        usuario,
+      };
+      sesion = actual;
       publicar();
-      return { ...sesion };
+      return { ...actual, usuario: { ...usuario } };
     },
 
     async salir() {
+      token = null;
       sesion = null;
+      if (reloj) clearInterval(reloj);
+      reloj = null;
       publicar();
     },
 
     sesionActual() {
-      return sesion ? { ...sesion } : null;
+      return sesion ? { ...sesion, usuario: { ...sesion.usuario } } : null;
     },
 
     suscribir(oyente) {
       oyentes.add(oyente);
-      if (!reloj) {
-        reloj = setInterval(() => publicar(), 4000);
-      }
+      if (!reloj) reloj = setInterval(() => publicar(), 4000);
       return () => {
         oyentes.delete(oyente);
         if (oyentes.size === 0 && reloj) {
@@ -85,75 +139,93 @@ export function crearHttp(baseUrl: string): ClienteYvo {
     },
 
     async listarEnvios() {
-      const cuerpo = await pedir<unknown>(`${PREFIJO_API}/envios`);
-      return comoLista(cuerpo);
+      const cuerpo = await pedir(camino('/envios'));
+      const datos = desempaquetar<Envio[]>(cuerpo);
+      return Array.isArray(datos) ? datos : [];
     },
 
     async obtenerEnvio(id) {
-      return pedir<Envio>(caminoEnvio(id));
+      return leerEnvio(id);
     },
 
     async seguimiento(id) {
-      const datos = await pedir<Seguimiento>(caminoEnvio(id, '/seguimiento'));
-      recordar(id, datos.rastro ?? []);
-      return datos;
+      const envio = await leerEnvio(id);
+      const rastro = rastros.get(id) ?? [];
+      return { envio, posicion: rastro.at(-1) ?? envio.ubicacion_actual, rastro: [...rastro] };
     },
 
-    async crearEnvio(datos: NuevoEnvio) {
-      return pedir<Envio>(`${PREFIJO_API}/envios`, {
-        method: 'POST',
-        body: JSON.stringify(datos),
-      });
+    async rastreo(tokenRastreo) {
+      const cuerpo = await pedir(camino(`/rastreo/${encodeURIComponent(tokenRastreo)}`));
+      return desempaquetar<RastreoPublico>(cuerpo);
+    },
+
+    async crearEnvio(datos) {
+      const cuerpo = await pedir(camino('/envios'), { method: 'POST', body: JSON.stringify(datos) });
+      return desempaquetar<Envio>(cuerpo);
     },
 
     async aceptarTarea(id) {
-      const actual = await pedir<Envio>(caminoEnvio(id));
+      const actual = await leerEnvio(id);
       exigirTransicion(actual.estado, 'aceptado');
-      return pedir<Envio>(caminoEnvio(id, '/aceptar'), { method: 'POST' });
+      const cuerpo = await pedir(camino(`/repartidor/ofertas/${encodeURIComponent(id)}/aceptar`), {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      return desempaquetar<Envio>(cuerpo);
     },
 
     async confirmarRecogida(id, fotoUri) {
       exigirFoto(fotoUri, 'Falta la foto de la recogida.');
-      const actual = await pedir<Envio>(caminoEnvio(id));
+      const actual = await leerEnvio(id);
       exigirTransicion(actual.estado, 'recogido');
-      return pedir<Envio>(caminoEnvio(id, '/recogida'), {
+      const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(id)}/recogida`), {
         method: 'POST',
         body: JSON.stringify({ foto: fotoUri }),
       });
+      return desempaquetar<Envio>(cuerpo);
     },
 
     async iniciarRuta(id) {
-      const actual = await pedir<Envio>(caminoEnvio(id));
+      const actual = await leerEnvio(id);
       if (actual.estado === 'en_camino') return actual;
       exigirTransicion(actual.estado, 'en_camino');
-      return pedir<Envio>(caminoEnvio(id, '/en-camino'), { method: 'POST' });
+      const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(id)}/en-camino`), { method: 'POST' });
+      return desempaquetar<Envio>(cuerpo);
     },
 
     async confirmarEntrega(id, pin, fotoUri) {
       exigirFoto(fotoUri, 'Falta la foto de la entrega.');
-      const actual = await pedir<Envio>(caminoEnvio(id));
+      if (!pin.trim()) throw new ErrorYvo('pin_incorrecto', 'Ese PIN no es. Pídeselo de nuevo a quien recibe.');
+      const actual = await leerEnvio(id);
       exigirTransicion(actual.estado, 'entregado');
-      if (actual.pin) exigirPin(pin, actual.pin);
-      else if (!pin.trim()) {
-        throw new ErrorYvo('pin_incorrecto', 'Ese código no coincide. Pídeselo de nuevo.');
-      }
-      return pedir<Envio>(caminoEnvio(id, '/entrega'), {
+      const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(id)}/entrega`), {
         method: 'POST',
         body: JSON.stringify({ pin, foto: fotoUri }),
       });
+      return desempaquetar<Envio>(cuerpo);
     },
 
     async enviarPosicion(entrada) {
-      const actual = await pedir<Envio>(caminoEnvio(entrada.envioId));
-      exigirPosicion(actual.estado);
-      const posicion = await pedir<Posicion>(caminoEnvio(entrada.envioId, '/posiciones'), {
+      const actual = await leerEnvio(entrada.envioId);
+      exigirUbicacion(actual.estado);
+      const cuerpo = await pedir(camino(`/envios/${encodeURIComponent(entrada.envioId)}/ubicacion`), {
         method: 'POST',
-        body: JSON.stringify(entrada),
+        body: JSON.stringify({
+          lat: entrada.lat,
+          lng: entrada.lng,
+          rumbo: entrada.rumbo,
+          velocidad_kmh: entrada.velocidad_kmh,
+          precision_m: entrada.precision_m ?? 8,
+          registrado_en: entrada.registrado_en,
+        }),
       });
-      const previo = rastros.get(entrada.envioId) ?? [];
-      recordar(entrada.envioId, [...previo, posicion]);
+      const datos = desempaquetar<ResultadoUbicacion>(cuerpo);
+      if (datos.ubicacion) {
+        const previo = rastros.get(entrada.envioId) ?? [];
+        rastros.set(entrada.envioId, [...previo, datos.ubicacion]);
+      }
       publicar();
-      return posicion;
+      return datos;
     },
 
     rastro(envioId) {
@@ -162,36 +234,15 @@ export function crearHttp(baseUrl: string): ClienteYvo {
   };
 }
 
-export function interpretarFallo(status: number, cuerpo: unknown): ErrorYvo {
-  const mensaje = mensajeDe(cuerpo) ?? 'El servidor no pudo completar eso.';
-  const codigo = codigoDe(cuerpo);
-  if (codigo === 'pin_incorrecto') return new ErrorYvo('pin_incorrecto', mensaje);
-  if (codigo === 'estado_invalido') return new ErrorYvo('estado_invalido', mensaje);
-  if (status === 404) return new ErrorYvo('no_encontrado', mensaje);
-  if (status === 401 || status === 403) return new ErrorYvo('sesion', mensaje);
-  if (status === 409 || status === 422) return new ErrorYvo('estado_invalido', mensaje);
-  if (status >= 500) return new ErrorYvo('servidor', mensaje);
-  return new ErrorYvo('datos', mensaje);
-}
-
-function mensajeDe(cuerpo: unknown): string | null {
-  if (!cuerpo || typeof cuerpo !== 'object') return null;
-  const registro = cuerpo as { message?: unknown; mensaje?: unknown };
-  if (typeof registro.mensaje === 'string') return registro.mensaje;
-  if (typeof registro.message === 'string') return registro.message;
-  return null;
-}
-
-function codigoDe(cuerpo: unknown): string | null {
-  if (!cuerpo || typeof cuerpo !== 'object') return null;
-  const codigo = (cuerpo as { codigo?: unknown }).codigo;
-  return typeof codigo === 'string' ? codigo : null;
-}
-
-function comoLista(cuerpo: unknown): Envio[] {
-  if (Array.isArray(cuerpo)) return cuerpo as Envio[];
-  if (cuerpo && typeof cuerpo === 'object' && Array.isArray((cuerpo as { data?: unknown }).data)) {
-    return (cuerpo as { data: Envio[] }).data;
-  }
-  throw new ErrorYvo('datos', 'La respuesta de envíos no tiene el formato esperado.');
-}
+type SesionUsuario = {
+  id: string;
+  nombre: string;
+  apellido?: string;
+  correo: string;
+  telefono: string;
+  rol: import('./tipos').Rol;
+  estado: string;
+  negocio_id: string | null;
+  sucursal_ids: string[];
+  creado_en: string;
+};

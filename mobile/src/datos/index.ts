@@ -3,18 +3,20 @@ export { useEnvio, useEnvios, useSeguimiento, useSesion } from './hooks';
 export { accionSiguiente, PREFIJO_API } from './maquina';
 export type { AccionEnvio } from './maquina';
 export type { ClienteYvo } from './contrato';
-export { catalogoLugares, repartidores } from './fixtures';
+export { enviosDeMocks } from './fixtures';
 export { ErrorYvo } from './tipos';
 export type {
-  Contacto,
+  Direccion,
   Envio,
   EstadoCarga,
   EstadoEnvio,
-  Lugar,
+  FaseMapa,
   NuevoEnvio,
-  Posicion,
-  Repartidor,
+  RastreoPublico,
+  ResultadoUbicacion,
   Rol,
   Seguimiento,
   Sesion,
+  Ubicacion,
+  Usuario,
 } from './tipos';

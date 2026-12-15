@@ -1,0 +1,9 @@
+{
+  "error": {
+    "codigo": "PIN_INVALIDO",
+    "mensaje": "Ese PIN no es. Te quedan 4 intentos.",
+    "detalles": {
+      "intentos_restantes": 4
+    }
+  }
+}

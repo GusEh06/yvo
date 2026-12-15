@@ -14,21 +14,21 @@ const opciones: { rol: Rol; ruta: Href; titulo: string; detalle: string; quien: 
     ruta: '/repartidor',
     titulo: 'Repartidor',
     detalle: 'Llevas paquetes por la ciudad',
-    quien: 'Luis González',
+    quien: 'José',
   },
   {
     rol: 'persona',
     ruta: '/persona',
     titulo: 'Persona',
     detalle: 'Mandas o recibes un envío',
-    quien: 'Andrea Vargas',
+    quien: 'María Delgado',
   },
   {
     rol: 'negocio',
     ruta: '/negocio',
     titulo: 'Negocio',
     detalle: 'Despachas pedidos de tu local',
-    quien: 'Panadería Donde Chela',
+    quien: 'Ana Pérez',
   },
 ];
 

@@ -1,2 +1,125 @@
-# yvo
-Yvo: envios a tarifa fija con seguimiento en vivo (Proyecto final Topicos Especiales II, UTP)
+# Yvo
+
+Delivery a tarifa fija, con seguimiento en vivo, para negocios que no quieren un precio que cambie como en Uber, y también para personas.
+
+El precio sale de la distancia. No sube de noche, ni con el tráfico, ni en temporada. Quien envía ve el monto antes de confirmar. Quien espera el paquete abre un enlace: si tiene la app, se abre la app; si no, el navegador. Ahí se ve al repartidor hasta la entrega.
+
+Proyecto final de Tópicos Especiales II, Universidad Tecnológica de Panamá, grupo 1GS-241. Estudiante: Gus. Profesor: Regis Rivera. La entrega en Teams es el miércoles 16 de diciembre de 2026, a las 5:30 p. m. (hora de Panamá). La exposición es el mismo día, de 6:30 p. m. a 8:30 p. m., salón 3-320.
+
+[![CI](https://github.com/GusEh06/yvo/actions/workflows/ci.yml/badge.svg)](https://github.com/GusEh06/yvo/actions/workflows/ci.yml)
+
+El contrato de lint, typecheck y tests está en [docs/ci.md](docs/ci.md).
+
+## Cómo está armado
+
+Gus dirige. Los agentes y las reglas de ramas, commits y PRs están en [AGENTS.md](AGENTS.md).
+
+```
+backend/     API Go + Goravel. Scaffold del PR #28
+web/         React + Vite + shadcn/ui
+mobile/      Expo. Persona, negocio y repartidor
+specs/       Contrato, reglas, modelo y criterios
+docs/        Diagrama original, mocks, guía de claves y CI
+branding/    Logo, avatar, tokens y guía de marca
+```
+
+| Qué | Dónde |
+| --- | --- |
+| Problema y resultado | [specs/outcome.md](specs/outcome.md) |
+| Arquitectura (original y la del prototipo) | [specs/architecture.md](specs/architecture.md) |
+| Tarifa, estados, roles, PIN, tickets | [specs/business-rules.md](specs/business-rules.md) |
+| API REST y WebSockets | [specs/api.md](specs/api.md) |
+| Tablas | [specs/data-model.md](specs/data-model.md) |
+| Criterios Given/When/Then | [specs/acceptance-criteria.md](specs/acceptance-criteria.md) |
+| Bitácora de IA | [specs/ai-log.md](specs/ai-log.md) |
+| Respuestas de ejemplo | [docs/mocks/](docs/mocks/README.md) |
+| Claves de Maps, Stripe y Resend | [docs/api-keys-setup.md](docs/api-keys-setup.md) |
+| CI | [docs/ci.md](docs/ci.md) |
+
+`specs/api.md` es el contrato. Web y móvil pueden construir hoy contra `docs/mocks/`.
+
+## Datos simulados
+
+No hace falta ninguna clave para desarrollar. Los interruptores y el paso a paso están en [docs/api-keys-setup.md](docs/api-keys-setup.md) (PR #30). Las plantillas `.env.example` vienen en ese PR: aquí no se duplican.
+
+| Variable | Dónde | Defecto |
+| --- | --- | --- |
+| `MAPS_PROVIDER` | backend | `mock` |
+| `PAYMENTS_PROVIDER` | backend | `mock` |
+| `EMAIL_PROVIDER` | backend | `log` |
+| `VITE_USE_MOCKS` | web | `true` |
+| `EXPO_PUBLIC_USE_MOCKS` | móvil | `true` |
+
+Con `VITE_USE_MOCKS` o `EXPO_PUBLIC_USE_MOCKS` en `true`, el cliente lee los JSON de `docs/mocks/` y no llama a la API.
+
+## Cómo correr cada parte
+
+### API
+
+El scaffold del [PR #28](https://github.com/GusEh06/yvo/pull/28) ya está en `backend/`: Go 1.25, Goravel 1.18, PostgreSQL 16, puerto 3000. El detalle del arranque está en [backend/README.md](backend/README.md).
+
+```bash
+cd backend
+cp .env.example .env
+go run . artisan key:generate
+make docker-up
+curl -sS http://localhost:3000/api/v1/health
+```
+
+Con Postgres arriba responde `200`:
+
+```json
+{"status":"ok","service":"yvo-api","database":"up"}
+```
+
+Si la base no responde, `503` y `"database":"down"`. No lleva token y el cuerpo no va dentro de `datos`. El detalle está en [specs/api.md](specs/api.md).
+
+Las variables de Maps, Stripe y Resend se copian desde la guía al `backend/.env`. En mock no hace falta.
+
+### Web
+
+Todavía no hay app en esta rama. El scaffold es la issue #5. Cuando exista:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Arranca con `VITE_USE_MOCKS=true`. Vite suele usar `http://localhost:5173`.
+
+### Móvil
+
+Todavía no hay app en esta rama. El scaffold es la issue #1 y el simulador de ruta, la #2. Cuando exista:
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Arranca con `EXPO_PUBLIC_USE_MOCKS=true`. El recorrido de demostración está en [docs/mocks/ruta-simulador-panama.json](docs/mocks/ruta-simulador-panama.json): Obarrio a Casco Antiguo.
+
+### CI
+
+En cada pull request hacia `main` corre el workflow [CI](https://github.com/GusEh06/yvo/actions/workflows/ci.yml). El job `Cambios` decide qué paquetes entran. El contrato está en [docs/ci.md](docs/ci.md) (PR #31).
+
+## Marca
+
+La gota magenta con ojos es el logo D, en `branding/logo/yvo-d-*`. El avatar vivo está en `branding/avatar/YvoAvatar.tsx`. Tokens: `branding/tokens/yvo-tokens.css`.
+
+Magenta `#E8317F`. Naranja `#FF9A3D`, solo para secciones. Jade `#14B8A6`. Rubor `#FFF4F7`. Berenjena `#2A1230`. Modo oscuro azul noche `#0B1224`.
+
+La interfaz va en español de Panamá, de tú. Sin etiquetas chiquitas en las esquinas y sin pastillas de «En vivo».
+
+## Entrega del curso
+
+| Lo que pide la guía | Dónde está | Estado en este PR |
+| --- | --- | --- |
+| Repositorio con ramas, issues, commits y PRs | [AGENTS.md](AGENTS.md) | Reglas listas. El código entra en otros PRs |
+| Specs (outcome, architecture, business-rules, api, acceptance, ai-log) | `specs/` | Listas |
+| Modelo de datos | [specs/data-model.md](specs/data-model.md) | Listo |
+| Diagrama de arquitectura | [docs/architecture/](docs/architecture/README.md) y [specs/architecture.md](specs/architecture.md) | Original conservado. El del prototipo está escrito |
+| README y changelog | este archivo y [CHANGELOG.md](CHANGELOG.md) | Listos |
+| Pruebas automatizadas y unitarias | [docs/ci.md](docs/ci.md) (PR #31) y las issues #6 y #17 | El workflow CI ya está en main. Las pruebas de producto siguen pendientes |
+| Aplicación | `backend/`, `web/`, `mobile/` | El scaffold del backend (PR #28) ya está en `backend/`. Web y móvil siguen |

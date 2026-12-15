@@ -1,19 +1,15 @@
-import { colores, fuente } from '@/tema/tokens';
-
-import { Text, type TextStyle } from 'react-native';
+import { Image } from 'react-native';
 
 type Props = {
   tamano?: number;
-  color?: string;
 };
 
-export function Marca({ tamano = 42, color = colores.magenta }: Props) {
-  const estilo: TextStyle = {
-    fontFamily: fuente.negrita,
-    fontSize: tamano,
-    lineHeight: tamano + 6,
-    letterSpacing: tamano * -0.035,
-    color,
-  };
-  return <Text style={estilo}>yvo</Text>;
+export function Marca({ tamano = 42 }: Props) {
+  return (
+    <Image
+      accessibilityLabel="yvo"
+      source={require('../../assets/marca/yvo-d.png')}
+      style={{ width: tamano, height: tamano }}
+    />
+  );
 }

@@ -1,0 +1,97 @@
+# Job reutilizable de lint, typecheck, test y (opcional) build para web y mobile.
+name: Node package
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Carpeta del paquete (web o mobile)
+        required: true
+        type: string
+      build:
+        description: Correr el script build cuando existe
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PACKAGE: ${{ inputs.package }}
+      RUN_BUILD: ${{ inputs.build }}
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      HUSKY: "0"
+      YARN_CACHE_FOLDER: ${{ github.workspace }}/.cache/yarn
+      BUN_INSTALL_CACHE_DIR: ${{ github.workspace }}/.cache/bun
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Detectar gestor
+        id: detect
+        run: bash .github/scripts/node-detect.sh "$PACKAGE"
+
+      - name: Setup pnpm
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'pnpm' && steps.detect.outputs.pm_version != ''
+        uses: pnpm/action-setup@v5
+        with:
+          version: ${{ steps.detect.outputs.pm_version }}
+          package_json_file: ${{ steps.detect.outputs.package_json }}
+
+      - name: Setup pnpm desde packageManager
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'pnpm' && steps.detect.outputs.pm_version == ''
+        uses: pnpm/action-setup@v5
+        with:
+          package_json_file: ${{ steps.detect.outputs.package_json }}
+
+      - name: Setup Node con caché
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.cache != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.detect.outputs.node_version }}
+          cache: ${{ steps.detect.outputs.cache }}
+          cache-dependency-path: ${{ steps.detect.outputs.cache_dependency_path }}
+
+      - name: Setup Node
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.cache == ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.detect.outputs.node_version }}
+
+      - name: Activar Yarn
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'yarn'
+        env:
+          YARN_SPEC: ${{ steps.detect.outputs.yarn_spec }}
+        run: bash .github/scripts/enable-yarn.sh "$PACKAGE" "$YARN_SPEC"
+
+      - name: Caché de Yarn
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'yarn'
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.cache/yarn
+          key: yarn-${{ runner.os }}-${{ inputs.package }}-${{ hashFiles(format('{0}/yarn.lock', inputs.package)) }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ inputs.package }}-
+
+      - name: Setup Bun
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.detect.outputs.pm_version }}
+
+      - name: Caché de Bun
+        if: steps.detect.outputs.ready == 'true' && steps.detect.outputs.manager == 'bun'
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.cache/bun
+          key: bun-${{ runner.os }}-${{ inputs.package }}-${{ hashFiles(format('{0}/bun.lock', inputs.package), format('{0}/bun.lockb', inputs.package)) }}
+          restore-keys: |
+            bun-${{ runner.os }}-${{ inputs.package }}-
+
+      - name: Lint, typecheck y tests
+        if: steps.detect.outputs.ready == 'true'
+        run: bash .github/scripts/node-run.sh "$PACKAGE" "${{ steps.detect.outputs.manager }}"

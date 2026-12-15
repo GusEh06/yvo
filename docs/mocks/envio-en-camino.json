@@ -1,0 +1,65 @@
+{
+  "datos": {
+    "repartidor": {
+      "id": "a1000004-0000-4000-8000-000000000004",
+      "nombre": "José",
+      "vehiculo": "moto"
+    },
+    "notas": null,
+    "pin_bloqueado": false,
+    "pin_intentos": 0,
+    "foto_recogida_url": "https://archivos.demo.yvo/recogida-yvo-4k7m.jpg",
+    "foto_entrega_url": null,
+    "ubicacion_actual": {
+      "lat": 8.9748,
+      "lng": -79.5382,
+      "rumbo": 200.0,
+      "velocidad_kmh": 28.0,
+      "precision_m": 8.0,
+      "registrado_en": "2026-12-15T14:24:00-05:00"
+    },
+    "moneda": "PAB",
+    "id": "f6000001-0000-4000-8000-000000000001",
+    "codigo": "YVO-4K7M",
+    "token_rastreo": "trk_K7mQ2pL9xW4nR8sT1aB3cD",
+    "cotizacion_id": "e5000001-0000-4000-8000-000000000001",
+    "tarifa_version": 1,
+    "estado": "en_camino",
+    "fase_mapa": "en_camino",
+    "estado_texto": "José va en camino a Casco Antiguo.",
+    "usuario_id": "a1000002-0000-4000-8000-000000000002",
+    "negocio_id": "b2000001-0000-4000-8000-000000000001",
+    "sucursal_id": "c3000001-0000-4000-8000-000000000001",
+    "origen": {
+      "direccion": "Calle 50, Obarrio, Ciudad de Panamá",
+      "referencia": "Frente al local 2",
+      "barrio": "Obarrio",
+      "lat": 8.9824,
+      "lng": -79.5196,
+      "h3": "8966a50684bffff",
+      "contacto_nombre": "Ana Pérez",
+      "contacto_telefono": "+50760002222"
+    },
+    "destino": {
+      "direccion": "Plaza de la Independencia, Casco Antiguo, Ciudad de Panamá",
+      "referencia": null,
+      "barrio": "Casco Antiguo",
+      "lat": 8.9521,
+      "lng": -79.5347,
+      "h3": "8966a504c47ffff",
+      "contacto_nombre": "Luis Gómez",
+      "contacto_telefono": "+50760003333"
+    },
+    "destinatario_nombre": "Luis Gómez",
+    "destinatario_telefono": "+50760003333",
+    "contenido": "Caja con tornillos",
+    "tamano": "mediano",
+    "valor_declarado": "80.00",
+    "quiere_seguro": true,
+    "monto_total": "8.25",
+    "enlace": "http://localhost:5173/r/trk_K7mQ2pL9xW4nR8sT1aB3cD",
+    "confirmado_en": "2026-12-15T14:05:00-05:00",
+    "creado_en": "2026-12-15T14:02:00-05:00",
+    "actualizado_en": "2026-12-15T14:24:00-05:00"
+  }
+}

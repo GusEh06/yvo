@@ -1,0 +1,22 @@
+{
+  "datos": {
+    "mes": "2026-12",
+    "moneda": "PAB",
+    "monto_total": "13.00",
+    "envios_contados": 2,
+    "por_sucursal": [
+      {
+        "sucursal_id": "c3000001-0000-4000-8000-000000000001",
+        "nombre": "Obarrio",
+        "monto": "13.00",
+        "envios": 2
+      },
+      {
+        "sucursal_id": "c3000002-0000-4000-8000-000000000002",
+        "nombre": "San Francisco",
+        "monto": "0.00",
+        "envios": 0
+      }
+    ]
+  }
+}
