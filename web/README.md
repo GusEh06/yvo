@@ -17,11 +17,11 @@ npm run lint
 npm run build
 ```
 
-Copia `.env.example` a `.env.local` solo si vas a cambiar el modo. Sin ese archivo, `VITE_USE_MOCKS` se toma como `true`.
+`web/.env.example` lo trae la guía de claves (PR #30). Cópialo a `web/.env.local` solo si vas a cambiar el modo. Sin ese archivo, `VITE_USE_MOCKS` se toma como `true`.
 
 ## Variables
 
-Coinciden con `web/.env.example` de la guía de claves (PR #30).
+Son las de esa guía.
 
 | Variable | Uso |
 | --- | --- |
