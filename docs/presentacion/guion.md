@@ -2,22 +2,34 @@
 
 Cuatro minutos, cinco láminas, la portada incluida. La exposición es el miércoles 16 de diciembre de 2026, de 6:30 a 8:30 p. m., salón 3-320. Vale el 60 % de la nota.
 
-Este archivo no depende de la herramienta de las láminas. Cada lámina trae qué lleva en pantalla, lo que se dice, las notas para quien presenta y cuánto dura. Lo que no está escrito en el repo aparece como **por confirmar**; la lista completa está en el [índice](README.md#por-confirmar).
+**Formato:** un deck HTML con los videos incrustados, que arma otro agente. Este archivo no construye el deck: solo dice qué lleva cada lámina, qué se dice y cuánto dura. Cada lámina trae qué va en pantalla, lo que se dice, las notas para quien presenta y la duración. Lo que no está escrito en el repo aparece como **por confirmar**; la lista completa está en el [índice](README.md#por-confirmar).
+
+**Presenta:** Gus, solo (asumido, PC-1). El texto está en primera persona del singular.
 
 ## Tiempos
 
 | # | Lámina | Segundos | Acumulado |
 | --- | --- | --- | --- |
 | 1 | Portada, el problema y Yvo | 30 | 0:30 |
-| 2 | Arquitectura original y final | 30 | 1:00 |
-| 3 | Los cuatro entregables | 30 | 1:30 |
-| 4 | AI Development Log y multiagentes | 30 | 2:00 |
-| 5 | Demo | 110 | 3:50 |
-| | **Total** | **230** | **3:50** |
+| 2 | Arquitectura original y final | 45 | 1:15 |
+| 3 | Los cuatro entregables | 45 | 2:00 |
+| 4 | AI Development Log y multiagentes | 45 | 2:45 |
+| 5 | Demo en video | 75 | 4:00 |
+| | **Total** | **240** | **4:00** |
 
-Quedan 10 segundos de margen para los cambios de lámina. Las cifras salen de contar palabras a 2.3 por segundo (por confirmar con un ensayo cronometrado, PC-12). Si se pasa, se recorta la lámina 3 o la 4, nunca la demo.
+Los textos se escribieron para unas 2.3 palabras por segundo y dejan margen en cada lámina (el cambio de lámina y respirar):
 
-La rúbrica pide seis cosas y caben en cinco láminas así: el problema y Yvo comparten la portada (1); la arquitectura original y final van juntas (2); los cuatro entregables tienen su lámina (3); el log de IA y los multiagentes, otra (4); la demo cierra (5).
+| # | Palabras | Segundos de voz a 2.3 palabras por segundo | Margen |
+| --- | --- | --- | --- |
+| 1 | 62 | 27 | 3 s |
+| 2 | 98 | 43 | 2 s |
+| 3 | 96 | 42 | 3 s |
+| 4 | 84 | 37 | 8 s |
+| 5 | 122 | 53 | el video corre 75 s y la voz va encima, con pausas |
+
+Son cifras de contar palabras, no de un ensayo (PC-12). Si se pasa, se recorta la lámina 2, 3 o 4; el video no se recorta.
+
+La rúbrica pide seis cosas y caben en cinco láminas así: el problema y Yvo comparten la portada (1); la arquitectura original y final van juntas (2); los cuatro entregables tienen su lámina (3); el log de IA y los multiagentes, otra (4); la demo, en video, cierra (5).
 
 ---
 
@@ -31,13 +43,13 @@ La rúbrica pide seis cosas y caben en cinco láminas así: el problema y Yvo co
 | Materia | Tópicos Especiales II |
 | Grupo | 1GS-241 |
 | Profesor | Prof. Regis Rivera |
-| Presentadores | por definir (Gus) |
+| Presentadores | Gus (asumido) |
 
 Debajo del título, una sola línea: «El precio sale de la distancia. Se ve antes de confirmar.» Si cabe, la gota del logo D (`branding/logo/yvo-d-*`). Nada más.
 
-**Se dice** (69 palabras)
+**Se dice** (62 palabras)
 
-> Buenas noches. Somos el grupo 1GS-241 y este es Yvo, «Ya voy». Un negocio que manda paquetes no sabe cuánto va a pagar: el precio cambia con la hora, el tráfico o la temporada. Y quien espera el paquete no sabe dónde va. Yvo es delivery a tarifa fija en Ciudad de Panamá, con seguimiento en vivo. El precio sale de la distancia y se ve antes de confirmar.
+> Buenas noches. Soy Gus, del grupo 1GS-241, y esto es Yvo, «Ya voy». Un negocio que manda paquetes no sabe cuánto va a pagar: el precio cambia con la hora o el tráfico. Y quien espera no sabe dónde va. Yvo es delivery a tarifa fija en Ciudad de Panamá, con seguimiento en vivo, y el precio se ve antes de confirmar.
 
 **Notas**
 
@@ -45,11 +57,11 @@ Debajo del título, una sola línea: «El precio sale de la distancia. Se ve ant
 - La comparación con plataformas tipo Uber está en el outcome y en el README. Úsala una vez, sin nombrar marcas de más.
 - «Tarifa fija» quiere decir: la distancia es lo único que entra. No sube de noche, ni con tráfico, ni en temporada. Una vez confirmado, el precio no cambia.
 - Usuarios en una frase, si preguntan: persona, negocio (el principal), sucursal, repartidor, soporte, admin, y quien recibe, que no necesita cuenta.
-- Presentadores: PC-1. Si son varios, marca en este guion dónde se pasan la palabra.
+- Presentador: Gus solo es una suposición (PC-1). Si cambia, la portada y el «Soy Gus» se ajustan.
 
 ---
 
-## Lámina 2. Arquitectura original y final (30 s)
+## Lámina 2. Arquitectura original y final (45 s)
 
 **En pantalla**: los dos diagramas lado a lado.
 
@@ -58,9 +70,9 @@ Debajo del título, una sola línea: «El precio sale de la distancia. Se ve ant
 
 Las fuentes editables están en la misma carpeta (`.drawio`). El diagrama original no se edita.
 
-**Se dice** (66 palabras)
+**Se dice** (98 palabras)
 
-> Este es el diagrama que aprobamos antes de construir: clientes, API en Go, PostgreSQL, WebSockets, mapas y un pago opcional. Y este es el que quedó en main. Las capas son las mismas; cambiaron las herramientas. Autenticación propia con JWT en vez de Supabase, una app Expo en lugar de la PWA, y entraron persona, sucursales, soporte y admin. Lo punteado es lo que todavía falta.
+> Este es el diagrama que aprobamos antes de construir: clientes, API en Go, PostgreSQL, WebSockets, mapas y un pago opcional. Y este es el que quedó en main. Las capas son las mismas; cambiaron las herramientas. Autenticación propia con JWT en vez de Supabase. Una app Expo en lugar de la PWA. Un enlace público de rastreo en la web, sin cuenta. Web y móvil hablan con la API por REST y WebSocket. Y entraron persona, sucursales, soporte y admin. Lo punteado todavía falta: Stripe y Resend. Hoy todo corre en local, con mapas, pagos y correo simulados.
 
 **Notas**
 
@@ -78,33 +90,34 @@ Las fuentes editables están en la misma carpeta (`.drawio`). El diagrama origin
 
 ---
 
-## Lámina 3. Los cuatro entregables (30 s)
+## Lámina 3. Los cuatro entregables (45 s)
 
 **En pantalla**: cuatro filas, una por entregable, con la ruta del repo.
 
 | Entregable | Dónde está |
 | --- | --- |
-| Specs | `specs/`: outcome, architecture, business-rules, api, acceptance-criteria y data-model |
-| Issues y PRs, con commits de humano y de agente | Historial de PRs de GitHub, [AGENTS.md](../../AGENTS.md) y [WORKFLOW.md](../../WORKFLOW.md) |
-| Pruebas y CI | [docs/ci.md](../ci.md) y `.github/workflows/ci.yml` |
-| Modelo de datos | [specs/data-model.md](../../specs/data-model.md) |
+| Reglas de negocio (la tarifa) | [specs/business-rules.md](../../specs/business-rules.md) |
+| Contrato de la API | [specs/api.md](../../specs/api.md) |
+| Criterios de aceptación | [specs/acceptance-criteria.md](../../specs/acceptance-criteria.md) |
+| Repo, issues y commits | Issues y PRs de GitHub, [AGENTS.md](../../AGENTS.md) y [WORKFLOW.md](../../WORKFLOW.md) |
 
-**Se dice** (66 palabras)
+**Se dice** (96 palabras)
 
-> La guía pide cuatro entregables y están en el repo. Specs: problema, arquitectura, reglas de negocio, contrato de la API y criterios de aceptación. Issues y PRs: todo entró por pull request, y los commits de agentes llevan su propio autor y un trailer, los de Gus no. Pruebas y CI en cada PR, más una prueba de punta a punta. Y el modelo de datos.
+> Los cuatro entregables están en el repo. Uno: las reglas de negocio, con la tarifa, los estados del envío, los roles y el PIN. Dos: el contrato de la API, que va primero; web, móvil y backend construyen contra él. Tres: los criterios de aceptación, diecisiete historias con dado, cuando, entonces. Si el contrato y las reglas no coinciden, mandan las reglas. Todo entra por pull request con CI en verde. Y cuatro: el repo mismo, con issues, ramas, pull requests y commits, donde se distingue lo que hizo Gus de lo que hizo cada agente.
 
 **Notas**
 
-- Specs: el contrato (`specs/api.md`) va primero. Si web, móvil o backend necesitan otro JSON, primero un PR solo de contrato y luego el código. Si `api.md` y `business-rules.md` no coinciden, manda `business-rules.md`.
+- **Esta lista viene de Asistech y no es la de la issue #63.** La issue pide: specs, issues y PRs con commits de humano y de agente, pruebas y CI, y modelo de datos. Aquí «specs» se parte en tres archivos (reglas de negocio, API y criterios de aceptación), «issues, PRs y commits» pasa a llamarse repo, issues y commits, y **pruebas y CI** y **modelo de datos** ya no tienen lámina propia. Siguen en el repo ([docs/ci.md](../ci.md), [specs/data-model.md](../../specs/data-model.md)) por si preguntan.
+- Reglas de negocio: tarifa vigente de ejemplo, estados del envío, roles, PIN y tickets. Si `api.md` y `business-rules.md` no coinciden, manda `business-rules.md`.
+- Contrato: va primero. Si web, móvil o backend necesitan otro JSON, primero un PR solo de contrato y luego el código.
+- Criterios de aceptación: las historias de usuario HU-01 a HU-17 de `specs/acceptance-criteria.md` (dado, cuando, entonces). Son 17 (contadas en el archivo).
 - Commits: los de un agente llevan un autor que lo identifica («<Agente> (agente)») y el trailer `Agent: ...` en la última línea. Los de Gus no llevan trailer. Así se distinguen. Ramas: `agent/<rol>/<issue>-<slug>` para agentes y `human/<slug>` para Gus.
 - PRs: todo entra a `main` por PR, con CI en verde, tests y una línea en el CHANGELOG. Gus revisa y mergea.
-- CI: en cada PR, backend (`go vet`, golangci-lint, build y tests contra PostgreSQL 16), web (lint, typecheck, test y build), móvil (lint, typecheck y test) y una prueba e2e del flujo completo con Docker Compose.
-- Modelo de datos: tarifas versionadas, pares de celdas, cotizaciones, envíos con su línea de tiempo y ubicaciones, asignaciones, tickets, pagos y facturas. Ojo: el README avisa que el documento describe `facturas` y `lineas_factura`, que aún no tienen migración (#21), y no trae `tokens_restablecimiento` ni `idempotencia`, que sí existen. Si lo mencionas, dilo así.
 - Cifras (cuántos PRs, issues, commits o pruebas): no se citan, no están en el repo (PC-8).
 
 ---
 
-## Lámina 4. AI Development Log y multiagentes (30 s)
+## Lámina 4. AI Development Log y multiagentes (45 s)
 
 **En pantalla**: la tabla de roles de [AGENTS.md](../../AGENTS.md) y un fragmento de una entrada del log.
 
@@ -117,16 +130,18 @@ Las fuentes editables están en la misma carpeta (`.drawio`). El diagrama origin
 | AsisQA | Pruebas, CI y revisión |
 | Grok Bot | Supervisión, marca y el paso a desarrollo local |
 
-**Se dice** (67 palabras)
+**Se dice** (84 palabras)
 
-> Gus dirige y los agentes construyen. Cada agente tuvo un rol: Asistech, PM, con issues y specs; Asiscode 1, 2 y 3, backend, web y móvil; AsisQA, pruebas y revisión; Grok Bot, supervisión y marca. Cada uno en su rama y su worktree, y Gus revisa y mergea. Cada fase deja una entrada en el AI Development Log, y los skills por rol guían a cada agente.
+> Gus dirige y los agentes construyen. Cada agente tuvo un rol: Asistech, PM, con issues y specs; Asiscode 1, 2 y 3, backend, web y móvil; AsisQA, pruebas y revisión; Grok Bot, supervisión y marca. Cada uno en su rama y su worktree, y ningún agente mergea su propio pull request: eso lo hace Gus. Los skills por rol guían a cada agente. Cada fase deja una entrada en el AI Development Log: qué se pidió, qué se produjo y qué decidió el agente.
 
 *Opcional, solo si Gus confirma qué MCP usaron los agentes (PC-5):* «Los agentes se conectaron a [por confirmar] a través de MCP.» No se dice hasta tener el dato.
 
 **Notas**
 
 - El log es [specs/ai-log.md](../../specs/ai-log.md). Cada entrada tiene fase, agente y trailer, modelo, pedido de Gus, qué se produjo, decisiones del agente, qué quedó pendiente de Gus, riesgos y qué no se hizo a propósito.
-- Entradas que hoy existen: F0, base documental (Asistech) y el traspaso a desarrollo local con Orca (Grok Bot). Faltan las de F1 y F2 (PC-6): no digas que el log está completo si no se completa.
+- Entradas que hoy existen (todas del 15 de diciembre): F0, base documental; handoff a desarrollo local con Orca; **F1**, flujo de punta a punta sobre el contrato; **F2**, soporte, panel del negocio y pulido; desarrollo local en la PC de Gus; y Orca. Es la bitácora completa hasta F2.
+- Lo que el propio log dice que no sabe: en F1, F2, desarrollo local y Orca el modelo «no consta en el repositorio» y está pendiente de Gus, y falta confirmar qué parte del trabajo corrió dentro de Orca (PC-5). No digas qué modelo hizo qué.
+- La entrada de F2 se escribió con el PR #96 (rutas de admin) abierto; hoy ya está mergeado. Si lo citas, usa el estado actual.
 - Skills por rol: `.cursor/skills/` (backend, web, mobile, qa, pm) y `backend/.agents/skills/goravel-development/`.
 - Cómo coordinaron: épica #64 con el camino crítico, una rama por issue, un `git worktree` por agente cuando trabajan a la vez, contrato primero. Desde el 15 de diciembre el trabajo sigue en local, con la suite de Orca, sin agentes en la nube.
 - Los agentes no mergean su propio PR salvo que Gus lo pida. Esa es la respuesta corta a «¿quién controla lo que hace la IA?».
@@ -134,46 +149,46 @@ Las fuentes editables están en la misma carpeta (`.drawio`). El diagrama origin
 
 ---
 
-## Lámina 5. Demo (110 s)
+## Lámina 5. Demo en video (75 s)
 
-**En pantalla**: la demo corriendo. Si falla la red, el [video de respaldo](video.md).
+**En pantalla**: el video de la demo, incrustado en el deck HTML, a pantalla completa. No hay demo en vivo.
 
-Preparación, antes de subir al salón: `./scripts/demo.ps1` (Windows) o `./scripts/demo.sh`, que levanta Postgres, la API y la web en mock, sin claves. Cuentas con contraseña `clave-demo-123`. Con la caché de Docker tarda unos 6 minutos y la primera vez, 10 o más. Cuentas y envíos de la semilla: [backend/README.md](../../backend/README.md) y `specs/api.md` (Reparto de la demo).
+El video lo graba otro agente con mocks y OpenStreetMap, y dura 75 segundos. Su plan está en [video.md](video.md), con la misma tabla de tiempos de abajo. Quien presenta solo narra encima.
 
-| Paso | Quién y dónde | Qué pasa | Segundos | Acumulado |
-| --- | --- | --- | --- | --- |
-| 1 | Ana, dueña de Ferretería El Puente, web | Cotiza Obarrio a Casco Antiguo, mediano, valor 80.00, con seguro. Se ve **B/. 8.25** antes de confirmar. «Confirmar envío». Aparecen el PIN y el enlace | 25 | 0:25 |
-| 2 | Carla, soporte, web | En la mesa asigna el envío a José | 10 | 0:35 |
-| 3 | José, repartidor | Acepta, toma la foto de recogida y arranca el simulador | 15 | 0:50 |
-| 4 | Quien recibe, otra pestaña o celular | Abre `/r/{token}`. La gota se mueve por Ciudad de Panamá y el avatar cambia a «está llegando» | 20 | 1:10 |
-| 5 | José | Escribe un PIN malo y luego el correcto, y toma la foto. El avatar celebra en jade: «Entregado» | 25 | 1:35 |
-| 6 | Ana, web | El panel suma el envío al gasto del mes. Cierre | 15 | 1:50 |
+| Paso | Quién y qué se ve | Segundos | Acumulado |
+| --- | --- | --- | --- |
+| 1 | Ana, dueña de Ferretería El Puente, cotiza Obarrio a Casco Antiguo, mediano, valor 80.00, con seguro. Se ve **B/. 8.25** antes de confirmar. Salen el PIN y el enlace | 22 | 0:22 |
+| 2 | Soporte asigna el envío a José | 5 | 0:27 |
+| 3 | José acepta, toma la foto de recogida y arranca | 8 | 0:35 |
+| 4 | Quien recibe abre `/r/{token}`. La gota se mueve por la ciudad y el avatar cambia a «está llegando» | 13 | 0:48 |
+| 5 | PIN malo y luego el correcto, con foto. El avatar celebra en jade: «Entregado» | 17 | 1:05 |
+| 6 | El panel de Ana suma el envío al gasto del mes. Cierre | 10 | 1:15 |
 
-**Se dice**
+**Se dice** (122 palabras, narrando encima del video; cada bloque cabe en los segundos de su paso)
 
-1. > Ana, dueña de una ferretería, cotiza de Obarrio al Casco Antiguo, paquete mediano con seguro. Antes de confirmar ya ve B/. 8.25. Confirma, y salen el PIN y el enlace.
-2. > Carla, de soporte, lo asigna a José.
+1. > Esta es la demo grabada: el prototipo corriendo en local, con datos de demostración. Ana, dueña de una ferretería, cotiza de Obarrio al Casco Antiguo, paquete mediano con seguro. Antes de confirmar ya ve B/. 8.25. Confirma, y salen el PIN y el enlace.
+2. > Soporte lo asigna a José.
 3. > José acepta, toma la foto de recogida y arranca.
-4. > Quien recibe abre el enlace. Ve al repartidor moverse por la ciudad, y el avatar avisa que está llegando.
-5. > Para entregar, José necesita el PIN. Probamos uno malo primero. Con el correcto y la foto, queda entregado.
-6. > Y el panel de Ana ya suma el envío al gasto del mes. Precio fijo, visibilidad compartida y entrega verificada. Gracias.
+4. > Quien recibe abre el enlace, sin cuenta, y ve al repartidor moverse por la ciudad. No ve precio ni teléfonos. El avatar avisa que está llegando.
+5. > Para entregar hace falta el PIN y una foto. Un PIN malo no pasa. Con el correcto, queda entregado.
+6. > El panel de Ana ya suma el envío al gasto del mes. Precio fijo, visibilidad compartida, entrega verificada. Gracias.
 
 **Notas**
 
-- El guion sigue la sección «Demo para la presentación» de [PRODUCT.md](../../PRODUCT.md), paso por paso. Si PRODUCT.md cambia, esto se actualiza con él.
+- Mientras el video corre, la voz acompaña la acción. Si el video va más rápido o más lento que la voz, se corta o se estira la voz, no el video.
+- El guion sigue la sección «Demo para la presentación» de [PRODUCT.md](../../PRODUCT.md), paso por paso, pero sin los pasos que dependían de correr la demo en vivo (preparar la PC, un celular para José, pasar de pestaña). Si PRODUCT.md cambia, esto se actualiza con él.
 - B/. 8.25 es el ejemplo normativo de `specs/business-rules.md`: el mismo par en sobre y sin seguro da B/. 4.75. Si alguien pregunta cómo salió, ver la pregunta de la tarifa en [preguntas.md](preguntas.md).
-- El PIN se muestra una sola vez, al confirmar. Hay que apuntarlo o tenerlo a la vista para el paso 5. Quien recibe nunca ve el PIN, el precio, el contenido ni los teléfonos.
-- El PIN malo cuenta como intento: son 5 y al quinto se bloquea. Con un solo intento fallido no hay riesgo.
-- José es el repartidor simulado: el servidor lo mueve cada 2 segundos y se detiene en `en_camino`. La entrega la hace una persona con el PIN. Dilo si preguntan si el GPS es real: en la demo no, en la app sí es el del celular.
-- Cómo se corre en vivo (celular real o pestañas) es PC-2. El texto del mensaje de error del PIN y lo que suma el panel de Ana, PC-11.
-- Plan B: si la red o la demo fallan, se pasa al video de respaldo ([video.md](video.md)) sin disculparse de más: «Les muestro la grabación.»
+- Quien recibe nunca ve el PIN, el precio, el contenido ni los teléfonos.
+- José es el repartidor simulado: el servidor lo mueve cada 2 segundos y se detiene en `en_camino`. La entrega la hace una persona con el PIN. En la grabación la ubicación es simulada; en la app, el GPS es el del celular.
+- Qué se ve en los pasos de José y el mapa de la grabación: PC-16. El texto exacto del error del PIN y lo que suma el panel de Ana: PC-11.
+- Si alguien pide verlo en vivo: se corre con `./scripts/demo.sh` (o `demo.ps1`) en una PC con Docker. No se promete en el salón.
+- El deck debe reproducir el video sin red (PC-13).
 
 ---
 
 ## Ensayo
 
 - [ ] Cronometrado en voz alta, completo, y dentro de 240 segundos (PC-12).
-- [ ] Ensayado con el cambio de presentador, si son varios (PC-1).
-- [ ] Demo corrida de punta a punta en el equipo que se lleva al salón (PC-2).
-- [ ] Video de respaldo grabado y abierto sin red (PC-13).
+- [ ] Voz sobre el video ensayada con el video final, ya grabado (PC-13, PC-16).
+- [ ] Deck HTML abierto sin red, con el video incrustado que se reproduce (PC-13).
 - [ ] Preguntas leídas en voz alta una vez: [preguntas.md](preguntas.md).

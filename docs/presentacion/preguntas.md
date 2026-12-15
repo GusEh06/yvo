@@ -20,10 +20,11 @@ Obarrio a Casco Antiguo. La recta entre centros de celda es 3.892 km, que cae en
 
 ### 3. ¿Por qué una tarifa fija?
 
-Porque el problema que atacamos es la incertidumbre. Un negocio que manda paquetes con precios que cambian por hora, tráfico o temporada no puede predecir su gasto ni cotizarle a su cliente con anticipación. Con tarifa fija, quien envía ve el monto antes de confirmar y ese monto no cambia después. Para el negocio, el gasto del mes es la suma de precios que ya estaban cerrados.
+Porque el problema que atacamos es la incertidumbre. Un negocio que manda paquetes con precios que cambian por hora, tráfico o temporada no puede predecir su gasto ni cotizarle a su cliente con anticipación. Con tarifa fija, quien envía ve el monto antes de confirmar y ese monto no cambia después. Para el negocio, el gasto del mes es la suma de precios que ya estaban cerrados. Y el mismo par de celdas, con el mismo tamaño y el mismo seguro, da siempre el mismo precio.
 
-*Dónde está:* `specs/outcome.md` (Problema, Outcome e indicadores 1 y 7) y `PRODUCT.md` (Outcome).
+*Dónde está:* `specs/outcome.md` (Problema, Outcome e indicadores 1 y 7), `specs/business-rules.md` (Tarifa vigente de ejemplo) y `PRODUCT.md` (Outcome).
 
+---
 ### 4. ¿Qué pasa si el destino está muy lejos?
 
 Si la línea recta pasa de 15 km entre centros de celda, no hay cobertura. No se llama al servicio de rutas ni se guarda el par. En el ejemplo de la spec, Tocumen está a 17.445 km y queda fuera.
@@ -32,12 +33,13 @@ Si la línea recta pasa de 15 km entre centros de celda, no hay cobertura. No se
 
 ### 5. ¿Por qué H3 y no, por ejemplo, calcular siempre con la ruta exacta?
 
-Con celdas el precio se guarda por par de celdas y versión de tarifa: la primera vez se calcula la ruta y las siguientes cotizaciones de ese par reutilizan la fila. Por eso el mismo par, con el mismo tamaño y el mismo seguro, siempre da lo mismo. Además H3 es una librería del backend, no un servicio externo, así que no se cuela ningún dato de tráfico en el precio.
+La idea era una tarifa que mezcle zona y distancia y que sea estable para el mismo destino. Por eso cada dirección se ubica en una celda H3 de resolución 9 y la distancia se mide entre el centro de la celda de origen y el de la de destino, no entre las puertas. Sobre esa distancia se aplican los anillos de precio y, si la ruta real es más larga que lo normal, un factor de desvío de 1.4 y un recargo de B/. 0.35 por kilómetro de exceso. Como el precio se guarda por par de celdas y versión de tarifa, cualquier punto dentro de la misma celda cotiza igual hacia el mismo destino: la primera vez se calcula la ruta y las siguientes cotizaciones de ese par reutilizan la fila. Además H3 es una librería del backend, no un servicio externo, así que no se cuela ningún dato de tráfico en el precio.
 
-*Dónde está:* `specs/business-rules.md` (Tarifa vigente) y `specs/architecture.md` (Integraciones). Qué alternativas se evaluaron antes de elegir H3: por confirmar.
+*Dónde está, y qué se verificó contra el código:* la resolución 9 (`specs/business-rules.md` líneas 22 y 32; `backend/app/domain/h3.go` línea 10), medir entre centros de celda (`business-rules.md` línea 22; `backend/app/services/tariff/geo.go` líneas 36 y 49), los anillos (`business-rules.md` líneas 38 a 42; `tariff/config.go` líneas 53 a 57), el factor de desvío 1.4 (`business-rules.md` línea 35; `config.go` línea 50) y el recargo de 0.35 (`business-rules.md` línea 36; `config.go` línea 51). Una precisión: el kilometraje de la ruta real (`km_ruta`) lo mide el proveedor de rutas con las coordenadas de las puertas, no con los centros (`tariff/service.go` líneas 249 y 278), salvo el par de la demo, que usa una polilínea publicada (línea 272); lo que sale del centro de celda es la línea recta.
 
-**Por confirmar:** Qué alternativas se evaluaron y por qué se eligió H3 frente a ellas no está en el repo; Gus tiene que responderlo (PC-15).
+**Por confirmar:** El motivo («mezclar zona y distancia, estable para el mismo destino») es la explicación que dio Gus por medio de su asistente principal; no está escrito en el repo y falta que él lo confirme. Qué otras alternativas se evaluaron: tampoco está (PC-15). No se dice el tamaño de la celda («unos 170 m»): el repo no lo trae.
 
+---
 ### 6. ¿Y si cambian los precios?
 
 Cambiar cualquier valor que afecte el precio crea una versión nueva de la tarifa. Los envíos ya confirmados no se recalculan, y cotizar el mismo par con la misma versión devuelve el mismo total. Cambiar la configuración que no es tarifa, como los 30 minutos de vigencia de una cotización, no abre versión.
@@ -72,20 +74,22 @@ Cada PR tenía que traer CI en verde y pruebas. AsisQA tenía el rol de pruebas,
 
 ### 11. ¿Qué es el AI Development Log?
 
-Una bitácora que cada fase actualiza, sin borrar lo anterior. Cada entrada dice la fase, qué agente y con qué trailer, el modelo, qué pidió Gus, qué se produjo, qué decidió el agente, qué quedó pendiente de Gus, los riesgos y lo que no se hizo a propósito. No lleva secretos ni claves.
-
-*Dónde está:* `specs/ai-log.md`. Hoy tiene la entrada de F0 y la del traspaso a desarrollo local; el README dice que faltan las de F1 y F2.
-
-**Por confirmar:** Las entradas de F1 y F2 faltan (PC-6).
-
-### 12. ¿Qué modelos de IA usaron?
-
-Lo que está registrado: Asistech y Grok Bot figuran en el log con Grok 4.7 y Grok Bot. Del resto de los agentes el modelo no está documentado en el repo.
+Una bitácora que cada fase actualiza, sin borrar lo anterior. Cada entrada dice la fase, qué agente y con qué trailer, el modelo, qué pidió Gus, qué se produjo, qué decidió el agente, qué quedó pendiente de Gus, los riesgos y lo que no se hizo a propósito. No lleva secretos ni claves. Hoy tiene seis entradas, todas del 15 de diciembre: F0, el traspaso a desarrollo local con Orca, F1, F2, el desarrollo local en la PC de Gus y Orca.
 
 *Dónde está:* `specs/ai-log.md`.
 
-**Por confirmar:** Modelo de Asiscode 1, 2 y 3 y de AsisQA: por confirmar (PC-5).
+**Por confirmar:** En F1, F2, desarrollo local y Orca, el propio log dice que el modelo «no consta en el repositorio» y que falta que Gus lo confirme (PC-5).
 
+---
+### 12. ¿Qué modelos de IA usaron?
+
+Lo que está registrado: Asistech y Grok Bot figuran en el log con Grok 4.7 y Grok Bot. De las demás entradas (F1, F2, desarrollo local y Orca), el log dice que el modelo no consta en el repositorio. Tampoco consta qué parte del trabajo corrió dentro de Orca; el historial de git solo muestra los trailers `Asiscode N`.
+
+*Dónde está:* `specs/ai-log.md` (campo «Modelo» de cada entrada y la entrada de Orca).
+
+**Por confirmar:** Modelo de Asiscode 1, 2 y 3 y de AsisQA, y qué corrió en Orca: por confirmar (PC-5).
+
+---
 ### 13. ¿Usaron MCP y skills?
 
 Skills sí: hay guías por rol en `.cursor/skills/` (backend, web, móvil, QA y PM) y una de Goravel en `backend/.agents/skills/`. De MCP, el repo no dice qué servidores se usaron.
@@ -132,31 +136,42 @@ Abre el enlace sin cuenta: un mapa, una frase de estado, el primer nombre del re
 
 ### 19. ¿La ubicación del repartidor es real?
 
-En la app, el repartidor manda el GPS de su celular: sube por REST y baja por WebSocket a quien mira el envío. En la demo usamos un repartidor simulado, José, y el servidor lo mueve cada 2 segundos por una ruta de Ciudad de Panamá. Se detiene en camino y la entrega la sigue cerrando una persona con el PIN.
+En la app, el repartidor manda el GPS de su celular: sube por REST y baja por WebSocket a quien mira el envío. En la demo grabada el repartidor es simulado, José: el servidor lo mueve cada 2 segundos por una ruta de Ciudad de Panamá. Se detiene en camino y la entrega la sigue cerrando una persona con el PIN.
 
-*Dónde está:* `PRODUCT.md` (Flujos 6 y 12) y `specs/ai-log.md`.
+*Dónde está:* `PRODUCT.md` (Flujos 6 y 12) y `specs/ai-log.md` (entrada de F1).
 
-### 20. ¿Cómo se asigna el repartidor?
+---
+### 20. ¿Por qué la demo es un video y no en vivo?
+
+Porque es una grabación del prototipo corriendo en local, con datos de demostración y todo simulado (mapas, pagos y correo). Muestra el flujo completo en 75 segundos: cotizar, confirmar, asignar, seguir el envío, entregar con PIN y ver el gasto del negocio. Si piden verlo corriendo, se levanta con un comando (`./scripts/demo.sh` o `demo.ps1`) en una PC con Docker, sin claves.
+
+*Dónde está:* [video.md](video.md), `backend/README.md` y `specs/ai-log.md` (La demo corre con `MAPS_PROVIDER=mock`).
+
+**Por confirmar:** Qué se ve en los pasos de José y el mapa de la grabación: se verifica al ver el video (PC-16).
+
+---
+### 21. ¿Cómo se asigna el repartidor?
 
 De dos maneras: soporte elige uno disponible, o el sistema elige el más cercano. El repartidor recibe una oferta y tiene 180 segundos para aceptarla; si no, el envío vuelve a confirmado.
 
 *Dónde está:* `PRODUCT.md` (Flujo 4) y `specs/business-rules.md` (valores de configuración).
 
-### 21. ¿Los pagos y el seguro son reales?
+### 22. ¿Los pagos y el seguro son reales?
 
 No. Stripe va solo en modo prueba y, por defecto, en mock. El seguro «Protección Yvo (demo)» es ficticio: no es una póliza ni una aseguradora. Stripe no opera comercios en Panamá, así que cobros reales están fuera de alcance.
 
 *Dónde está:* `PRODUCT.md` (Alcance) y `specs/business-rules.md` (Seguro ficticio).
 
-### 22. ¿Qué falta por terminar?
+### 23. ¿Qué falta por terminar?
 
-Según el README al 15 de diciembre: pagos con Stripe en prueba, facturas y correo con Resend, sucursales y miembros por API, las rutas del admin para usuarios y activación de repartidores, la prueba de Routes con clave real y Google Maps real. El flujo del repartidor y el seguimiento en vivo, que no se recortan, sí están.
+Según el README al 15 de diciembre: pagos con Stripe en prueba (#20), facturas y correo con Resend (#21), sucursales y miembros por API (#18), la prueba de Routes con clave real (#53) y Google Maps real (#59); después, la presentación (#63) y la entrega (#27). Las rutas del admin para usuarios y activación de repartidores (#54) ya están: entraron con el PR #96. El flujo del repartidor y el seguimiento en vivo, que no se recortan, sí están.
 
-*Dónde está:* `README.md` (Estado) y `PRODUCT.md` (Orden de recortes).
+*Dónde está:* `README.md` (Estado), `specs/ai-log.md` (entrada de F2, Qué quedó pendiente de Gus) y `PRODUCT.md` (Orden de recortes).
 
 **Por confirmar:** Confirmar el estado real el día 16 (PC-7).
 
-### 23. ¿Funciona sin claves de Google, Stripe o Resend?
+---
+### 24. ¿Funciona sin claves de Google, Stripe o Resend?
 
 Sí. Maps, pagos y correo corren en mock por defecto: sin clave de Maps la ruta de un par nuevo es la recta por un factor de desvío y la demo usa una polilínea guardada. Un comando, `./scripts/demo.sh`, levanta Postgres, la API y la web.
 
@@ -164,13 +179,13 @@ Sí. Maps, pagos y correo corren en mock por defecto: sin clave de Maps la ruta 
 
 ## Pruebas y calidad
 
-### 24. ¿Cómo lo probaron?
+### 25. ¿Cómo lo probaron?
 
 Hay pruebas del backend contra PostgreSQL, de la web con Vitest y del móvil con Jest, y una prueba e2e que levanta la demo con Docker Compose y recorre el flujo completo: Ana cotiza y confirma, soporte asigna a José, el simulador lo mueve, el rastreo público lo ve y José entrega con el PIN. Todo corre en GitHub Actions en cada pull request.
 
 *Dónde está:* `docs/ci.md`, `.github/workflows/ci.yml` y `tests/e2e/`.
 
-### 25. ¿Validaron el prototipo con usuarios?
+### 26. ¿Validaron el prototipo con usuarios?
 
 El indicador 8 del outcome plantea una prueba con negocio o persona, repartidor, quien recibe y soporte. En el repo no hay resultados escritos.
 
@@ -178,7 +193,7 @@ El indicador 8 del outcome plantea una prueba con negocio o persona, repartidor,
 
 **Por confirmar:** Si se hizo la prueba y qué se encontró: por confirmar (PC-3).
 
-### 26. ¿Qué riesgos vieron en el camino?
+### 27. ¿Qué riesgos vieron en el camino?
 
 Uno fue el dinero con flotantes: si el backend calcula así, el total puede dejar de ser 8.25; por eso las pruebas usan decimal. Otro, que web y móvil inventaran su propio JSON, y por eso el contrato va primero. Y que el diagrama original y el final no son el mismo dibujo, por eso se muestran los dos.
 
@@ -186,7 +201,7 @@ Uno fue el dinero con flotantes: si el backend calcula así, el total puede deja
 
 ## Negocio y siguientes pasos
 
-### 27. ¿Cómo ganaría dinero Yvo?
+### 28. ¿Cómo ganaría dinero Yvo?
 
 El repo no define un modelo de negocio. Lo que sí está: la persona paga por envío y una ferretería de la demo factura al mes; los montos son de ejemplo y configurables.
 
@@ -194,16 +209,17 @@ El repo no define un modelo de negocio. Lo que sí está: la persona paga por en
 
 **Por confirmar:** Modelo de negocio, costos y precios reales: por confirmar con Gus (PC-9).
 
-### 28. ¿Dónde se hospedaría y cómo escala?
+### 29. ¿Dónde se hospedaría y cómo escala?
 
 Todavía no hay decisión de hospedaje: en local la API escucha en el puerto 3000 y la demo corre en Docker Compose. Despliegue productivo está fuera de alcance de esta entrega.
 
 *Dónde está:* `specs/architecture.md` (tabla de cambios) y `PRODUCT.md` (Fuera de alcance).
 
-### 29. ¿Qué harían distinto o qué sigue?
+### 30. ¿Qué harían distinto o qué sigue?
 
 Lo que está documentado como siguiente: lo pendiente de la pregunta «¿Qué falta por terminar?» y las ideas fuera de alcance de hoy, como cobros reales, SMS, precios dinámicos, varios vehículos o cobertura de más de 15 km.
 
 *Dónde está:* `PRODUCT.md` (Fuera de alcance) y `README.md` (Estado).
 
 **Por confirmar:** Qué haría distinto el grupo: respuesta de Gus (PC-10).
+
