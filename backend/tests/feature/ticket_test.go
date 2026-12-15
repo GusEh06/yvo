@@ -655,6 +655,34 @@ func (s *TicketSuite) TestPatchSoloSoporteYAdmin() {
 	s.Equal(http.StatusNotFound, status)
 }
 
+// Permission comes before validation: a caller who may not move tickets gets
+// 403 whatever the body says, never 422. Soporte still gets the 422.
+func (s *TicketSuite) TestPatchPermisoAntesQueValidacion() {
+	envio, _ := s.ts.cs.confirmadoConPin()
+	id := s.abrir(envMaria, envio)
+	cuerpos := []map[string]any{
+		{"campo_raro": "x"},
+		{},
+		{"estado": "no-existe"},
+		{"estado": 12},
+		{"asignado_a": "no-es-un-id"},
+		{"prioridad": "urgente", "otro": true},
+	}
+	for _, quien := range []string{envMaria, envAna, envLuis, envJose} {
+		for _, cuerpo := range cuerpos {
+			status, body := s.parchar(quien, id, cuerpo)
+			s.Equal(http.StatusForbidden, status, "%s %v", quien, cuerpo)
+			s.Equal("PROHIBIDO", envCodigo(body), "%s %v", quien, cuerpo)
+		}
+	}
+	for _, quien := range []string{envCarla, envAdmin} {
+		status, body := s.parchar(quien, id, map[string]any{"campo_raro": "x"})
+		s.Equal(http.StatusUnprocessableEntity, status, body)
+		s.Equal("VALIDACION", envCodigo(body))
+	}
+	s.Equal("abierto", s.estado(id))
+}
+
 func (s *TicketSuite) TestPatchEstadosPrioridadYRespuesta() {
 	envio, _ := s.ts.cs.confirmadoConPin()
 	id := s.abrir(envMaria, envio)
