@@ -108,15 +108,6 @@ export function createHttpApi(): YvoApi {
     getBusinessSummary() {
       return request(apiPaths.business)
     },
-    listTickets() {
-      return request(apiPaths.tickets)
-    },
-    watchTickets(listener) {
-      return poll(() => this.listTickets(), listener)
-    },
-    createTicket(input) {
-      return request(apiPaths.tickets, { method: 'POST', body: JSON.stringify(input) })
-    },
     subscribeTracking(code, listener) {
       let socketBase: string
       try {

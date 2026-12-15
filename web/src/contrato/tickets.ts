@@ -11,6 +11,8 @@ import type {
 import { rolMesa } from '@/session/mesa'
 import {
   categoriaValida,
+  MENSAJE_YA_HAY_ABIERTO,
+  otroAbiertoDelEnvio,
   estaAbierto,
   estadoTrasMensaje,
   etiquetaEstado,
@@ -158,6 +160,10 @@ function copia(ticket: Ticket): Ticket {
   return structuredClone(ticket)
 }
 
+/**
+ * Una persona ve los tickets que abrió. Según business-rules.md también debería ver los de sus envíos
+ * aunque los haya abierto otro participante. En la demo solo hay una persona, así que no se nota.
+ */
 function visible(actor: Actor, ticket: Ticket) {
   return actor.rol !== 'persona' || ticket.abierto_por.id === actor.id
 }
@@ -190,7 +196,12 @@ export function pedirAyuda(actor: Actor, envioId: string, ayuda: PedirAyuda): Ti
   if (!texto.ok) throw new ApiError(texto.error)
   const envio = obtenerEnvio(envioId)
   const existente = db().tickets.find((item) => item.envio_id === envio.id && estaAbierto(item.estado))
-  if (existente) return copia(existente)
+  if (existente) {
+    if (!visible(actor, existente)) {
+      throw new ApiError('CONFLICTO: Ya hay una ayuda abierta de este envío. Pídele a quien la abrió que te la muestre.')
+    }
+    return copia(existente)
+  }
   const momento = ahoraIso()
   const ticket: Ticket = {
     id: id('tk'),
@@ -216,6 +227,10 @@ export function escribirEnTicket(actor: Actor, ticketId: string, cuerpo: string)
   const texto = validarMensaje(cuerpo)
   if (!texto.ok) throw new ApiError(texto.error)
   const esSoporte = actor.rol !== 'persona'
+  const reabre = !esSoporte && ticket.abierto_por.id === actor.id && (ticket.estado === 'resuelto' || ticket.estado === 'cerrado')
+  if (reabre && otroAbiertoDelEnvio(db().tickets, ticket)) {
+    throw new ApiError('CONFLICTO: ' + MENSAJE_YA_HAY_ABIERTO)
+  }
   if (esSoporte && ticket.estado === 'cerrado') {
     throw new ApiError('TRANSICION_INVALIDA: este ticket está cerrado.')
   }

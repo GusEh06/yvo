@@ -163,6 +163,34 @@ describe('tickets del mock', () => {
     expect(obtenerTicket(ANA, nuevo.id).id).toBe(nuevo.id)
   })
 
+  it('no reabre un ticket resuelto si el envío ya tiene otro abierto', () => {
+    installStorage()
+    const resuelto = obtenerTicket(ANA, 'tk_demo_pago')
+    const nuevo = pedirAyuda(ANA, resuelto.envio_id, { categoria: 'pago', mensaje: 'Otro cobro raro.' })
+    expect(() => escribirEnTicket(ANA, resuelto.id, 'Quiero reabrir este.')).toThrow(/CONFLICTO.*otra ayuda abierta/)
+    expect(obtenerTicket(ANA, resuelto.id).estado).toBe('resuelto')
+    expect(obtenerTicket(ANA, resuelto.id).mensajes).toHaveLength(2)
+    // Cuando el otro se cierra, ya se puede reabrir este.
+    cambiarTicket(CARLA, nuevo.id, { estado: 'resuelto' })
+    cambiarTicket(CARLA, nuevo.id, { estado: 'cerrado' })
+    expect(escribirEnTicket(ANA, resuelto.id, 'Ahora sí, reábrelo.').estado).toBe('abierto')
+  })
+
+  it('tampoco reabre uno cerrado, y soporte puede escribir en uno resuelto sin reabrirlo', () => {
+    installStorage()
+    const resuelto = obtenerTicket(ANA, 'tk_demo_pago')
+    cambiarTicket(CARLA, resuelto.id, { estado: 'cerrado' })
+    pedirAyuda(ANA, resuelto.envio_id, { categoria: 'otro', mensaje: 'Una duda distinta.' })
+    expect(() => escribirEnTicket(ANA, resuelto.id, 'Reábrelo.')).toThrow('CONFLICTO')
+    const ticket = obtenerTicket(ANA, 'tk_demo_espera')
+    expect(escribirEnTicket(CARLA, ticket.id, 'Sigo con esto.').estado).toBe('en_atencion')
+  })
+
+  it('otra persona no recibe el ticket abierto de un envío que no ve', () => {
+    installStorage()
+    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow('CONFLICTO')
+  })
+
   it('el actor del mock sale del rol de la mesa: sin rol es Ana', () => {
     installStorage()
     expect(actorDeMock().nombre).toBe('Ana')

@@ -1,7 +1,7 @@
 import type { Tamano } from '@/contrato/tipos'
 import { buildRoute, haversineMeters } from '@/domain/geo'
 
-const MULTIPLICADOR: Record<Tamano, number> = {
+export const MULTIPLICADOR: Record<Tamano, number> = {
   sobre: 1,
   pequeno: 1.2,
   mediano: 1.5,
@@ -51,14 +51,19 @@ export function totalAlCuarto(crudo: number) {
   return halfUp(pasos * 0.25, 2)
 }
 
+/** Anillos de distancia en línea recta: hasta 3 km 3.50, hasta 6 km 4.50, hasta 10 km 6.00 y hasta 15 km 8.00. */
+export const ANILLOS: { hastaKm: number; monto: number }[] = [
+  { hastaKm: 3, monto: 3.5 },
+  { hastaKm: 6, monto: 4.5 },
+  { hastaKm: 10, monto: 6 },
+  { hastaKm: 15, monto: 8 },
+]
+
 /** 0–3 inclusive 3.50; >3–6 4.50; >6–10 6.00; >10–15 8.00. */
 export function anilloPorKm(kmRecta: number) {
   const km = halfUp(kmRecta, 3)
   if (km > 15) throw new FueraDeCobertura(km)
-  if (km <= 3) return 3.5
-  if (km <= 6) return 4.5
-  if (km <= 10) return 6
-  return 8
+  return (ANILLOS.find((anillo) => km <= anillo.hastaKm) ?? ANILLOS[ANILLOS.length - 1]).monto
 }
 
 /**

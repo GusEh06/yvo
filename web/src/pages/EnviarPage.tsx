@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { textoDeError } from '@/api/errors'
 import type { Stop } from '@/api/types'
 import { useApi } from '@/components/api/ApiProvider'
 import { CityMap } from '@/components/map/CityMap'
@@ -88,7 +89,7 @@ export function EnviarPage() {
       setCotizacion(next)
     } catch (reason) {
       setCotizacion(null)
-      setError(reason instanceof Error ? reason.message : 'No pudimos calcular la tarifa.')
+      setError(textoDeError(reason, 'No pudimos calcular la tarifa.'))
     } finally {
       setPendiente(null)
     }
@@ -130,7 +131,7 @@ export function EnviarPage() {
         state: { pin: confirmacion.pin, aviso: confirmacion.pin_aviso },
       })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos confirmar el envío.')
+      setError(textoDeError(reason, 'No pudimos confirmar el envío.'))
     } finally {
       setPendiente(null)
     }
@@ -148,10 +149,6 @@ export function EnviarPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,32rem)_1fr] lg:items-start">
       <div>
-        <p className="section-kicker">
-          <span className="section-kicker-rule" aria-hidden="true" />
-          Nuevo envío
-        </p>
         <h1 className="display mt-5 text-5xl md:text-6xl">¿De dónde a dónde?</h1>
         <p className="mt-4 max-w-xl text-xl">
           Busca el lugar o tócalo en el mapa. La tarifa sale del anillo, el desvío, el tamaño y, si quieres, el seguro.

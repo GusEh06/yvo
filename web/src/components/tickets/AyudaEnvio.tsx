@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
+import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
 import { Conversacion } from '@/components/tickets/Conversacion'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { CategoriaTicket, Ticket } from '@/contrato/tipos'
 import { useSondeo } from '@/hooks/useSondeo'
-import { CATEGORIAS, estaAbierto, etiquetaCategoria, textoParaPersona, ticketDelEnvio, validarMensaje } from '@/tickets/reglas'
+import {
+  CATEGORIAS,
+  estaAbierto,
+  etiquetaCategoria,
+  MENSAJE_YA_HAY_ABIERTO,
+  otroAbiertoDelEnvio,
+  textoParaPersona,
+  ticketDelEnvio,
+  validarMensaje,
+} from '@/tickets/reglas'
 
 /** «Pedir ayuda» del detalle de un envío. Solo para quien participa: la página pública de seguimiento no lo usa. */
 export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: string }) {
@@ -77,7 +87,7 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
       setMensaje('')
       setAviso('Listo. Soporte ya recibió tu mensaje y te responde aquí mismo.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos pedir la ayuda. Inténtalo otra vez.')
+      setError(textoDeError(reason, 'No pudimos pedir la ayuda. Inténtalo otra vez.'))
     } finally {
       setPendiente(false)
     }
@@ -85,9 +95,23 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
 
   async function escribir(cuerpo: string) {
     if (!ticket) return
-    const siguiente = await api.escribirEnTicket(ticket.id, cuerpo)
-    setTicket(siguiente)
-    setAviso(null)
+    // Un ticket resuelto o cerrado no se reabre si el envío ya tiene otro abierto: se muestra ese.
+    if (!estaAbierto(ticket.estado)) {
+      const abierto = otroAbiertoDelEnvio(await api.listarTickets(), ticket)
+      if (abierto) {
+        setTicket(await api.obtenerTicket(abierto.id))
+        throw new Error(MENSAJE_YA_HAY_ABIERTO)
+      }
+    }
+    try {
+      setTicket(await api.escribirEnTicket(ticket.id, cuerpo))
+      setAviso(null)
+    } catch (reason) {
+      if (reason instanceof Error && reason.message.startsWith('CONFLICTO')) {
+        await refrescar().catch(() => undefined)
+      }
+      throw reason
+    }
   }
 
   if (cargando) return null

@@ -8,7 +8,6 @@ import type {
   Shipment,
   ShipmentFilter,
   ShipmentStatus,
-  Ticket,
 } from '@/api/types'
 import { buildRoute, haversineMeters, pointAlong, withinCity } from '@/domain/geo'
 import { nearestPlace, searchPlaceList, stopFromPlace } from '@/domain/places'
@@ -20,7 +19,6 @@ const STORAGE_KEY = 'yvo.mock.v1'
 type Database = {
   shipments: Shipment[]
   couriers: Courier[]
-  tickets: Ticket[]
 }
 
 let database: Database | null = null
@@ -37,7 +35,7 @@ function load(): Database {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as { version?: number; data?: Database }
-      if (parsed.version === 1 && parsed.data?.shipments && parsed.data.couriers && parsed.data.tickets) {
+      if (parsed.version === 1 && parsed.data?.shipments && parsed.data.couriers) {
         return parsed.data
       }
     }
@@ -397,32 +395,6 @@ export function readBusinessSummary() {
     currency: 'PAB' as const,
     shipments: clone(shipments),
   }
-}
-
-export function readTickets() {
-  return clone(
-    getDb()
-      .tickets.slice()
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-  )
-}
-
-export function createTicket(input: { subject: string; message: string }) {
-  const subject = input.subject.trim()
-  const message = input.message.trim()
-  if (subject.length < 4) throw new ApiError('Cuéntanos el asunto en unas palabras.')
-  if (message.length < 8) throw new ApiError('Escribe qué pasó, aunque sea breve.')
-  const ticket: Ticket = {
-    id: uid('tkt'),
-    subject,
-    message,
-    status: 'abierto',
-    createdAt: new Date().toISOString(),
-    reply: null,
-  }
-  getDb().tickets.unshift(ticket)
-  commit()
-  return clone(ticket)
 }
 
 export function watch(listener: () => void) {

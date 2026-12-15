@@ -6,7 +6,6 @@ import type {
   Shipment,
   ShipmentEvent,
   ShipmentStatus,
-  Ticket,
 } from '@/api/types'
 import { buildRoute, pointAlong } from '@/domain/geo'
 import { placeById, stopFromPlace } from '@/domain/places'
@@ -335,16 +334,5 @@ export function buildSeed() {
     },
   ]
 
-  const tickets: Ticket[] = [
-    {
-      id: 'tkt_1',
-      subject: 'No encontraban el local',
-      message: 'El repartidor dio vueltas en Town Center y no halló la puerta de servicio.',
-      status: 'respondido',
-      createdAt: hoursAgo(26),
-      reply: 'Quedó anotado. La próxima salida entra por la puerta de servicio, al lado del estacionamiento.',
-    },
-  ]
-
-  return { shipments, couriers: couriers.map((courier) => ({ ...courier })), tickets }
+  return { shipments, couriers: couriers.map((courier) => ({ ...courier })) }
 }

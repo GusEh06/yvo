@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
+import { textoDeError } from '@/api/errors'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { Ticket } from '@/contrato/tipos'
@@ -46,7 +47,7 @@ export function Conversacion({ ticket, soporte, yoId, etiqueta, pista, puedeEscr
       await onEnviar(valido.valor)
       setTexto('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos enviar el mensaje. Inténtalo otra vez.')
+      setError(textoDeError(reason, 'No pudimos enviar el mensaje. Inténtalo otra vez.'))
     } finally {
       setPendiente(false)
     }

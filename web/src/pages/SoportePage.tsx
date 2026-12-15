@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import { CityMap } from '@/components/map/CityMap'
 import type { MapMarker } from '@/components/map/types'
 import { PestanasMesa, type VistaMesa } from '@/components/mesa/PestanasMesa'
@@ -58,7 +60,7 @@ export function SoportePage() {
         setElegido((actual) => (actual && next.some((item) => item.id === actual) ? actual : (next[0]?.id ?? null)))
       })
       .catch((reason: unknown) => {
-        if (live) setError(reason instanceof Error ? reason.message : 'No pudimos abrir la mesa.')
+        if (live) setError(textoDeError(reason, 'No pudimos abrir la mesa.'))
       })
     return () => {
       live = false
@@ -123,7 +125,7 @@ export function SoportePage() {
       setRepartidores(libres)
       setAviso(`Le ofrecimos el envío a ${actualizado.repartidor?.nombre ?? 'un repartidor'}.`)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos asignar.')
+      setError(textoDeError(reason, 'No pudimos asignar.'))
     } finally {
       setPendiente(false)
     }
@@ -142,7 +144,7 @@ export function SoportePage() {
       entrarMesa(siguiente)
       setRol(siguiente)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos entrar.')
+      setError(textoDeError(reason, 'No pudimos entrar.'))
     } finally {
       setEntrando(false)
     }
@@ -151,10 +153,6 @@ export function SoportePage() {
   if (!rol) {
     return (
       <div className="mx-auto max-w-3xl px-5 py-16">
-        <p className="section-kicker">
-          <span className="section-kicker-rule" aria-hidden="true" />
-          Mesa
-        </p>
         <h1 className="display mt-5 text-5xl md:text-6xl">Esta mesa es de soporte y de admin.</h1>
         <p className="mt-4 max-w-xl text-xl">
           Entras como Carla Ruiz o como el admin de la demo. El cliente guarda el JWT y lo manda en cada pedido.
@@ -186,10 +184,6 @@ export function SoportePage() {
       <div className="mx-auto max-w-6xl px-5 py-12">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="section-kicker">
-              <span className="section-kicker-rule" aria-hidden="true" />
-              {rol === 'admin' ? 'Admin' : 'Soporte'}
-            </p>
             <h1 className="display mt-4 text-5xl">Lo que te escribe la gente.</h1>
           </div>
           <button
@@ -225,10 +219,6 @@ export function SoportePage() {
         <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="section-kicker">
-              <span className="section-kicker-rule" aria-hidden="true" />
-              {rol === 'admin' ? 'Admin' : 'Soporte'}
-            </p>
             <h1 className="display mt-4 text-5xl">Los envíos de ahora.</h1>
           </div>
           <button
@@ -286,7 +276,7 @@ export function SoportePage() {
         ) : null}
 
         {envios.length === 0 ? (
-          <p className="mt-8 text-xl">No hay envíos con ese filtro.</p>
+          <EstadoVacio className="mt-10" avatar="idle" titulo="No hay envíos con ese filtro." texto="Cuando entre uno que cumpla, aparece aquí." />
         ) : (
           <ul className="mt-8 divide-y divide-border border-t border-border">
             {envios.map((item) => (
