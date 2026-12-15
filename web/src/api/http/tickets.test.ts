@@ -109,3 +109,57 @@ describe('tickets con el API real', () => {
     expect(tokenAcceso()).toBe('jwt-de-prueba')
   })
 })
+
+describe('lista de tickets con varias páginas', () => {
+  function pagina(numero: number, paginas: number, ids: string[]) {
+    const cuerpo = {
+      datos: ids.map((id) => ({ ...ticket, id })),
+      meta: { pagina: numero, por_pagina: 100, total: 250, paginas },
+    }
+    return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  it('sigue meta.paginas y junta todo en orden', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(pagina(1, 3, ['a', 'b']))
+      .mockResolvedValueOnce(pagina(2, 3, ['c']))
+      .mockResolvedValueOnce(pagina(3, 3, ['d']))
+    vi.stubGlobal('fetch', fetchMock)
+    const tickets = await createHttpApi().listarTickets({ estado: 'abierto' })
+    expect(tickets.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(fetchMock.mock.calls.map((llamada) => llamada[0])).toEqual([
+      'http://api.test/api/v1/tickets?estado=abierto&pagina=1&por_pagina=100',
+      'http://api.test/api/v1/tickets?estado=abierto&pagina=2&por_pagina=100',
+      'http://api.test/api/v1/tickets?estado=abierto&pagina=3&por_pagina=100',
+    ])
+  })
+
+  it('se detiene en el tope de 10 páginas aunque el API diga que hay más', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(pagina(1, 50, ['x'])))
+    vi.stubGlobal('fetch', fetchMock)
+    const tickets = await createHttpApi().listarTickets()
+    expect(fetchMock).toHaveBeenCalledTimes(10)
+    expect(tickets).toHaveLength(10)
+  })
+
+  it('una sola página no pide otra', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(pagina(1, 1, ['a']))
+    vi.stubGlobal('fetch', fetchMock)
+    await createHttpApi().listarTickets()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('el rol del autor de cada mensaje llega tal cual lo manda el API', async () => {
+    const conMensajes = {
+      ...ticket,
+      mensajes: [
+        { id: 'm1', autor: { id: 'ana', nombre: 'Ana', rol: 'persona' }, cuerpo: 'Hola.', creado_en: '2026-12-15T14:30:00-05:00' },
+        { id: 'm2', autor: { id: 'jose', nombre: 'José', rol: 'repartidor' }, cuerpo: 'Voy llegando.', creado_en: '2026-12-15T14:31:00-05:00' },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta(conMensajes)))
+    const leido = await createHttpApi().obtenerTicket('tk_1')
+    expect(leido.mensajes.map((mensaje) => mensaje.autor.rol)).toEqual(['persona', 'repartidor'])
+  })
+})
