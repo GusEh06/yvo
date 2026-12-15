@@ -11,6 +11,7 @@ Si un ejemplo de este archivo contradice una regla de negocio, manda `business-r
 ## Convenciones
 
 - Base local: `http://localhost:3000`. Puerto `APP_PORT` del scaffold.
+- Toda ruta de este archivo es absoluta y empieza por `/api/v1`. No hay alias en la raíz ni en `/api` sin versión. El WebSocket también vive ahí: el upgrade es `GET /api/v1/ws`.
 - JSON `application/json; charset=utf-8`, salvo la foto, que es `multipart/form-data`.
 - Fechas en ISO-8601 con offset `-05:00` (America/Panamá).
 - Montos, kilómetros y multiplicadores: string. Latitud y longitud: número.
@@ -530,9 +531,13 @@ La sucursal también puede leerlo. No puede hacer `PATCH`.
 
 `200` el negocio. Cambiar a `por_envio` no toca envíos ya confirmados.
 
-### Sucursales
+### `GET /api/v1/negocios/mio/sucursales`
 
-`GET` lista. La sucursal solo recibe las suyas. `POST` (dueño):
+Lista. Un usuario `sucursal` solo recibe las suyas.
+
+### `POST /api/v1/negocios/mio/sucursales`
+
+Solo el dueño (`rol` `negocio`):
 
 ```json
 {
@@ -546,11 +551,21 @@ La sucursal también puede leerlo. No puede hacer `PATCH`.
 }
 ```
 
-`201` con la sucursal, incluido `h3` `8966a5068d7ffff`. `PATCH` permite `nombre`, `referencia`, `activa`, `es_principal`.
+`201` con la sucursal, incluido `h3` `8966a5068d7ffff`.
 
-### Miembros
+### `GET /api/v1/negocios/mio/sucursales/{sucursal_id}`
 
-`POST`:
+`200` la sucursal. `404` si no es de ese negocio, o si el rol `sucursal` no pertenece a ella.
+
+### `PATCH /api/v1/negocios/mio/sucursales/{sucursal_id}`
+
+Solo el dueño. Campos: `nombre`, `referencia`, `activa`, `es_principal`. `200` la sucursal.
+
+### `GET /api/v1/negocios/mio/miembros`
+
+`200` lista de Usuario con `rol` `sucursal`.
+
+### `POST /api/v1/negocios/mio/miembros`
 
 ```json
 {
@@ -564,7 +579,9 @@ La sucursal también puede leerlo. No puede hacer `PATCH`.
 
 `201` Usuario con `rol: sucursal`. La contraseña temporal se manda por correo si hay Resend. Si no, `detalles` no va en el 201: la respuesta incluye `"clave_temporal": "demo-luis-123"` solo cuando `APP_ENV=local`, para la demo. Fuera de local ese campo no existe y el correo es obligatorio de verdad.
 
-`DELETE` quita al miembro. `204` sin cuerpo. No borra sus envíos.
+### `DELETE /api/v1/negocios/mio/miembros/{usuario_id}`
+
+`204` sin cuerpo. No borra sus envíos.
 
 ### `GET /api/v1/negocios/mio/resumen?mes=2026-12`
 
@@ -728,7 +745,7 @@ Filtros: `estado`, `sucursal_id`, `desde`, `hasta` (fechas `AAAA-MM-DD` inclusiv
 
 ### `PATCH /api/v1/envios/{envio_id}`
 
-Antes de confirmar se pueden cambiar `destinatario_nombre`, `destinatario_telefono`, `contenido` y `notas`. Origen, destino, tamaño, valor y seguro no se parchan: se manda otra cotización a `/cotizar`. Después de `recogido`, `PATCH` responde `409` `TRANSICION_INVALIDA`.
+Antes de confirmar se pueden cambiar `destinatario_nombre`, `destinatario_telefono`, `contenido` y `notas`. Origen, destino, tamaño, valor y seguro no se parchan: se manda otra cotización a `POST /api/v1/envios/{envio_id}/cotizar`. Después de `recogido`, `PATCH` responde `409` `TRANSICION_INVALIDA`.
 
 ### `POST /api/v1/envios/{envio_id}/cotizar`
 
@@ -965,13 +982,15 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
 
 Valores que él puede poner: `disponible` o `fuera_de_turno`. `ocupado` lo pone el servidor. `409` si tiene un envío activo e intenta ponerse `fuera_de_turno`.
 
-### Ofertas
+### `GET /api/v1/repartidor/ofertas`
 
-`GET /api/v1/repartidor/ofertas` lista envíos en oferta para él, cada uno con el Envio y `expira_en`.
+Lista envíos en oferta para él, cada uno con el Envio y `expira_en`.
 
-`POST .../aceptar` cuerpo vacío. `200` Envio `aceptado`.
+### `POST /api/v1/repartidor/ofertas/{envio_id}/aceptar`
 
-`POST .../rechazar`:
+Cuerpo vacío `{}`. `200` Envio `aceptado`.
+
+### `POST /api/v1/repartidor/ofertas/{envio_id}/rechazar`
 
 ```json
 { "motivo": "Estoy lejos" }
@@ -1016,7 +1035,7 @@ Valores que él puede poner: `disponible` o `fuera_de_turno`. `ocupado` lo pone 
 
 Mock: [ticket.json](../docs/mocks/ticket.json).
 
-`GET /api/v1/tickets` acepta `estado`. `POST .../mensajes` con `{ "cuerpo": "Ya lo estoy viendo." }`. Si lo escribe soporte y el ticket estaba `abierto`, pasa a `en_atencion`.
+`GET /api/v1/tickets` acepta `estado`. `POST /api/v1/tickets/{ticket_id}/mensajes` lleva `{ "cuerpo": "Ya lo estoy viendo." }`. Si lo escribe soporte y el ticket estaba `abierto`, pasa a `en_atencion`. `PATCH /api/v1/tickets/{ticket_id}` cambia estado, prioridad o asignación.
 
 `PATCH`:
 
@@ -1084,7 +1103,7 @@ Incluye los envíos del negocio con `confirmado_en` en ese mes y estado distinto
 
 Con `EMAIL_PROVIDER=log` (el defecto) no se llama a Resend: `correo.estado` es `omitido`, `resend_id` es null y el texto se escribe en el log. Con `EMAIL_PROVIDER=resend`, `correo.estado` es `enviado` y `resend_id` trae el id. El remitente es `RESEND_FROM_EMAIL`. El texto trata de tú y lista las líneas. Mock: [factura.json](../docs/mocks/factura.json).
 
-`GET /api/v1/facturas` lista sin el cuerpo del correo. `GET /api/v1/facturas/{id}` es el objeto de arriba.
+`GET /api/v1/facturas` lista sin el cuerpo del correo. `GET /api/v1/facturas/{factura_id}` es el objeto de arriba.
 
 ## Demo
 
@@ -1187,7 +1206,9 @@ Crea `soporte` o `admin`.
 
 `configuracion` tiene que traer las claves de precio. `201` la tarifa nueva. Los pares de celdas empiezan vacíos para esa versión.
 
-## WebSocket
+## WebSocket — `GET /api/v1/ws`
+
+El upgrade es exactamente `GET /api/v1/ws`. No hay socket en `/ws` ni en `/api/ws`.
 
 `GET /api/v1/ws?access_token=<jwt>` o `GET /api/v1/ws?token_rastreo=<token>`.
 
