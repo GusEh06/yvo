@@ -230,5 +230,5 @@ La interfaz va en español de Panamá, de tú. Sin etiquetas chiquitas en las es
 | Pruebas automatizadas y unitarias | [backend/tests/feature/](backend/tests/feature/permisos_test.go), pruebas de paquete en `backend/app`, vitest en `web/`, jest en `mobile/` y [tests/e2e/](tests/e2e/flujo-completo.mjs). Cómo correrlas arriba y en [docs/ci.md](docs/ci.md) | Listas y en CI |
 | Aplicación | `backend/`, `web/`, `mobile/` y la demo con `./scripts/demo.sh` | Funciona de punta a punta en mock. Falta Stripe (#20), facturas y Resend (#21), el admin de usuarios (#54) y Google Maps real (#59) |
 | Bitácora de IA | [specs/ai-log.md](specs/ai-log.md) | Con F0 y el paso a desarrollo local |
-| Presentación y video | — | Pendiente (#63) |
+| Presentación y video | Guion, notas y preguntas en [docs/presentacion/](docs/presentacion/README.md). Video de respaldo: (enlace pendiente) | Guion listo. Láminas y video pendientes (#63) |
 | Entrega en Teams | — | Pendiente (#27) |
