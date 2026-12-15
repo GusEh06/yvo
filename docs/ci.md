@@ -8,11 +8,11 @@ Un job mira los archivos del push o del PR. El paquete entra en la corrida si ca
 
 | Job | Se ejecuta si cambió | Qué hace cuando el paquete existe |
 | --- | --- | --- |
-| `backend` | `backend/**` | `go vet ./...`, golangci-lint v2.16.0, `go build ./...`, `go test ./...` |
-| `web` | `web/**` | `lint`, `typecheck`, `test` y `build` |
-| `mobile` | `mobile/**` | `lint`, `typecheck` y `test` |
+| `backend` | `backend/**`, `.github/workflows/**` o `.github/scripts/**` | `go vet ./...`, golangci-lint v2.16.0, `go build ./...`, `go test ./...` |
+| `web` | `web/**`, `.github/workflows/**` o `.github/scripts/**` | `lint`, `typecheck`, `test` y `build` |
+| `mobile` | `mobile/**`, `.github/workflows/**` o `.github/scripts/**` | `lint`, `typecheck` y `test` |
 
-Si la carpeta no cambió, ese job ni arranca. Cambiar solo `docs/` o el README no corre los paquetes.
+Si no cambió ni la carpeta del paquete ni esos archivos de CI, ese job ni arranca. Cambiar solo `docs/` o el README no corre los paquetes.
 
 ## Si el paquete todavía no existe
 
