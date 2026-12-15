@@ -87,10 +87,8 @@ export function LeafletCityMap({
   className,
 }: CityMapProps) {
   const { theme } = useTheme()
-  const tiles =
-    theme === 'dark'
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+  // CARTO ya pide una llave para sus teselas; OpenStreetMap sigue abierto con atribución.
+  const tiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
   const positions = (route ?? []).map((point) => [point.lat, point.lng] as [number, number])
   const casing = brandColor('route-casing')
   const line = brandColor('route')
@@ -114,8 +112,9 @@ export function LeafletCityMap({
         <TileLayer
           key={theme}
           url={tiles}
-          subdomains="abcd"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          className={theme === 'dark' ? 'yvo-tiles-dark' : undefined}
+          maxZoom={19}
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         {positions.length > 1 ? (
           <>

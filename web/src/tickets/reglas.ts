@@ -102,7 +102,11 @@ export function estadoTrasMensaje(entrada: {
   return entrada.estado
 }
 
-/** Escribe soporte o admin si el autor no es quien abrió el ticket. */
+/**
+ * Escribe soporte o admin si el autor no es quien abrió el ticket.
+ * TODO(#19): según specs/api.md también escriben en el ticket los demás participantes del envío
+ * (negocio, sucursal, repartidor). Cuando el API mande el rol del autor, hay que usarlo aquí.
+ */
 export function esDeSoporte(ticket: Pick<Ticket, 'abierto_por'>, mensaje: { autor: { id: string } }) {
   return mensaje.autor.id !== ticket.abierto_por.id
 }
@@ -121,6 +125,22 @@ export function ordenarBandeja(tickets: Ticket[]) {
     const tiempo = Date.parse(a.actualizado_en) - Date.parse(b.actualizado_en)
     return estaAbierto(a.estado) ? tiempo : -tiempo
   })
+}
+
+export const MENSAJE_YA_ESTABA_ABIERTA =
+  'Ya había una ayuda abierta de este envío. Te la mostramos: escribe ahí lo que quieras añadir.'
+
+/** Pedir ayuda devuelve el ticket que ya estaba abierto si el envío lo tenía; ahí no quedó el mensaje que se mandó. */
+export function yaEstabaAbierta(ticket: Pick<Ticket, 'mensajes'>, enviado: string) {
+  return !ticket.mensajes.some((mensaje) => mensaje.cuerpo === enviado)
+}
+
+export const MENSAJE_YA_HAY_ABIERTO =
+  'Ya tienes otra ayuda abierta de este envío. Te la mostramos: envía tu mensaje ahí y no hace falta reabrir la anterior.'
+
+/** Otro ticket abierto o en atención del mismo envío. Si existe, uno resuelto o cerrado no se reabre. */
+export function otroAbiertoDelEnvio(tickets: Ticket[], ticket: Pick<Ticket, 'id' | 'envio_id'>): Ticket | null {
+  return tickets.find((item) => item.envio_id === ticket.envio_id && item.id !== ticket.id && estaAbierto(item.estado)) ?? null
 }
 
 export function sinAtender(tickets: Pick<Ticket, 'estado'>[]) {

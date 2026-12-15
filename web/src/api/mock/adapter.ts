@@ -7,7 +7,6 @@ import {
   assignCourier,
   bootMock,
   createShipment,
-  createTicket,
   ensureMockClock,
   readBusinessSummary,
   readCouriers,
@@ -17,7 +16,6 @@ import {
   readRates,
   readShipmentByCode,
   readShipments,
-  readTickets,
   readTracking,
   watch,
 } from '@/api/mock/store'
@@ -80,19 +78,6 @@ export function createMockApi(): YvoApi {
     async getBusinessSummary() {
       await wait()
       return readBusinessSummary()
-    },
-    async listTickets() {
-      await wait()
-      return readTickets()
-    },
-    watchTickets(listener) {
-      const emit = () => listener(readTickets())
-      emit()
-      return watch(emit)
-    },
-    async createTicket(input) {
-      await wait(240)
-      return createTicket(input)
     },
     subscribeTracking(code, listener) {
       let shipment: ReturnType<typeof readTracking> | null = null

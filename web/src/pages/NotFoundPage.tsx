@@ -1,21 +1,17 @@
 import { Link } from 'react-router-dom'
 
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function NotFoundPage() {
   usePageTitle('No está')
   return (
-    <div className="mx-auto max-w-3xl px-5 py-20">
-      <p className="section-kicker">
-        <span className="section-kicker-rule" aria-hidden="true" />
-        404
-      </p>
-      <h1 className="display mt-6 text-6xl">Esa página no está.</h1>
-      <p className="mt-6 text-xl">
-        <Link to="/" className="underline underline-offset-4">
-          Vuelve al inicio
+    <div className="mx-auto max-w-3xl px-5 py-16 md:py-24">
+      <EstadoVacio nivel="h1" avatar="idle" titulo="Esa página no está." texto="Puede que el enlace esté mal escrito o que ya no exista.">
+        <Link to="/" className="text-lg font-medium text-primary underline underline-offset-4">
+          Volver al inicio
         </Link>
-      </p>
+      </EstadoVacio>
     </div>
   )
 }

@@ -2,11 +2,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { loadApi } from '@/api'
 import type { YvoApi } from '@/api/types'
+import { YvoAvatar } from '@/brand/avatar/YvoAvatar'
+import { useTheme } from '@/components/theme/ThemeProvider'
 
 const ApiContext = createContext<YvoApi | null>(null)
 
 export function ApiProvider({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<YvoApi | null>(null)
+  const [fallo, setFallo] = useState(false)
+  const { theme } = useTheme()
 
   useEffect(() => {
     let live = true
@@ -15,7 +19,7 @@ export function ApiProvider({ children }: { children: ReactNode }) {
         if (live) setClient(next)
       })
       .catch(() => {
-        if (live) setClient(null)
+        if (live) setFallo(true)
       })
     return () => {
       live = false
@@ -23,7 +27,12 @@ export function ApiProvider({ children }: { children: ReactNode }) {
   }, [])
 
   if (!client) {
-    return <p className="px-5 py-16 text-xl">Un momento.</p>
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-5 text-center" role={fallo ? 'alert' : 'status'}>
+        <YvoAvatar state={fallo ? 'idle' : 'searching'} theme={theme} size={96} />
+        <p className="text-xl">{fallo ? 'No pudimos abrir Yvo. Recarga la página y prueba otra vez.' : 'Un momento.'}</p>
+      </div>
+    )
   }
 
   return <ApiContext.Provider value={client}>{children}</ApiContext.Provider>

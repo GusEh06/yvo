@@ -4,6 +4,10 @@ import type { Ticket } from '@/contrato/tipos'
 import {
   cuando,
   esDeSoporte,
+  MENSAJE_YA_ESTABA_ABIERTA,
+  yaEstabaAbierta,
+  MENSAJE_YA_HAY_ABIERTO,
+  otroAbiertoDelEnvio,
   estadoTrasMensaje,
   etiquetaEstado,
   ordenarBandeja,
@@ -120,6 +124,32 @@ describe('bandeja', () => {
     expect(ticketDelEnvio(lista, 'env_1')?.id).toBe('reciente')
     expect(ticketDelEnvio([...lista, ticket({ id: 'activo', estado: 'en_atencion' })], 'env_1')?.id).toBe('activo')
     expect(ticketDelEnvio(lista, 'env_9')).toBeNull()
+  })
+})
+
+describe('pedir ayuda cuando ya había una abierta', () => {
+  it('detecta que el ticket devuelto es el de antes porque no trae el mensaje enviado', () => {
+    const mensaje = (cuerpo: string) => ({ id: cuerpo, autor: { id: 'ana', nombre: 'Ana' }, cuerpo, creado_en: '2026-12-15T14:00:00.000Z' })
+    const previo = ticket({ id: 'a', estado: 'abierto', mensajes: [mensaje('No se mueve.')] })
+    expect(yaEstabaAbierta(previo, 'Otra cosa.')).toBe(true)
+    expect(yaEstabaAbierta(previo, 'No se mueve.')).toBe(false)
+    expect(MENSAJE_YA_ESTABA_ABIERTA).toMatch(/Ya había una ayuda abierta/)
+  })
+})
+
+describe('reabrir', () => {
+  it('un resuelto o cerrado no se reabre si el mismo envío tiene otro abierto o en atención', () => {
+    const resuelto = ticket({ id: 'viejo', estado: 'resuelto' })
+    const lista = [resuelto, ticket({ id: 'nuevo', estado: 'en_atencion' }), ticket({ id: 'ajeno', estado: 'abierto', envio_id: 'env_2' })]
+    expect(otroAbiertoDelEnvio(lista, resuelto)?.id).toBe('nuevo')
+    expect(otroAbiertoDelEnvio([resuelto, ticket({ id: 'c', estado: 'cerrado' })], resuelto)).toBeNull()
+    expect(otroAbiertoDelEnvio([resuelto, ticket({ id: 'ajeno', estado: 'abierto', envio_id: 'env_2' })], resuelto)).toBeNull()
+    expect(otroAbiertoDelEnvio([ticket({ id: 'solo', estado: 'abierto' })], { id: 'solo', envio_id: 'env_1' })).toBeNull()
+  })
+
+  it('el mensaje le dice qué hacer, de tú', () => {
+    expect(MENSAJE_YA_HAY_ABIERTO).toMatch(/Ya tienes otra ayuda abierta/)
+    expect(MENSAJE_YA_HAY_ABIERTO).toMatch(/envía tu mensaje ahí/)
   })
 })
 

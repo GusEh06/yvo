@@ -1,67 +1,44 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import type { Rate } from '@/api/types'
-import { useApi } from '@/components/api/ApiProvider'
-import { Button } from '@/components/ui/button'
 import { CityMap } from '@/components/map/CityMap'
+import { Button } from '@/components/ui/button'
 import { cityPreview } from '@/content/cityPreview'
-import { RATES } from '@/domain/rates'
+import { ANILLOS, MULTIPLICADOR } from '@/contrato/cotizar'
+import type { Tamano } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
 
-const steps = [
-  {
-    number: '01',
-    title: 'Dices de dónde a dónde.',
-    text: 'Marcas la salida y la entrega en el mapa de la ciudad.',
-  },
-  {
-    number: '02',
-    title: 'El precio queda fijo.',
-    text: 'Es el mismo en toda la ciudad. No depende de los kilómetros.',
-  },
-  {
-    number: '03',
-    title: 'Lo ves moverse.',
-    text: 'El repartidor aparece en el mapa hasta que llega.',
-  },
+const TAMANOS: { clave: Tamano; nombre: string }[] = [
+  { clave: 'sobre', nombre: 'Sobre' },
+  { clave: 'pequeno', nombre: 'Pequeño' },
+  { clave: 'mediano', nombre: 'Mediano' },
+  { clave: 'grande', nombre: 'Grande' },
 ]
+
+const PASOS = [
+  { titulo: 'Dices de dónde a dónde.', texto: 'Marcas la salida y la entrega en el mapa de la ciudad.' },
+  { titulo: 'Ves el precio antes de confirmar.', texto: 'Sale de la distancia y del tamaño. Si aceptas, ese es el precio.' },
+  { titulo: 'Lo ves moverse.', texto: 'El repartidor aparece en el mapa hasta que llega.' },
+]
+
+function tramo(indice: number) {
+  const hasta = ANILLOS[indice].hastaKm
+  if (indice === 0) return 'Hasta ' + hasta + ' km'
+  return 'De ' + ANILLOS[indice - 1].hastaKm + ' a ' + hasta + ' km'
+}
 
 export function HomePage() {
   usePageTitle('Yvo')
-  const api = useApi()
-  const [rates, setRates] = useState<Rate[]>(RATES)
-  const [fallback, setFallback] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    api
-      .getRates()
-      .then((next) => {
-        if (live) setRates(next)
-      })
-      .catch(() => {
-        if (live) setFallback(true)
-      })
-    return () => {
-      live = false
-    }
-  }, [api])
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-16 pt-12 md:pt-20">
       <div className="grid items-end gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.8fr)]">
         <div>
-          <p className="section-kicker">
-            <span className="section-kicker-rule" aria-hidden="true" />
-            Ciudad de Panamá
-          </p>
-          <h1 className="display mt-6 max-w-4xl text-[clamp(3.1rem,8vw,6.1rem)]">
-            Lo llevamos por la ciudad. El precio no se mueve.
+          <h1 className="display max-w-4xl text-[clamp(2.8rem,8vw,6.1rem)]">
+            Lo llevamos por la ciudad. El precio lo ves antes de confirmar.
           </h1>
           <p className="mt-6 max-w-xl text-xl leading-relaxed">
-            De Casco Antiguo a Costa del Este la tarifa sale del anillo, el desvío y el tamaño. Tú la ves antes de confirmar.
+            De Casco Antiguo a Costa del Este, el precio sale de la distancia y del tamaño. No cambia después de que aceptas.
           </p>
           <Button asChild className="mt-8">
             <Link to="/enviar">Crear un envío</Link>
@@ -70,23 +47,24 @@ export function HomePage() {
 
         <section className="rounded-2xl border border-border bg-card px-6 py-7 sm:px-8" aria-labelledby="tarifa-titulo">
           <h2 id="tarifa-titulo" className="display text-4xl">
-            La tarifa
+            Lo que cuesta
           </h2>
-          <p className="amount mt-4 text-5xl">{formatMoney(rates[0]?.amount ?? 0)}</p>
-          <p className="mt-3">La misma dentro de la ciudad. El tamaño no la cambia.</p>
-          {fallback ? (
-            <p className="mt-3 text-danger" role="alert">
-              No pudimos consultar la tarifa. Mostramos la de respaldo.
-            </p>
-          ) : null}
-          <ul className="mt-4">
-            {rates.map((rate) => (
-              <li key={rate.size} className="border-t border-border py-4">
-                <p className="text-xl font-medium">{rate.name}</p>
-                <p className="mt-1">{rate.detail}</p>
-              </li>
+          <p className="amount mt-4 text-5xl">{formatMoney(ANILLOS[0].monto)}</p>
+          <p className="mt-2">Un sobre dentro de los primeros 3 km. Así sube con la distancia:</p>
+          <dl className="mt-4">
+            {ANILLOS.map((anillo, indice) => (
+              <div key={anillo.hastaKm} className="flex items-baseline justify-between gap-4 border-t border-border py-3">
+                <dt>{tramo(indice)}</dt>
+                <dd className="amount text-xl">{formatMoney(anillo.monto)}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
+          <p className="mt-4">
+            El tamaño multiplica el precio: {TAMANOS.map((tamano) => tamano.nombre.toLowerCase() + ' ×' + MULTIPLICADOR[tamano.clave].toFixed(2)).join(', ')}.
+          </p>
+          <p className="mt-3">
+            Si la ruta da muchas vueltas, sumamos {formatMoney(0.35)} por cada kilómetro de más. El seguro es opcional: 1.5 % del valor, entre {formatMoney(0.5)} y {formatMoney(15)}.
+          </p>
         </section>
       </div>
 
@@ -98,24 +76,20 @@ export function HomePage() {
           ariaLabel="Mapa de muestra de Obarrio a Costa del Este"
           markers={cityPreview.markers}
           route={cityPreview.route}
-          className="h-[28rem] md:h-[34rem]"
+          className="h-[22rem] md:h-[34rem]"
         />
         <p className="mt-4 text-xl">{cityPreview.caption}</p>
       </section>
 
-      <section className="mt-20" aria-labelledby="como-va">
-        <h2 id="como-va" className="section-kicker">
-          <span className="section-kicker-rule" aria-hidden="true" />
-          Cómo va
+      <section className="mt-20 border-t-[3px] border-orange pt-10" aria-labelledby="como-va">
+        <h2 id="como-va" className="display text-4xl md:text-5xl">
+          Así va un envío.
         </h2>
         <ol className="mt-8">
-          {steps.map((step) => (
-            <li key={step.number} className="grid gap-3 border-t border-border py-7 md:grid-cols-[7rem_1fr] md:gap-8">
-              <p className="display text-5xl">{step.number}</p>
-              <div className="max-w-xl">
-                <h3 className="text-2xl font-medium">{step.title}</h3>
-                <p className="mt-2">{step.text}</p>
-              </div>
+          {PASOS.map((paso) => (
+            <li key={paso.titulo} className="border-t border-border py-6">
+              <h3 className="text-2xl font-medium">{paso.titulo}</h3>
+              <p className="mt-2 max-w-xl text-xl">{paso.texto}</p>
             </li>
           ))}
         </ol>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import { Conversacion } from '@/components/tickets/Conversacion'
 import { Button } from '@/components/ui/button'
 import type { CambiarTicket, EstadoTicket, Ticket } from '@/contrato/tipos'
@@ -50,7 +52,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
         return (delEnvio ?? siguiente[0])?.id ?? null
       })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos abrir los tickets.')
+      setError(textoDeError(reason, 'No pudimos abrir los tickets.'))
     } finally {
       setCargando(false)
     }
@@ -72,7 +74,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
         if (vivo) setDetalle(siguiente)
       })
       .catch((reason: unknown) => {
-        if (vivo) setError(reason instanceof Error ? reason.message : 'No pudimos abrir ese ticket.')
+        if (vivo) setError(textoDeError(reason, 'No pudimos abrir ese ticket.'))
       })
     return () => {
       vivo = false
@@ -107,7 +109,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
       reemplazar(await api.cambiarTicket(ticket.id, cambio))
       setAviso(listo)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos guardar el cambio.')
+      setError(textoDeError(reason, 'No pudimos guardar el cambio.'))
     } finally {
       setPendiente(false)
     }
@@ -150,9 +152,9 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
         ) : null}
 
         {cargando ? (
-          <p className="mt-8 text-xl">Un momento.</p>
+          <EstadoVacio className="mt-8" compacto avatar="searching" titulo="Buscando los tickets." anunciar />
         ) : lista.length === 0 ? (
-          <p className="mt-8 text-xl">No hay tickets con ese filtro.</p>
+          <EstadoVacio className="mt-10" avatar="idle" titulo="No hay tickets con ese filtro." texto="Cuando alguien pida ayuda con un envío, aparece aquí." />
         ) : (
           <ul className="mt-8 divide-y divide-border border-t border-border">
             {lista.map((item) => {
@@ -269,7 +271,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
           </div>
         </section>
       ) : !cargando && lista.length > 0 ? (
-        <p className="text-xl">Elige un ticket para leerlo.</p>
+        <EstadoVacio compacto avatar="idle" titulo="Elige un ticket para leerlo." />
       ) : null}
     </div>
   )

@@ -12,10 +12,9 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-pressed={theme === 'dark'}
       className="rounded-md px-1 text-lg font-medium underline-offset-4 hover:underline"
     >
-      {toDark ? 'Oscuro' : 'Claro'}
+      {toDark ? 'Modo oscuro' : 'Modo claro'}
     </button>
   )
 }

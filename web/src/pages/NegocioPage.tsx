@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import type { Envio, EstadoEnvio, Negocio, ResumenMensual } from '@/contrato/tipos'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
@@ -41,7 +43,7 @@ export function NegocioPage() {
         setError(null)
       })
       .catch((reason: unknown) => {
-        if (live) setError(reason instanceof Error ? reason.message : 'No pudimos abrir tu local.')
+        if (live) setError(textoDeError(reason, 'No pudimos abrir tu local.'))
       })
     return () => {
       live = false
@@ -56,7 +58,7 @@ export function NegocioPage() {
         if (live) setEnvios(lista)
       })
       .catch((reason: unknown) => {
-        if (live) setError(reason instanceof Error ? reason.message : 'No pudimos ver tus envíos.')
+        if (live) setError(textoDeError(reason, 'No pudimos ver tus envíos.'))
       })
     return () => {
       live = false
@@ -69,13 +71,9 @@ export function NegocioPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
-      <p className="section-kicker">
-        <span className="section-kicker-rule" aria-hidden="true" />
-        {sucursal ? `Sucursal de ${sucursal.nombre}` : 'Tu local'}
-      </p>
       <h1 className="display mt-5 max-w-3xl text-5xl md:text-6xl">{negocio?.nombre_comercial ?? 'Tu local'}</h1>
       <p className="mt-4 max-w-xl text-xl">
-        Una sola sucursal. Lo que confirmas se factura al mes
+        {sucursal ? 'Sucursal de ' + sucursal.nombre + '. ' : ''}Lo que confirmas se factura al mes
         {negocio?.modo_facturacion === 'mensual' ? `, a ${negocio.correo_facturacion}` : ''}.
       </p>
 
@@ -147,7 +145,7 @@ export function NegocioPage() {
         </form>
 
         {envios.length === 0 ? (
-          <p className="mt-8 text-xl">No hay envíos con ese filtro.</p>
+          <EstadoVacio className="mt-10" avatar="idle" titulo="No hay envíos con ese filtro." texto="Cambia el estado o las fechas y vuelve a mirar." />
         ) : (
           <ul className="mt-8 border-t border-border">
             {envios.map((envio) => (

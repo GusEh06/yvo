@@ -112,17 +112,6 @@ export type Shipment = {
   createdAt: string
 }
 
-export type TicketStatus = 'abierto' | 'respondido'
-
-export type Ticket = {
-  id: string
-  subject: string
-  message: string
-  status: TicketStatus
-  createdAt: string
-  reply: string | null
-}
-
 export type BusinessSummary = {
   customer: Customer
   monthLabel: string
@@ -179,9 +168,6 @@ export type YvoApi = {
   watchCouriers(listener: (items: Courier[]) => void): () => void
   assignCourier(shipmentId: string, courierId: string): Promise<Shipment>
   getBusinessSummary(): Promise<BusinessSummary>
-  listTickets(): Promise<Ticket[]>
-  watchTickets(listener: (items: Ticket[]) => void): () => void
-  createTicket(input: { subject: string; message: string }): Promise<Ticket>
   subscribeTracking(code: string, listener: (event: TrackingEvent) => void): () => void
   cotizar(pedido: PedirCotizacion): Promise<Cotizacion>
   crearEnvio(pedido: CrearEnvio): Promise<Envio>

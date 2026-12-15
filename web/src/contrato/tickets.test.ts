@@ -163,6 +163,50 @@ describe('tickets del mock', () => {
     expect(obtenerTicket(ANA, nuevo.id).id).toBe(nuevo.id)
   })
 
+  it('no reabre un ticket resuelto si el envío ya tiene otro abierto', () => {
+    installStorage()
+    const resuelto = obtenerTicket(ANA, 'tk_demo_pago')
+    const nuevo = pedirAyuda(ANA, resuelto.envio_id, { categoria: 'pago', mensaje: 'Otro cobro raro.' })
+    expect(() => escribirEnTicket(ANA, resuelto.id, 'Quiero reabrir este.')).toThrow(/CONFLICTO.*otra ayuda abierta/)
+    expect(obtenerTicket(ANA, resuelto.id).estado).toBe('resuelto')
+    expect(obtenerTicket(ANA, resuelto.id).mensajes).toHaveLength(2)
+    // Cuando el otro se cierra, ya se puede reabrir este.
+    cambiarTicket(CARLA, nuevo.id, { estado: 'resuelto' })
+    cambiarTicket(CARLA, nuevo.id, { estado: 'cerrado' })
+    expect(escribirEnTicket(ANA, resuelto.id, 'Ahora sí, reábrelo.').estado).toBe('abierto')
+  })
+
+  it('tampoco reabre uno cerrado, y soporte puede escribir en uno resuelto sin reabrirlo', () => {
+    installStorage()
+    const resuelto = obtenerTicket(ANA, 'tk_demo_pago')
+    cambiarTicket(CARLA, resuelto.id, { estado: 'cerrado' })
+    pedirAyuda(ANA, resuelto.envio_id, { categoria: 'otro', mensaje: 'Una duda distinta.' })
+    expect(() => escribirEnTicket(ANA, resuelto.id, 'Reábrelo.')).toThrow('CONFLICTO')
+    const ticket = obtenerTicket(ANA, 'tk_demo_espera')
+    expect(escribirEnTicket(CARLA, ticket.id, 'Sigo con esto.').estado).toBe('en_atencion')
+  })
+
+  it('si el envío ya tiene un ticket abierto, pedir ayuda devuelve ese con éxito y no crea otro', () => {
+    installStorage()
+    const total = listarTickets(CARLA).length
+    const existente = pedirAyuda(ANA, 'env_demo_jose', { categoria: 'dano', mensaje: 'Otra cosa distinta que contar.' })
+    expect(existente.id).toBe('tk_demo_donde')
+    expect(existente.categoria).toBe('donde_esta')
+    expect(existente.mensajes.map((item) => item.cuerpo)).toEqual(['Lleva un rato sin moverse en el mapa.'])
+    expect(listarTickets(CARLA)).toHaveLength(total)
+  })
+
+  it('quien no participa en el envío recibe NO_ENCONTRADO, haya o no un ticket abierto, y no se crea nada', () => {
+    installStorage()
+    const total = listarTickets(CARLA).length
+    // env_demo_jose tiene un ticket abierto; env_YVO-3N1A no tiene ninguno.
+    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow(/NO_ENCONTRADO.*Ese envío no está/)
+    expect(() => pedirAyuda(OTRA, 'env_YVO-3N1A', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).toThrow('NO_ENCONTRADO')
+    expect(() => pedirAyuda(OTRA, 'env_demo_jose', { categoria: 'otro', mensaje: 'Yo también tengo un problema.' })).not.toThrow(/CONFLICTO/)
+    expect(listarTickets(CARLA)).toHaveLength(total)
+    expect(listarTickets(OTRA)).toHaveLength(0)
+  })
+
   it('el actor del mock sale del rol de la mesa: sin rol es Ana', () => {
     installStorage()
     expect(actorDeMock().nombre).toBe('Ana')
