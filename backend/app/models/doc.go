@@ -1,6 +1,3 @@
-// Package models will hold the ORM models for users, businesses, branches,
-// couriers, quotes, shipments, timeline events and tracking tokens.
-//
-// F0 does not create those tables. The only migration wired today is the
-// framework jobs table used by the queue.
+// Package models holds ORM models. Tariff versions, cell pairs and quotes
+// are persisted for issue #8. Users and shipments stay with later issues.
 package models

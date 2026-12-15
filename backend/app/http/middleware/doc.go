@@ -1,3 +1,3 @@
-// Package middleware will hold the JWT authentication middleware and the
-// role gate used by protected routes (issue #7). Nothing is registered in F0.
+// Package middleware checks the access token on tariff routes.
+// Issue #7 still owns registration, refresh and the users table.
 package middleware
