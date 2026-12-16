@@ -395,9 +395,21 @@ Mock literal del que va en camino: [envio-en-camino.json](../docs/mocks/envio-en
     "lat": 8.9748,
     "lng": -79.5382,
     "rumbo": 200.0,
+    "heading": 200.0,
     "velocidad_kmh": 28.0,
     "precision_m": 8.0,
+    "distancia_restante_m": 2350,
+    "eta_segundos": 395,
     "registrado_en": "2026-12-15T14:24:00-05:00"
+  },
+  "ruta": {
+    "polyline": [
+      { "lat": 8.9824, "lng": -79.5196 },
+      { "lat": 8.9748, "lng": -79.5382 },
+      { "lat": 8.9521, "lng": -79.5347 }
+    ],
+    "duracion_s": 1020,
+    "distancia_m": 6076
   },
   "confirmado_en": "2026-12-15T14:05:00-05:00",
   "creado_en": "2026-12-15T14:02:00-05:00",
@@ -405,7 +417,19 @@ Mock literal del que va en camino: [envio-en-camino.json](../docs/mocks/envio-en
 }
 ```
 
-`origen` y `destino` son Direccion. El GET nunca incluye el PIN. `repartidor` es `null` antes de aceptar. `token_rastreo` y `enlace` son `null` antes de confirmar. `monto_total` es `null` en `borrador`.
+`origen` y `destino` son Direccion. El GET nunca incluye el PIN.
+
+`ruta` es opcional y puede ser `null`. Solo viene en `GET /api/v1/envios/{envio_id}`, en cada oferta de `GET /api/v1/repartidor/ofertas` y en `GET /api/v1/repartidor/envio-activo`. En los listados y en un `borrador` sin cotización es `null`.
+- `ruta.polyline` es un arreglo de `{lat, lng}` en grados decimales, ordenado de origen a destino. No va codificado ni en GeoJSON. Es la polilínea de la ruta de calle que guardó la cotización (con `MAPS_PROVIDER=google`, la de Routes API), con la puerta de origen al principio y la de destino al final.
+- `ruta.duracion_s` es la duración de esa ruta en segundos, sin tráfico. Con `mock` se estima a 25 km/h. Es `null` si no se conoce.
+- `ruta.distancia_m` es el largo de la polilínea en metros.
+- Solo con `MAPS_PROVIDER=mock` y fuera de los pares de la demo la polilínea puede ser una recta de dos puntos.
+
+En una ubicación (`ubicacion_actual`, el `POST /ubicacion` y `envio.ubicacion`), todos estos campos son opcionales y pueden ser `null`:
+- `heading` va de 0 a 360 grados y es el mismo valor que `rumbo`. Si el cliente no lo manda, lo calcula el servidor con el punto anterior, o con el tramo de la polilínea si no hay punto anterior.
+- `distancia_restante_m` son los metros que faltan por la polilínea desde el punto proyectado sobre ella.
+- `eta_segundos` es `ruta.duracion_s` por la fracción de distancia que falta.
+- Sin ruta, `distancia_restante_m` y `eta_segundos` son `null`. `repartidor` es `null` antes de aceptar. `token_rastreo` y `enlace` son `null` antes de confirmar. `monto_total` es `null` en `borrador`.
 
 ## Auth
 
@@ -865,7 +889,7 @@ Cuerpo vacío. `200` Envio `en_camino`. También ocurre solo con la primera ubic
 {
   "lat": 8.9748,
   "lng": -79.5382,
-  "rumbo": 200,
+  "heading": 200,
   "velocidad_kmh": 28,
   "precision_m": 8,
   "registrado_en": "2026-12-15T14:24:00-05:00"
@@ -878,7 +902,7 @@ Cuerpo vacío. `200` Envio `en_camino`. También ocurre solo con la primera ubic
 { "datos": { "guardada": true, "ubicacion": {} } }
 ```
 
-`lat` y `lng` son obligatorios. `registrado_en` es opcional y por defecto es la hora del servidor. Es la hora que el cliente dice que tomó el punto: solo etiqueta el punto. Si viene más de 30 segundos en el futuro, `422` `VALIDACION` con el campo `registrado_en`.
+`lat` y `lng` son obligatorios. `heading` (o su alias anterior `rumbo`) es opcional y va de 0 a 360; fuera de rango, `422` `VALIDACION` con ese campo. Si falta, el servidor lo calcula. La `ubicacion` de la respuesta trae `heading`, `distancia_restante_m` y `eta_segundos`, como Envio. `registrado_en` es opcional y por defecto es la hora del servidor. Es la hora que el cliente dice que tomó el punto: solo etiqueta el punto. Si viene más de 30 segundos en el futuro, `422` `VALIDACION` con el campo `registrado_en`.
 
 Si el punto anterior se guardó hace menos de 4 segundos, `guardada` es false y `motivo` es `demasiado_pronto`. El intervalo se mide con la hora del servidor, contra la hora en que llegó el último punto guardado. `registrado_en` no lo cambia. No se emite evento.
 
@@ -974,9 +998,14 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
       "lat": 8.9748,
       "lng": -79.5382,
       "rumbo": 200.0,
+      "heading": 200.0,
       "velocidad_kmh": 28.0,
+      "distancia_restante_m": 2350,
+      "eta_segundos": 395,
       "registrado_en": "2026-12-15T14:24:00-05:00"
     },
+    "distancia_restante_m": 2350,
+    "eta_segundos": 395,
     "ruta": [],
     "linea_de_tiempo": [],
     "actualizado_en": "2026-12-15T14:24:00-05:00"
@@ -984,7 +1013,7 @@ Sin JWT. `200`. Mock: [rastreo-publico.json](../docs/mocks/rastreo-publico.json)
 }
 ```
 
-`ruta` es la polilínea completa. `linea_de_tiempo` solo trae eventos con `publico: true`. No viene monto, contenido, PIN, teléfonos ni el id interno del repartidor.
+`ruta` es la polilínea completa: el mismo arreglo de `{lat, lng}` que `Envio.ruta.polyline`, ordenado de origen a destino. Aquí se queda como arreglo para no romper a los clientes que ya lo leen (la app móvil y la web). `distancia_restante_m` y `eta_segundos` repiten los de `ubicacion_actual`, y son `null` sin ubicación o sin ruta. `linea_de_tiempo` solo trae eventos con `publico: true`. No viene monto, contenido, PIN, teléfonos ni el id interno del repartidor.
 
 `404` si el token no existe. Antes de confirmar el token todavía no existe.
 
@@ -1184,6 +1213,7 @@ Con `EMAIL_PROVIDER=log` (el defecto) no se llama a Resend: `correo.estado` es `
   "envio_id": "f6000001-0000-4000-8000-000000000001",
   "auto_aceptar": true,
   "intervalo_ms": 2000,
+  "velocidad_kmh": 35,
   "hasta": "en_camino"
 }
 ```
@@ -1203,6 +1233,8 @@ Con `EMAIL_PROVIDER=log` (el defecto) no se llama a Resend: `correo.estado` es `
 ```
 
 El envío tiene que estar `confirmado` o `asignado` al repartidor simulado. El servidor acepta, sube la foto de ejemplo y publica `envio.ubicacion` hasta el final de la polilínea. No llama a entrega.
+
+El simulador recorre la polilínea de ese envío (`Envio.ruta.polyline`), no una ruta fija. La interpola en pasos de `velocidad_kmh` × max(`intervalo_ms`, 2000 ms), así que avanza por las calles sin saltar tramos. Cada punto lleva `heading` hacia el siguiente y `velocidad_kmh`. Si el envío no tiene polilínea, usa la ruta publicada de la demo. `puntos` es la cantidad de puntos interpolados. `velocidad_kmh` es opcional, va de 5 a 120 y por defecto es 35; fuera de ese rango, `422` `VALIDACION` con el campo.
 
 Todos los campos salvo `envio_id` son opcionales. Por defecto `auto_aceptar` es true, `intervalo_ms` 2000 y `hasta` `en_camino`. `intervalo_ms` va de 100 a 60000. Fuera de ese rango, un `envio_id` que no es uuid o un `hasta` distinto de `recogido` o `en_camino`: `422` `VALIDACION` con el campo. Un envío que no existe: `404` `NO_ENCONTRADO`.
 
@@ -1373,7 +1405,7 @@ Los mensajes que no son JSON, no son texto o traen una acción que no existe se 
 | `pong` | el socket | `{ "ahora": "2026-12-15T14:24:00-05:00" }` |
 | `envio.estado` | `envio`, `rastreo`, `negocio`, `sucursal`, `soporte` | Envio. En `rastreo`, el recorte público |
 | `envio.timeline` | igual | un evento de la línea de tiempo. En `rastreo`, solo si `publico` |
-| `envio.ubicacion` | `envio`, `rastreo`, `repartidor` | el punto guardado |
+| `envio.ubicacion` | `envio`, `rastreo`, `repartidor` | el punto guardado, con `heading`, `distancia_restante_m` y `eta_segundos` (pueden ser `null`) |
 | `envio.asignacion` | `envio`, `negocio`, `sucursal`, `soporte`, `repartidor` | `{ "envio_id", "modo", "estado", "repartidor_id" }` |
 | `repartidor.oferta` | `repartidor.{id}` | Envio de la oferta y `expira_en` |
 | `repartidor.oferta_retirada` | `repartidor.{id}` | `{ "envio_id", "motivo": "expirada" }` |

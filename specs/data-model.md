@@ -158,6 +158,7 @@ La base de distancia, sin tamaño ni seguro. Una fila por par y versión.
 | km_exceso | numeric(8,3) | no | |
 | monto_recargo | numeric(12,4) | no | |
 | ruta | jsonb | no | arreglo de `{lat, lng}` |
+| duracion_s | integer | sí | Duración de la ruta en segundos, sin tráfico (Routes API `duration`; en `mock`, a 25 km/h). `null` en filas viejas: se estima con `km_ruta` |
 | calculado_en | timestamptz | no | |
 
 Único `(tarifa_id, h3_origen, h3_destino)`. No se inserta fila si el par está fuera de cobertura.
@@ -272,6 +273,8 @@ La línea de tiempo. Cada cambio de estado escribe una fila. Los puntos GPS no. 
 | rumbo | numeric(5,1) | sí | grados |
 | velocidad_kmh | numeric(5,1) | sí | |
 | precision_m | numeric(6,1) | sí | |
+| distancia_restante_m | integer | sí | Metros que faltan por la polilínea del envío, proyectando el punto sobre ella. `null` sin ruta |
+| eta_segundos | integer | sí | `pares_celda.duracion_s` por la fracción de distancia que falta. `null` sin ruta |
 | registrado_en | timestamptz | no | La hora que dice el cliente. Solo etiqueta el punto |
 | recibido_en | timestamptz | no | La hora del servidor en que llegó. Con ella se mide el mínimo de 4 segundos |
 
