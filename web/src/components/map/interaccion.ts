@@ -1,4 +1,5 @@
 import type { MapPoint } from '@/api/types'
+import { anguloAvatar, rotacionCorta } from '@/components/map/direccion'
 
 /** Un toque en el mapa solo elige punto si el mapa es interactivo y alguien escucha. */
 export function elegirPunto(interactive: boolean, onPick: ((point: MapPoint) => void) | undefined, point: MapPoint | null | undefined) {
@@ -17,12 +18,9 @@ export function opcionesInteraccion(interactive: boolean) {
 }
 
 /**
- * El giro de la gota para un rumbo. La punta del avatar mira al noreste (45°), así que se resta eso.
- * Toma siempre el camino corto desde el giro anterior, para que no dé la vuelta entera al pasar por el norte.
+ * El giro de la gota para un rumbo: resta el offset de la punta (OFFSET_PUNTA_SVG) y gira por el camino corto
+ * desde el giro anterior, para que no dé la vuelta entera al pasar por el norte.
  */
 export function siguienteGiro(anterior: number | null, rumbo: number) {
-  const objetivo = rumbo - 45
-  if (anterior === null) return objetivo
-  const delta = ((((objetivo - anterior) % 360) + 540) % 360) - 180
-  return anterior + delta
+  return rotacionCorta(anterior, anguloAvatar(rumbo))
 }
