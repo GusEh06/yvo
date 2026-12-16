@@ -1,19 +1,26 @@
 import { cliente } from '@/datos';
 import type { Envio } from '@/datos';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { Punto } from './geometria';
-import { puntosDe, rutaDelEnvio } from './ruta';
+import { polilineaDe, puntosDe, rutaDelEnvio } from './ruta';
+
+type EnvioConRuta = Pick<Envio, 'id' | 'token_rastreo'> & { ruta?: Envio['ruta'] };
 
 /**
- * La línea de la ruta de un envío. En la demo sale de docs/mocks; con el API real
- * viene de GET /rastreo/{token}.ruta, que el backend arma con Routes (MAPS_PROVIDER=google).
+ * La línea de la ruta de un envío: `ruta.polyline` del Envio (#109) si viene; en la demo, docs/mocks;
+ * si no, GET /rastreo/{token}.ruta, que el backend arma con Routes (MAPS_PROVIDER=google).
  */
-export function useRuta(envio: Pick<Envio, 'id' | 'token_rastreo'> | null | undefined): Punto[] | null {
+export function useRuta(envio: EnvioConRuta | null | undefined): Punto[] | null {
   const id = envio?.id;
   const token = envio?.token_rastreo ?? null;
-  const local = id ? puntosDe(id) : null;
+  const contrato = envio?.ruta;
+  const propia = useMemo(() => {
+    const puntos = polilineaDe(contrato);
+    return puntos.length > 1 ? puntos : null;
+  }, [contrato]);
+  const local = propia ?? (id ? puntosDe(id) : null);
   const [remota, setRemota] = useState<{ token: string; ruta: Punto[] | null } | null>(null);
 
   useEffect(() => {

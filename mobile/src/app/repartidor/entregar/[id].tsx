@@ -117,6 +117,7 @@ export default function Entregar() {
             marcador={envio.ubicacion_actual ? { lat: envio.ubicacion_actual.lat, lng: envio.ubicacion_actual.lng, rumbo: envio.ubicacion_actual.rumbo } : undefined}
             origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
             destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
+            seguir={false}
             interactivo={false}
           />
         </View>

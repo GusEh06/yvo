@@ -1,6 +1,7 @@
 import { Boton } from '@/componentes/Boton';
 import { EstadoCargando, EstadoError, EstadoVacio } from '@/componentes/Estados';
 import { Mapa } from '@/componentes/Mapa';
+import { estadoAvatar, etaDe, fraseEta, rumboDe } from '@/mapa/avatar';
 import { Volver } from '@/componentes/Volver';
 import { cliente, useSeguimiento } from '@/datos';
 import { compartirWhatsApp } from '@/lib/whatsapp';
@@ -61,6 +62,7 @@ export default function EnCamino() {
   const posicion = datos?.posicion;
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
   const centro = posicion ?? { lat: envio.origen.lat, lng: envio.origen.lng };
+  const eta = fraseEta({ eta: etaDe(posicion), estado: envio.estado, para: 'repartidor' });
   const falta = ruta && posicion ? formatoDistancia(metrosDesde(ruta, indice)) : 'Compartiendo tu ubicación';
 
   return (
@@ -69,8 +71,8 @@ export default function EnCamino() {
         centro={centro}
         zoom={posicion ? 15 : 13}
         ruta={ruta ?? undefined}
-        recorrido={ruta && posicion ? ruta.slice(0, indice + 1) : undefined}
-        marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : undefined}
+        marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: rumboDe(posicion) } : undefined}
+        estado={estadoAvatar(envio.estado, envio.fase_mapa, etaDe(posicion))}
         origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
         destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
       />
@@ -81,6 +83,7 @@ export default function EnCamino() {
         <Text style={tipo.seccion}>Vas para {envio.destino.barrio}</Text>
         <Text style={tipo.cuerpo}>{envio.destino.direccion}</Text>
         <Text style={tipo.secundario}>{envio.destinatario_nombre} te espera</Text>
+        {eta ? <Text style={tipo.cuerpo}>{eta}</Text> : null}
         <Text style={estilos.ubicacion}>
           {simulando ? 'Recorriendo la ruta de demostración' : gps === 'denegado' ? 'No tengo el GPS de este teléfono' : falta}
         </Text>

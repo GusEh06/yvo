@@ -1,5 +1,6 @@
 import { EstadoCargando, EstadoError } from '@/componentes/Estados';
 import { Mapa } from '@/componentes/Mapa';
+import { estadoAvatar, etaDe, fraseEta, rumboDe } from '@/mapa/avatar';
 import { Marca } from '@/componentes/Marca';
 import { useSeguimiento, usarMocks } from '@/datos';
 import { Boton } from '@/componentes/Boton';
@@ -39,6 +40,7 @@ export default function Seguimiento() {
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
   const centro = posicion ?? { lat: envio.destino.lat, lng: envio.destino.lng };
   const nombre = repartidor?.nombre.split(' ')[0];
+  const eta = fraseEta({ eta: etaDe(posicion), estado: envio.estado, nombre });
   const frase =
     envio.estado === 'en_camino' && nombre
       ? `${nombre} va hacia ${envio.destino.barrio}`
@@ -52,8 +54,8 @@ export default function Seguimiento() {
         centro={centro}
         zoom={posicion ? 15 : 12}
         ruta={ruta ?? undefined}
-        recorrido={ruta && posicion ? ruta.slice(0, indice + 1) : undefined}
-        marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : undefined}
+        marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: rumboDe(posicion) } : undefined}
+        estado={estadoAvatar(envio.estado, envio.fase_mapa, etaDe(posicion))}
         origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
         destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
       />
@@ -72,6 +74,7 @@ export default function Seguimiento() {
         <Text style={tipo.secundario}>
           {envio.contenido} · {fraseEstado(envio.estado)}
         </Text>
+        {eta ? <Text style={estilos.falta}>{eta}</Text> : null}
         {ruta && posicion ? <Text style={estilos.falta}>{formatoDistancia(metrosDesde(ruta, indice))}</Text> : null}
         {repartidor ? (
           <Text style={tipo.secundario}>
