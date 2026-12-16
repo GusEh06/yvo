@@ -240,7 +240,8 @@ export function GoogleCityMap({
     }
     capaRef.current?.poner(rutaRef.current, punto)
   }, [])
-  const movimiento = useMovimiento(courier?.position, courier?.heading, aplicar)
+  // La punta mira hacia la ruta por delante; el heading del marco es el respaldo (#119).
+  const movimiento = useMovimiento(courier?.position, courier?.heading, aplicar, undefined, route)
 
   // Al montar el repartidor, se pone donde ya va.
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import type { MapPoint } from '@/api/types'
+import { rumboEnRuta } from '@/components/map/direccion'
 import { siguienteGiro } from '@/components/map/interaccion'
 import { haversineMeters } from '@/domain/geo'
 
@@ -14,20 +15,35 @@ export function prefiereMenosMovimiento() {
 /**
  * Lleva al repartidor de la posición anterior a la nueva cuadro a cuadro, sin saltos.
  * `aplicar` se llama en cada cuadro con el punto y el giro; con menos movimiento, solo una vez.
+ * El giro sale de la ruta (hacia un punto unos metros por delante); el `heading` del marco solo cuenta si no hay ruta.
  */
-export function useMovimiento(destino: MapPoint | null | undefined, rumbo: number | null | undefined, aplicar: (punto: MapPoint | null, giro: number) => void, duracion = 1100) {
+export function useMovimiento(
+  destino: MapPoint | null | undefined,
+  rumbo: number | null | undefined,
+  aplicar: (punto: MapPoint | null, giro: number) => void,
+  duracion = 1100,
+  ruta?: MapPoint[],
+) {
   const actual = useRef<MapPoint | null>(null)
   const giro = useRef<number | null>(null)
   const aplicarRef = useRef(aplicar)
   const lat = destino?.lat
   const lng = destino?.lng
+  const rutaRef = useRef(ruta)
+  const rutaKey = ruta?.map((punto) => punto.lat.toFixed(5) + ',' + punto.lng.toFixed(5)).join(';') ?? ''
+
+  useEffect(() => {
+    rutaRef.current = ruta
+  }, [ruta])
 
   useEffect(() => {
     aplicarRef.current = aplicar
   }, [aplicar])
 
   useEffect(() => {
-    if (typeof rumbo === 'number' && Number.isFinite(rumbo)) giro.current = siguienteGiro(giro.current, rumbo)
+    const enRuta = lat === undefined || lng === undefined ? null : rumboEnRuta(rutaRef.current, { lat, lng })
+    const hacia = enRuta ?? rumbo
+    if (typeof hacia === 'number' && Number.isFinite(hacia)) giro.current = siguienteGiro(giro.current, hacia)
     const angulo = giro.current ?? 0
     if (lat === undefined || lng === undefined) {
       actual.current = null
@@ -52,7 +68,7 @@ export function useMovimiento(destino: MapPoint | null | undefined, rumbo: numbe
     }
     cuadro = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(cuadro)
-  }, [duracion, lat, lng, rumbo])
+  }, [duracion, lat, lng, rumbo, rutaKey])
 
   return actual
 }
