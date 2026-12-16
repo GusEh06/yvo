@@ -8,6 +8,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 ## [Unreleased]
 
 ### Changed
+- Mapa móvil con la marca: estilo y Map ID, ruta recorrida sólida y pendiente punteada, origen y casa, avatar D animado (en camino, llegando, entregado), cámara que sigue y ETA. Refs #59.
 
 - Web: mapa de marca para el seguimiento (#59). La demo en Docker ya pasa `VITE_GOOGLE_MAPS_API_KEY` y `VITE_GOOGLE_MAPS_MAP_ID` como build args (`web/.env` no entra a la imagen y por eso salía OpenStreetMap); `scripts/demo.ps1` las lee de `web/.env.local` o `web/.env` sin imprimirlas. La ruta es la polilínea de Routes (`ruta` o `ruta.polyline`), nunca una recta: lo recorrido va sólido en magenta y lo que falta punteado, con el origen naranja y la casita del destino. El repartidor es el avatar de Yvo animado (parpadeo, rebote, anillo), gira con `heading`, se mueve con interpolación, la cámara lo sigue y pasa a jade al entregar; respeta `prefers-reduced-motion`. El ETA sale de `eta_segundos` y no se muestra si no viene. Estilo de mapa en `docs/maps/estilo-marca.json` (y la variante oscura) para asociar al Map ID; mientras tanto, un tinte lo aproxima.
 - Móvil: Google Maps real en el flujo del repartidor (aceptar, ruta, entrega con PIN) y en el seguimiento, con `react-native-maps` (`PROVIDER_GOOGLE`), la clave por plataforma y el Map ID desde `app.config`. La ruta sale de `GET /rastreo/{token}` (Routes con `MAPS_PROVIDER=google`) y va en magenta `#E8317F`, con el tramo recorrido más tenue (DESIGN §7). Sin clave, en Expo Go o con mocks sigue el mapa de respaldo. Refs #59.

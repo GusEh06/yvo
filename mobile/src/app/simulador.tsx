@@ -3,7 +3,6 @@ import { Mapa } from '@/componentes/Mapa';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
 import { useEnvios, useSeguimiento, usarMocks } from '@/datos';
-import { indiceCercano } from '@/mapa/geometria';
 import { RUTA_DEMO_ID, rutaDemo } from '@/mapa/ruta';
 import { useSimulador } from '@/mapa/usarSimulador';
 import { colores, espacio, tipo } from '@/tema/tokens';
@@ -27,7 +26,6 @@ export default function Simulador() {
   const { indice, total, terminado, fallo } = useSimulador({ envioId, activo: activo && puedeSimular, rapido });
   const posicion = datos?.posicion;
   const centro = posicion ?? rutaDemo.puntos[0];
-  const recorrido = posicion ? rutaDemo.puntos.slice(0, indiceCercano(rutaDemo.puntos, posicion) + 1) : undefined;
 
   return (
     <Pantalla scroll>
@@ -42,7 +40,6 @@ export default function Simulador() {
             centro={centro}
             zoom={posicion ? 14 : 12}
             ruta={rutaDemo.puntos}
-            recorrido={recorrido}
             marcador={posicion ? { lat: posicion.lat, lng: posicion.lng, rumbo: posicion.rumbo } : { ...rutaDemo.puntos[0], rumbo: 0 }}
             origen={rutaDemo.puntos[0]}
             destino={rutaDemo.puntos[rutaDemo.puntos.length - 1]}

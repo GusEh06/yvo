@@ -1,88 +1,102 @@
-import { RECORRIDO_COLOR, RUTA_COLOR, RUTA_GROSOR } from '@/mapa/estilo';
-import { colores } from '@/tema/tokens';
+import { AvatarRepartidor } from '@/componentes/AvatarRepartidor';
+import { estadoAvatar, type EstadoAvatar } from '@/mapa/avatar';
+import { COLOR_CASA, COLOR_ORIGEN, COLOR_TIERRA, encuadre, PATRON_PUNTEADO, RUTA_COLOR, RUTA_GROSOR } from '@/mapa/estilo';
 import { proyectar, type Punto } from '@/mapa/geometria';
+import { useGiro, useMenosMovimiento, useMovimiento } from '@/mapa/movimiento';
+import { partirRutaEn } from '@/mapa/ruta';
+import { colores } from '@/tema/tokens';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 
 export type PropsMapa = {
   centro: Punto;
   zoom?: number;
   ruta?: Punto[];
-  recorrido?: Punto[];
   marcador?: Punto & { rumbo?: number };
   origen?: Punto;
   destino?: Punto;
+  interactivo?: boolean;
+  estado?: EstadoAvatar;
+  seguir?: boolean;
 };
 
-export function Mapa({ centro, zoom = 15, ruta, recorrido, marcador, origen, destino }: PropsMapa) {
-  const [caja, setCaja] = useState({ ancho: 0, alto: 0 });
-  const listo = caja.ancho > 0 && caja.alto > 0;
-  const mundo = proyectar(centro.lat, centro.lng, zoom);
-  const origenPixel = listo
-    ? {
-        x: mundo.x - caja.ancho / 2,
-        y: mundo.y - caja.alto / 2,
-      }
-    : { x: 0, y: 0 };
+const AVATAR = 52;
 
-  const tiles = listo ? teselas(zoom, origenPixel, caja.ancho, caja.alto) : [];
+/** Mapa de respaldo (web, sin Google): teselas abiertas con un velo rubor, la ruta y el avatar. */
+export function Mapa({ centro, zoom = 15, ruta, marcador, origen, destino, estado, seguir = true }: PropsMapa) {
+  const [caja, setCaja] = useState({ ancho: 0, alto: 0 });
+  const menos = useMenosMovimiento();
+  const movido = useMovimiento(marcador ?? null, menos);
+  const giro = useGiro(marcador?.rumbo);
+  const listo = caja.ancho > 0 && caja.alto > 0;
+  const partes = useMemo(() => (ruta && ruta.length > 1 ? partirRutaEn(ruta, movido) : null), [ruta, movido]);
+
+  // La cámara sigue al repartidor; sin él, o sin seguir, encuadra la ruta al tamaño real del mapa.
+  let vista = { centro, zoom };
+  if (movido && seguir) vista = { centro: movido, zoom };
+  else if (ruta && ruta.length > 1 && listo) vista = encuadre(ruta, caja.ancho, caja.alto);
+
+  const mundo = proyectar(vista.centro.lat, vista.centro.lng, vista.zoom);
+  const esquina = listo ? { x: mundo.x - caja.ancho / 2, y: mundo.y - caja.alto / 2 } : { x: 0, y: 0 };
+  const tiles = listo ? teselas(vista.zoom, esquina, caja.ancho, caja.alto) : [];
 
   function pixel(punto: Punto) {
-    const proyectado = proyectar(punto.lat, punto.lng, zoom);
-    return {
-      x: proyectado.x - origenPixel.x,
-      y: proyectado.y - origenPixel.y,
-    };
+    const p = proyectar(punto.lat, punto.lng, vista.zoom);
+    return { x: p.x - esquina.x, y: p.y - esquina.y };
   }
+  const linea = (puntos: Punto[]) =>
+    puntos
+      .map(pixel)
+      .map((p) => `${p.x},${p.y}`)
+      .join(' ');
 
   return (
-    <View
-      style={estilos.lienzo}
-      onLayout={(evento) => {
-        const { width, height } = evento.nativeEvent.layout;
-        setCaja({ ancho: width, alto: height });
-      }}
-    >
+    <View style={estilos.lienzo} onLayout={(evento) => setCaja({ ancho: evento.nativeEvent.layout.width, alto: evento.nativeEvent.layout.height })}>
       {tiles.map((tile) => (
         <Image
           key={`${tile.x}-${tile.y}`}
-          source={{ uri: `https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png` }}
+          source={{ uri: `https://tile.openstreetmap.org/${vista.zoom}/${tile.x}/${tile.y}.png` }}
           style={{ position: 'absolute', left: tile.left, top: tile.top, width: 256, height: 256 }}
         />
       ))}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.velo]} />
       {listo ? (
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-          {ruta && ruta.length > 1 ? (
-            <Polyline points={ruta.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={RUTA_COLOR} strokeWidth={RUTA_GROSOR} strokeLinecap="round" fill="none" />
+        <Svg width={caja.ancho} height={caja.alto} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {partes && partes.pendiente.length > 1 ? (
+            <Polyline points={linea(partes.pendiente)} stroke={RUTA_COLOR} strokeWidth={RUTA_GROSOR} strokeDasharray={PATRON_PUNTEADO.join(' ')} strokeLinecap="round" fill="none" />
           ) : null}
-          {recorrido && recorrido.length > 1 ? (
-            <Polyline points={recorrido.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={RECORRIDO_COLOR} strokeWidth={RUTA_GROSOR} strokeLinecap="round" fill="none" />
+          {partes && partes.recorrido.length > 1 ? (
+            <Polyline points={linea(partes.recorrido)} stroke={RUTA_COLOR} strokeWidth={RUTA_GROSOR} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ) : null}
+          {origen ? <Circle cx={pixel(origen).x} cy={pixel(origen).y} r={8} fill={COLOR_ORIGEN} stroke={COLOR_TIERRA} strokeWidth={3} /> : null}
+          {destino ? (
+            <Path
+              d={casa(pixel(destino))}
+              fill={COLOR_CASA}
+              stroke={COLOR_TIERRA}
+              strokeWidth={3}
+              strokeLinejoin="round"
+            />
           ) : null}
         </Svg>
       ) : null}
-      {origen && listo ? <MarcaMapa punto={pixel(origen)} color={colores.berenjena} /> : null}
-      {destino && listo ? <MarcaMapa punto={pixel(destino)} color={colores.magenta} /> : null}
-      {marcador && listo ? (
-        <View
-          style={[
-            estilos.vehiculo,
-            {
-              left: pixel(marcador).x - 11,
-              top: pixel(marcador).y - 11,
-              transform: [{ rotate: `${marcador.rumbo ?? 0}deg` }],
-            },
-          ]}
-        />
+      {movido && listo ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: pixel(movido).x - (AVATAR * 1.6) / 2, top: pixel(movido).y - (AVATAR * 1.6) / 2 }}>
+          <AvatarRepartidor estado={estado ?? estadoAvatar('en_camino')} giro={giro} tamano={AVATAR} quieto={menos} />
+        </View>
       ) : null}
       <Text style={estilos.credito}>© OpenStreetMap</Text>
     </View>
   );
 }
 
-function MarcaMapa({ punto, color }: { punto: { x: number; y: number }; color: string }) {
-  return <View style={[estilos.parada, { left: punto.x - 7, top: punto.y - 7, backgroundColor: color }]} />;
+/** La casita del destino (30 px), con la base en el punto. */
+function casa(p: { x: number; y: number }) {
+  const x = p.x - 15;
+  const y = p.y - 27;
+  return `M${x + 3} ${y + 15} L${x + 15} ${y + 3} L${x + 27} ${y + 15} V${y + 27} H${x + 3}Z`;
 }
 
 function teselas(zoom: number, origen: { x: number; y: number }, ancho: number, alto: number) {
@@ -103,34 +117,8 @@ function teselas(zoom: number, origen: { x: number; y: number }, ancho: number, 
 }
 
 const estilos = StyleSheet.create({
-  lienzo: {
-    flex: 1,
-    backgroundColor: '#E7E2E4',
-    overflow: 'hidden',
-  },
-  vehiculo: {
-    position: 'absolute',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colores.magenta,
-    borderWidth: 3,
-    borderColor: colores.blanco,
-  },
-  parada: {
-    position: 'absolute',
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colores.blanco,
-  },
-  credito: {
-    position: 'absolute',
-    left: 10,
-    bottom: 8,
-    color: colores.tintaSuave,
-    fontSize: 11,
-    lineHeight: 14,
-  },
+  lienzo: { flex: 1, backgroundColor: COLOR_TIERRA, overflow: 'hidden' },
+  // Velo rubor sobre las teselas abiertas, para acercarlas a la base del estilo de marca.
+  velo: { backgroundColor: 'rgba(251, 230, 238, 0.45)' },
+  credito: { position: 'absolute', left: 10, bottom: 8, color: colores.tintaSuave, fontSize: 11, lineHeight: 14 },
 });

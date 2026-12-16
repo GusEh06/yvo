@@ -40,6 +40,10 @@ export type Ubicacion = {
   rumbo: number;
   velocidad_kmh: number;
   precision_m: number;
+  /** #109: igual que rumbo, de 0 a 360. */
+  heading?: number | null;
+  distancia_restante_m?: number | null;
+  eta_segundos?: number | null;
   registrado_en: string;
 };
 
@@ -73,6 +77,8 @@ export type Envio = {
   foto_entrega_url: string | null;
   enlace: string | null;
   ubicacion_actual: Ubicacion | null;
+  /** #109: solo en el detalle, las ofertas y el envío activo. */
+  ruta?: RutaEnvio | null;
   confirmado_en: string | null;
   creado_en: string;
   actualizado_en: string;
@@ -115,6 +121,8 @@ export type RastreoPublico = {
   repartidor: { nombre: string; vehiculo: string } | null;
   ubicacion_actual: Ubicacion | null;
   ruta: { lat: number; lng: number }[];
+  distancia_restante_m?: number | null;
+  eta_segundos?: number | null;
   linea_de_tiempo: unknown[];
   actualizado_en: string;
 };
@@ -201,3 +209,10 @@ export class ErrorYvo extends Error {
     this.codigo = codigo;
   }
 }
+
+/** #109: la ruta de calle del envío, de origen a destino. */
+export type RutaEnvio = {
+  polyline: { lat: number; lng: number }[];
+  duracion_s: number | null;
+  distancia_m: number | null;
+};
