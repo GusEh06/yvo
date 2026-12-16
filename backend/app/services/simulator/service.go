@@ -368,17 +368,23 @@ func (s *Service) Reanudar(ctx context.Context) (int, error) {
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
+	// A session whose walk cannot be loaded is marked detenido and released;
+	// the rest still run.
+	arrancadas := 0
 	for _, c := range pendientes {
 		ruta, err := s.recorridoDe(ctx, c.envioID, int(c.intervalo.Milliseconds()), c.velocidad)
 		if err != nil {
+			registrar("simulador " + c.envioID + ": no se pudo reanudar: " + err.Error())
+			_ = s.cerrar(ctx, c, EstadoDetenido)
 			s.soltar(c)
-			return 0, err
+			continue
 		}
 		c.ruta = ruta
 		c.indice = min(c.indice, len(c.ruta))
 		go s.correr(c)
+		arrancadas++
 	}
-	return len(pendientes), nil
+	return arrancadas, nil
 }
 
 // ahora is the clock of the shipments service.

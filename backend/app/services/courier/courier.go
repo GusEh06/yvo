@@ -64,8 +64,9 @@ type UbicacionInput struct {
 	Lat   *float64 `json:"lat"`
 	Lng   *float64 `json:"lng"`
 	Rumbo *float64 `json:"rumbo"`
-	// Heading is the bearing under the name the map uses. Rumbo wins if both
-	// come. Without either the server computes it.
+	// Heading is the bearing under the name the map uses (specs/api.md); rumbo
+	// is its older alias. Heading wins if both come. Without either the server
+	// computes it.
 	Heading      *float64 `json:"heading"`
 	VelocidadKmh *float64 `json:"velocidad_kmh"`
 	PrecisionM   *float64 `json:"precision_m"`
@@ -271,9 +272,9 @@ func (s *Service) ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			res = ResultadoUbicacion{Guardada: false, Motivo: MotivoDemasiadoPronto}
 			return nil, nil
 		}
-		rumbo := in.Rumbo
+		rumbo := in.Heading
 		if rumbo == nil {
-			rumbo = in.Heading
+			rumbo = in.Rumbo
 		}
 		u := shipments.Ubicacion{
 			Lat: redondear(*in.Lat, 6), Lng: redondear(*in.Lng, 6),

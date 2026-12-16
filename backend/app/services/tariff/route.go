@@ -56,6 +56,15 @@ func (m MockProvider) Route(_ context.Context, straightKm string, origin, destin
 	}, nil
 }
 
+// CallesReales is a route provider that follows the streets (not the mock's
+// straight line). A wrapping provider implements it to pass the answer on.
+type CallesReales interface {
+	CallesReales() bool
+}
+
+// CallesReales implements CallesReales: Routes API follows the streets.
+func (GoogleProvider) CallesReales() bool { return true }
+
 // GoogleProvider calls Routes API computeRoutes. It sends no traffic fields, so
 // the distance is the one of the plain road route.
 //

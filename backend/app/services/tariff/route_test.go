@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+// Google is a street provider by value and by pointer; the mock is not.
+func TestCallesReales(t *testing.T) {
+	for _, p := range []RouteProvider{GoogleProvider{}, &GoogleProvider{}} {
+		real, ok := p.(CallesReales)
+		if !ok || !real.CallesReales() {
+			t.Fatalf("%T no sigue calles", p)
+		}
+	}
+	if _, ok := RouteProvider(MockProvider{}).(CallesReales); ok {
+		t.Fatal("el mock no sigue calles")
+	}
+}
+
 func TestGoogleRouteIgnoresTraffic(t *testing.T) {
 	var body string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

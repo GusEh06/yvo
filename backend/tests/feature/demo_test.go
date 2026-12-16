@@ -456,6 +456,42 @@ func (s *DemoSuite) TestCancelarElEnvioDetieneLaSesion() {
 // ---------------------------------------------------------------------------
 // Restart
 
+// A session whose walk cannot be loaded does not block the others on a
+// restart: it is marked detenido and released, and the rest resume.
+func (s *DemoSuite) TestReanudarSigueSiUnaSesionFalla() {
+	malo := s.confirmado()
+	bueno, _ := s.ts.cs.enCamino()
+	origen := s.sh().scalar(`SELECT origen::text FROM envios WHERE id = $1`, malo)
+	// The stored origin of the bad one no longer parses: its route cannot load.
+	s.sh().exec(`UPDATE envios SET origen = '"roto"'::jsonb WHERE id = $1`, malo)
+	defer s.sh().exec(`UPDATE envios SET origen = $2::jsonb WHERE id = $1`, malo, origen)
+	// The bad one comes first, as it did when the loop gave up on the rest.
+	for i, id := range []string{malo, bueno} {
+		s.sh().exec(`
+			INSERT INTO sesiones_simulador (id, envio_id, repartidor_id, estado, indice_actual, intervalo_ms, hasta, velocidad_kmh, iniciado_en, actualizado_en)
+			VALUES (gen_random_uuid(), $1, $2, 'corriendo', 0, 100, 'en_camino', $3, now() - make_interval(secs => $4), now())`,
+			id, envJose, velocidadTest, 10-i)
+	}
+	envios := shipments.New()
+	svc := simulator.NewService(envios, assignment.NewService(envios), courier.NewService(envios, courier.Disco{}), nil)
+	defer svc.Cerrar()
+	ctx := context.Background()
+
+	n, err := svc.Reanudar(ctx)
+	s.Require().NoError(err)
+	s.Equal(1, n, "solo arranca la que se puede reanudar")
+	s.Equal("detenido", s.estadoSesion(malo))
+	s.esperarSesion(bueno, "completado", 45*time.Second)
+	s.NotEqual("0", s.puntos(bueno))
+
+	// The bad one was released: once fixed, it can be taken up again.
+	s.sh().exec(`UPDATE envios SET origen = $2::jsonb WHERE id = $1`, malo, origen)
+	s.sh().exec(`UPDATE sesiones_simulador SET estado = 'corriendo' WHERE envio_id = $1`, malo)
+	n, err = svc.Reanudar(ctx)
+	s.Require().NoError(err)
+	s.Equal(1, n, "la sesión fallida no quedó reservada")
+}
+
 // A session survives a restart: the server goes away (rows stay corriendo)
 // and the next one picks the walk up where it was.
 func (s *DemoSuite) TestReanudaTrasUnReinicio() {

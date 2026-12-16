@@ -121,4 +121,15 @@ func (s *TrackingSuite) TestHeadingDeEntrada() {
 	ub := envDatos(pub)["ubicacion_actual"].(map[string]any)
 	s.InDelta(123.4, ub["heading"], 1e-9)
 	s.InDelta(123.4, ub["rumbo"], 1e-9)
+
+	// With both, heading (the contract name) wins over its alias rumbo.
+	s.cs.envejecerUbicaciones(id, 10*time.Second)
+	status, body = s.cs.sh.call(http.MethodPost, "/api/v1/envios/"+id+"/ubicacion", s.cs.sh.tok(envJose), map[string]any{
+		"lat": 8.9749, "lng": -79.5383, "heading": 50.0, "rumbo": 10.0, "registrado_en": time.Now().Add(-30 * time.Second).Format(time.RFC3339),
+	})
+	s.Require().Equal(http.StatusOK, status, body)
+	_, pub = s.rastreo(s.token(id))
+	ub = envDatos(pub)["ubicacion_actual"].(map[string]any)
+	s.InDelta(50.0, ub["heading"], 1e-9)
+	s.InDelta(50.0, ub["rumbo"], 1e-9)
 }

@@ -3,6 +3,7 @@ package tariff
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -88,6 +89,9 @@ type Service struct {
 	now      func() time.Time
 	vigencia time.Duration
 	newID    func() string
+	// intentados are the straight pairs already re-measured by this process:
+	// a pair Google cannot improve is not asked again on every quote.
+	intentados sync.Map
 }
 
 // NewService builds a quote service. now and newID fall back to time and UUID.
@@ -289,12 +293,12 @@ func (s *Service) measure(ctx context.Context, oCell, dCell, km string, origin, 
 // refrescarRecta re-measures a pair cached as a straight two-point line (mock)
 // once a real maps provider is configured, so the map follows the streets.
 // Only the polyline and the duration change: the price of the pair stays.
-// Any failure keeps the cached pair.
+// Any failure keeps the cached pair, and each pair is tried once per process.
 func (s *Service) refrescarRecta(ctx context.Context, pair CellPair, oCell, dCell, km string, origin, destination Direccion) CellPair {
 	if len(pair.Ruta) > 2 {
 		return pair
 	}
-	if _, real := s.routes.(GoogleProvider); !real {
+	if real, ok := s.routes.(CallesReales); !ok || !real.CallesReales() {
 		return pair
 	}
 	updater, ok := s.store.(RutaActualizable)
@@ -302,6 +306,9 @@ func (s *Service) refrescarRecta(ctx context.Context, pair CellPair, oCell, dCel
 		return pair
 	}
 	if _, demo := demoRoute(oCell, dCell); demo {
+		return pair
+	}
+	if _, ya := s.intentados.LoadOrStore(pair.ID, true); ya {
 		return pair
 	}
 	path, err := s.routes.Route(ctx, km, origin.point(), destination.point())
