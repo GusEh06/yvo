@@ -14,7 +14,7 @@
   --route: var(--yvo-magenta-500);
   --route-casing: var(--background);
   /* El mapa, con los colores de branding/ui/tracking.html. */
-  --map-land: #fbe6ee;
+  --map-land: #faf7f8;
   --map-done: #e8317f;
   --map-rest: #f183b2;
   --map-house: #2a1230;
@@ -185,11 +185,11 @@
 
 /*
  * Mientras el estilo de marca (docs/maps/estilo-marca.json) no esté asociado al Map ID, este tinte acerca el mapa de Google
- * al blush del mockup: tierra rosada, calles claras y agua verde suave. La ruta y los marcadores no van en el canvas y no se tiñen.
+ * a la base casi neutra del estilo: apenas un toque cálido. La ruta y los marcadores no van en el canvas y no se tiñen.
  */
 .yvo-gmap-tinte .gm-style canvas,
 .yvo-gmap-tinte .gm-style img[src*='/vt'] {
-  filter: sepia(0.35) hue-rotate(300deg) saturate(1.1) brightness(1.04);
+  filter: sepia(0.06) hue-rotate(300deg) brightness(1.01);
 }
 
 .dark .yvo-gmap-tinte .gm-style canvas,
@@ -198,7 +198,7 @@
 }
 
 .yvo-tiles-light {
-  filter: grayscale(0.7) sepia(0.25) hue-rotate(300deg) saturate(1.3) brightness(1.06);
+  filter: grayscale(0.4) sepia(0.06) hue-rotate(300deg) brightness(1.03);
 }
 
 /* Las teselas de OpenStreetMap son claras: en modo oscuro se invierten para que la ciudad no brille. */

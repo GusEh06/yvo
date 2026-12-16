@@ -26,7 +26,7 @@
   --yvo-red-100:     #FDE8E6;
 
   /* — Semánticos (modo claro) — */
-  --background: #FFF4F7;
+  --background: #FFFCFD;      /* casi blanco: el blush queda para acentos */
   --foreground: #2A1230;
   --card: #FFFFFF;
   --card-foreground: #2A1230;
@@ -34,14 +34,14 @@
   --popover-foreground: #2A1230;
   --primary: #CC2C73;
   --primary-foreground: #FFFFFF;
-  --secondary: #FDEAF2;
+  --secondary: var(--yvo-blush);
   --secondary-foreground: #AF2867;
-  --muted: #FDEAF2;
+  --muted: var(--yvo-blush);  /* hover y fondos puntuales */
   --muted-foreground: #756176;
   --accent: #FFEBD8;
   --accent-foreground: #2A1230;
   --destructive: #B3261E;
-  --border: #FBD1E1;
+  --border: #F5E6EC;          /* magenta con alfa baja sobre blanco */
   --input: #B07A95;  /* borde de campo: 3.5:1 sobre blanco (WCAG 1.4.11) */
   --ring: #E8317F;
   --success: #14B8A6;

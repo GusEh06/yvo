@@ -3,7 +3,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#fbe6ee"
+        "color": "#faf7f8"
       }
     ]
   },
@@ -27,7 +27,7 @@
     "elementType": "labels.text.stroke",
     "stylers": [
       {
-        "color": "#fbe6ee"
+        "color": "#faf7f8"
       },
       {
         "weight": 3
@@ -57,7 +57,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#f6d7e3"
+        "color": "#f3eef0"
       }
     ]
   },
@@ -66,7 +66,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#fbe6ee"
+        "color": "#faf7f8"
       }
     ]
   },
