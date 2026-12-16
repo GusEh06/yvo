@@ -17,5 +17,6 @@ func Migrations() []schema.Migration {
 		&migrations.M20261215190000CreateSesionesSimulador{},
 		&migrations.M20261215210000CreateTicketTables{},
 		&migrations.M20261216010000AddRutaReal{},
+		&migrations.M20261216150000AddRutaHq{},
 	}
 }

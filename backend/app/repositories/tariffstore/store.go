@@ -169,13 +169,13 @@ func (s Store) SavePair(ctx context.Context, pair tariff.CellPair) (tariff.CellP
 		INSERT INTO pares_celda (
 			id, tarifa_id, h3_origen, h3_destino,
 			centro_origen_lat, centro_origen_lng, centro_destino_lat, centro_destino_lng,
-			km_recta, monto_anillo, km_ruta, km_umbral, km_exceso, monto_recargo, ruta, calculado_en, duracion_s
+			km_recta, monto_anillo, km_ruta, km_umbral, km_exceso, monto_recargo, ruta, calculado_en, duracion_s, ruta_hq
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $17
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $17, $18
 		)`,
 		pair.ID, pair.TarifaID, pair.H3Origen, pair.H3Destino,
 		coord(pair.CentroOrigen.Lat), coord(pair.CentroOrigen.Lng), coord(pair.CentroDestino.Lat), coord(pair.CentroDestino.Lng),
-		pair.KmRecta, pair.MontoAnillo, pair.KmRuta, pair.KmUmbral, pair.KmExceso, pair.MontoRecargo, string(ruta), pair.CalculadoEn, pair.DuracionS,
+		pair.KmRecta, pair.MontoAnillo, pair.KmRuta, pair.KmUmbral, pair.KmExceso, pair.MontoRecargo, string(ruta), pair.CalculadoEn, pair.DuracionS, pair.RutaHQ,
 	)
 	if isUnique(err) {
 		existing, ok, findErr := s.FindPair(ctx, pair.TarifaID, pair.H3Origen, pair.H3Destino)
@@ -299,7 +299,7 @@ func (s Store) SaveIdempotency(ctx context.Context, rec tariff.Idempotency) erro
 const pairSelect = `
 	SELECT id, tarifa_id, h3_origen, h3_destino,
 		centro_origen_lat, centro_origen_lng, centro_destino_lat, centro_destino_lng,
-		km_recta, monto_anillo, km_ruta, km_umbral, km_exceso, monto_recargo, ruta, calculado_en, duracion_s
+		km_recta, monto_anillo, km_ruta, km_umbral, km_exceso, monto_recargo, ruta, calculado_en, duracion_s, ruta_hq
 	FROM pares_celda`
 
 type scanner interface {
@@ -333,7 +333,8 @@ func scanVersion(row scanner) (tariff.Version, error) {
 	return item, nil
 }
 
-// ActualizarRutaPar replaces the cached polyline and duration of a pair.
+// ActualizarRutaPar replaces the cached polyline and duration of a pair with a
+// HIGH_QUALITY street route and marks it (ruta_hq).
 func (s Store) ActualizarRutaPar(ctx context.Context, id string, ruta []tariff.LatLng, duracionS *int) error {
 	db, err := s.db(ctx)
 	if err != nil {
@@ -343,7 +344,7 @@ func (s Store) ActualizarRutaPar(ctx context.Context, id string, ruta []tariff.L
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `UPDATE pares_celda SET ruta = $2::jsonb, duracion_s = $3 WHERE id = $1`, id, string(raw), duracionS)
+	_, err = db.ExecContext(ctx, `UPDATE pares_celda SET ruta = $2::jsonb, duracion_s = $3, ruta_hq = true WHERE id = $1`, id, string(raw), duracionS)
 	return err
 }
 
@@ -354,15 +355,17 @@ func scanPair(row scanner) (tariff.CellPair, error) {
 		kmRecta, anillo, kmRuta, umbral, exceso, recargo string
 		raw                                              []byte
 		duracion                                         sql.NullInt64
+		hq                                               bool
 	)
 	err := row.Scan(
 		&pair.ID, &pair.TarifaID, &pair.H3Origen, &pair.H3Destino,
 		&latO, &lngO, &latD, &lngD,
-		&kmRecta, &anillo, &kmRuta, &umbral, &exceso, &recargo, &raw, &pair.CalculadoEn, &duracion,
+		&kmRecta, &anillo, &kmRuta, &umbral, &exceso, &recargo, &raw, &pair.CalculadoEn, &duracion, &hq,
 	)
 	if err != nil {
 		return tariff.CellPair{}, err
 	}
+	pair.RutaHQ = hq
 	if duracion.Valid {
 		d := int(duracion.Int64)
 		pair.DuracionS = &d

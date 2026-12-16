@@ -19,6 +19,8 @@ type RoutePath struct {
 	Points []LatLng
 	// DuracionS is the route duration in seconds without traffic (0: unknown).
 	DuracionS int
+	// HQ is set by the service when Points is a HIGH_QUALITY street polyline.
+	HQ bool
 }
 
 // RouteProvider measures a route without using traffic.
@@ -95,6 +97,9 @@ func (g GoogleProvider) Route(ctx context.Context, _ string, origin, destination
 		"destination":      latLngBody(destination),
 		"travelMode":       "DRIVE",
 		"polylineEncoding": "GEO_JSON_LINESTRING",
+		// Without it Routes answers the OVERVIEW polyline (about a third of the
+		// points), which the map draws as a few straight segments across blocks.
+		"polylineQuality": "HIGH_QUALITY",
 	})
 	if err != nil {
 		return RoutePath{}, err

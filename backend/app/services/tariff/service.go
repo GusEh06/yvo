@@ -258,6 +258,7 @@ func (s *Service) pair(ctx context.Context, version Version, pricing Pricing, or
 	if err != nil {
 		return CellPair{}, false, err
 	}
+	hq := path.HQ
 	leg, err := pricing.DistanceLeg(km, path.Km)
 	if err != nil {
 		return CellPair{}, false, err
@@ -267,7 +268,7 @@ func (s *Service) pair(ctx context.Context, version Version, pricing Pricing, or
 		CentroOrigen: oCenter, CentroDestino: dCenter,
 		KmRecta: leg.KmRecta, MontoAnillo: leg.MontoAnillo, KmRuta: leg.KmRuta,
 		KmUmbral: leg.KmUmbral, KmExceso: leg.KmExceso, MontoRecargo: leg.MontoRecargo,
-		Ruta: path.Points, CalculadoEn: s.now(),
+		Ruta: path.Points, RutaHQ: hq, CalculadoEn: s.now(),
 	}
 	if path.DuracionS > 0 {
 		d := path.DuracionS
@@ -282,30 +283,40 @@ func (s *Service) pair(ctx context.Context, version Version, pricing Pricing, or
 
 func (s *Service) measure(ctx context.Context, oCell, dCell, km string, origin, destination Direccion) (RoutePath, error) {
 	if demo, ok := demoRoute(oCell, dCell); ok {
+		// The price of a demo pair is fixed (demo.km); with a real provider the
+		// map still follows the streets.
+		if s.calles() {
+			if path, err := s.routes.Route(ctx, km, origin.point(), destination.point()); err == nil && len(path.Points) > 2 {
+				return RoutePath{Km: demo.km, Points: path.Points, DuracionS: path.DuracionS, HQ: true}, nil
+			}
+		}
 		return RoutePath{Km: demo.km, Points: append([]LatLng(nil), demo.points...), DuracionS: duracionEstimada(demo.km)}, nil
 	}
 	if s.routes == nil {
 		return RoutePath{}, providerDown()
 	}
-	return s.routes.Route(ctx, km, origin.point(), destination.point())
+	path, err := s.routes.Route(ctx, km, origin.point(), destination.point())
+	path.HQ = err == nil && s.calles() && len(path.Points) > 2
+	return path, err
 }
 
-// refrescarRecta re-measures a pair cached as a straight two-point line (mock)
+// calles reports whether the provider follows the streets (Routes API).
+func (s *Service) calles() bool {
+	real, ok := s.routes.(CallesReales)
+	return ok && real.CallesReales()
+}
+
+// refrescarRecta re-measures a pair whose route is not a HIGH_QUALITY street
+// polyline (a straight line from mock, an overview, the hand-drawn demo route)
 // once a real maps provider is configured, so the map follows the streets.
 // Only the polyline and the duration change: the price of the pair stays.
 // Any failure keeps the cached pair, and each pair is tried once per process.
 func (s *Service) refrescarRecta(ctx context.Context, pair CellPair, oCell, dCell, km string, origin, destination Direccion) CellPair {
-	if len(pair.Ruta) > 2 {
-		return pair
-	}
-	if real, ok := s.routes.(CallesReales); !ok || !real.CallesReales() {
+	if pair.RutaHQ || !s.calles() {
 		return pair
 	}
 	updater, ok := s.store.(RutaActualizable)
 	if !ok {
-		return pair
-	}
-	if _, demo := demoRoute(oCell, dCell); demo {
 		return pair
 	}
 	if _, ya := s.intentados.LoadOrStore(pair.ID, true); ya {
