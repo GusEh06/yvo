@@ -82,7 +82,7 @@ func TestCentavos(t *testing.T) {
 }
 
 func TestClienteHTTPCrearYLeer(t *testing.T) {
-	clave := "clave-de-prueba-" + secretoDePrueba(t)
+	clave := PrefijoPrueba + secretoDePrueba(t)
 	var visto url.Values
 	var idem string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +157,7 @@ func TestClienteHTTPCrearYLeer(t *testing.T) {
 	if _, err := c.LeerIntent(context.Background(), "../v1/charges"); err == nil {
 		t.Fatal("un id inválido no llega a Stripe")
 	}
-	mala := ClienteHTTP{Clave: "otra", Endpoint: srv.URL}
+	mala := ClienteHTTP{Clave: PrefijoPrueba + "otra", Endpoint: srv.URL}
 	_, err = mala.LeerIntent(context.Background(), "pi_123")
 	if !errors.As(err, &se) || se.Status != http.StatusUnauthorized || strings.Contains(err.Error(), "otra") {
 		t.Fatalf("clave mala: %v", err)
@@ -169,6 +169,55 @@ func TestClienteHTTPCrearYLeer(t *testing.T) {
 	caido := ClienteHTTP{Clave: clave, Endpoint: "http://127.0.0.1:1"}
 	if _, err := caido.LeerIntent(context.Background(), "pi_123"); err == nil || strings.Contains(err.Error(), clave) {
 		t.Fatalf("Stripe caído: %v", err)
+	}
+}
+
+func TestValidarClaveSoloModoPrueba(t *testing.T) {
+	sufijo := secretoDePrueba(t)
+	if err := ValidarClave(PrefijoPrueba + sufijo); err != nil {
+		t.Fatalf("sk_test_ debe aceptarse: %v", err)
+	}
+	if err := ValidarClave("  " + PrefijoPrueba + sufijo + " "); err != nil {
+		t.Fatalf("sk_test_ con espacios debe aceptarse: %v", err)
+	}
+	casos := map[string]struct{ clave, motivo string }{
+		"live":        {"sk_" + "live_" + sufijo, "sk_live_"},
+		"vacía":       {"", "falta STRIPE_SECRET_KEY"},
+		"espacios":    {"   ", "falta STRIPE_SECRET_KEY"},
+		"restringida": {"rk_" + "test_" + sufijo, "restringida"},
+		"publicable":  {"pk_" + "test_" + sufijo, "no es una llave sk_test_"},
+		"otra":        {"clave-cualquiera-" + sufijo, "no es una llave sk_test_"},
+	}
+	for nombre, c := range casos {
+		err := ValidarClave(c.clave)
+		if err == nil {
+			t.Errorf("%s: debía rechazarse", nombre)
+			continue
+		}
+		if !strings.Contains(err.Error(), c.motivo) {
+			t.Errorf("%s: motivo %q no dice %q", nombre, err.Error(), c.motivo)
+		}
+		if strings.Contains(err.Error(), sufijo) {
+			t.Errorf("%s: el error no puede llevar la llave", nombre)
+		}
+	}
+
+	// A live key never reaches Stripe.
+	llamadas := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		llamadas++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	live := ClienteHTTP{Clave: "sk_" + "live_" + sufijo, Endpoint: srv.URL}
+	if _, err := live.CrearIntent(context.Background(), NuevoIntent{Amount: 100, Currency: MonedaStripe}); err == nil {
+		t.Fatal("una llave sk_live_ no puede crear intenciones")
+	}
+	if _, err := live.LeerIntent(context.Background(), "pi_123"); err == nil {
+		t.Fatal("una llave sk_live_ no puede leer intenciones")
+	}
+	if llamadas != 0 {
+		t.Fatalf("con sk_live_ no se llama a Stripe; hubo %d llamadas", llamadas)
 	}
 }
 

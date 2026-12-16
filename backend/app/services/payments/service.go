@@ -125,8 +125,8 @@ func AvisarConfiguracion() {
 	if Proveedor() != ProveedorStripe {
 		return
 	}
-	if strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")) == "" {
-		avisar("pagos: PAYMENTS_PROVIDER=stripe sin STRIPE_SECRET_KEY; cobrar responderá 503 PROVEEDOR_NO_DISPONIBLE")
+	if err := ValidarClave(os.Getenv("STRIPE_SECRET_KEY")); err != nil {
+		avisar("pagos: PAYMENTS_PROVIDER=stripe con Stripe apagado (" + err.Error() + "); cobrar responderá 503 PROVEEDOR_NO_DISPONIBLE")
 	}
 	if secretoWebhook() == "" {
 		avisar("pagos: PAYMENTS_PROVIDER=stripe sin STRIPE_WEBHOOK_SECRET; POST /api/v1/webhooks/stripe responderá 503 hasta configurarlo")

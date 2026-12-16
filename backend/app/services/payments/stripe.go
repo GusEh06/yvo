@@ -52,6 +52,29 @@ func (e *ErrorStripe) Error() string {
 	return fmt.Sprintf("stripe: status=%d tipo=%s codigo=%s %s", e.Status, e.Tipo, e.Codigo, e.Motivo)
 }
 
+// PrefijoPrueba is the only kind of secret key YVO accepts: Stripe test mode.
+// Stripe does not operate merchants in Panama, so the demo never charges real
+// money (business-rules, issue #20).
+const PrefijoPrueba = "sk_" + "test_"
+
+// ValidarClave accepts only test-mode secret keys. The error names the kind
+// of key (empty, live, restricted, other), never the key itself.
+func ValidarClave(clave string) error {
+	clave = strings.TrimSpace(clave)
+	switch {
+	case clave == "":
+		return &ErrorStripe{Motivo: "falta STRIPE_SECRET_KEY"}
+	case strings.HasPrefix(clave, PrefijoPrueba):
+		return nil
+	case strings.HasPrefix(clave, "sk_"+"live_"):
+		return &ErrorStripe{Motivo: "STRIPE_SECRET_KEY es una llave sk_live_ (modo real): solo se aceptan llaves sk_test_"}
+	case strings.HasPrefix(clave, "rk_"):
+		return &ErrorStripe{Motivo: "STRIPE_SECRET_KEY es una llave restringida rk_: solo se aceptan llaves sk_test_"}
+	default:
+		return &ErrorStripe{Motivo: "STRIPE_SECRET_KEY no es una llave sk_test_: solo se aceptan llaves sk_test_"}
+	}
+}
+
 var intentIDRe = regexp.MustCompile(`^pi_[A-Za-z0-9_]{1,250}$`)
 
 // ClienteHTTP talks to the Stripe REST API with form posts, without the
@@ -85,8 +108,9 @@ func (c ClienteHTTP) LeerIntent(ctx context.Context, id string) (Intent, error) 
 }
 
 func (c ClienteHTTP) hacer(ctx context.Context, method, path string, form url.Values, idem string) (Intent, error) {
-	if strings.TrimSpace(c.Clave) == "" {
-		return Intent{}, &ErrorStripe{Motivo: "falta STRIPE_SECRET_KEY"}
+	// A live key never reaches Stripe: the call fails before any request.
+	if err := ValidarClave(c.Clave); err != nil {
+		return Intent{}, err
 	}
 	endpoint := strings.TrimRight(c.Endpoint, "/")
 	if endpoint == "" {
