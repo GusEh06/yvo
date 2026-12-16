@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -117,12 +118,17 @@ func (g GoogleGeocoder) Geocode(ctx context.Context, query string) (Direccion, e
 		return Direccion{}, errField("consulta", "No encontramos esa dirección en Panamá.")
 	}
 	found := parsed.Results[0]
+	// Con country:PA Google contesta con el centroide del país cuando no entiende la
+	// consulta. Un país, una provincia, un distrito o una ciudad no son una dirección.
+	if tooBroad(found.Types) {
+		return Direccion{}, errField("consulta", "No encontramos esa dirección en Panamá.")
+	}
 	point := LatLng{Lat: roundCoord(found.Geometry.Location.Lat), Lng: roundCoord(found.Geometry.Location.Lng)}
 	cell, _, err := cellOf(point)
 	if err != nil {
 		return Direccion{}, geocodeDown()
 	}
-	out := Direccion{Direccion: found.FormattedAddress, Lat: point.Lat, Lng: point.Lng, H3: cell}
+	out := Direccion{Direccion: stripPlusCode(found.FormattedAddress), Lat: point.Lat, Lng: point.Lng, H3: cell}
 	if out.Direccion == "" {
 		out.Direccion = strings.TrimSpace(query)
 	}
@@ -134,6 +140,7 @@ type geocodeResponse struct {
 	Status  string `json:"status"`
 	Results []struct {
 		FormattedAddress  string             `json:"formatted_address"`
+		Types             []string           `json:"types"`
 		AddressComponents []addressComponent `json:"address_components"`
 		Geometry          struct {
 			Location struct {
@@ -147,6 +154,31 @@ type geocodeResponse struct {
 type addressComponent struct {
 	LongName string   `json:"long_name"`
 	Types    []string `json:"types"`
+}
+
+// broadTypes are result types too coarse to deliver to.
+var broadTypes = map[string]bool{
+	"country":                     true,
+	"administrative_area_level_1": true,
+	"administrative_area_level_2": true,
+	"locality":                    true,
+}
+
+func tooBroad(types []string) bool {
+	for _, kind := range types {
+		if broadTypes[kind] {
+			return true
+		}
+	}
+	return false
+}
+
+// plusCodePrefix matches the Plus Code Google puts before some formatted
+// addresses, for example "XF28+X4M Plaza de la Independencia, ...".
+var plusCodePrefix = regexp.MustCompile(`^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,}\s+`)
+
+func stripPlusCode(address string) string {
+	return strings.TrimSpace(plusCodePrefix.ReplaceAllString(strings.TrimSpace(address), ""))
 }
 
 // barrioDe picks the neighborhood: a sublocality or neighborhood component.
