@@ -33,10 +33,10 @@ export function ConfirmarAccion({ abierto, titulo, children, verbo, peligro = fa
     <dialog
       ref={dialogo}
       aria-labelledby="confirmar-titulo"
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-[#E5E7EB] dark:border-border bg-card p-6 text-foreground backdrop:bg-black/50"
       onClose={alCancelar}
     >
-      <h2 id="confirmar-titulo" className="display text-3xl">
+      <h2 id="confirmar-titulo" className="font-sans text-xl font-semibold tracking-normal md:text-2xl">
         {titulo}
       </h2>
       <div className="mt-3 text-lg">{children}</div>

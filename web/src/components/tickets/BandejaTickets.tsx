@@ -3,7 +3,6 @@ import { CampoSelect } from '@/components/ui/campo-select'
 
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
-import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import { Conversacion } from '@/components/tickets/Conversacion'
 import { Button } from '@/components/ui/button'
 import type { CambiarTicket, EstadoTicket, Ticket } from '@/contrato/tipos'
@@ -148,11 +147,11 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
         ) : null}
 
         {cargando ? (
-          <EstadoVacio className="mt-8" compacto avatar="searching" titulo="Buscando los tickets." anunciar />
+          <p className="mt-4 text-base text-muted-foreground" role="status">Buscando los tickets.</p>
         ) : lista.length === 0 ? (
-          <EstadoVacio className="mt-10" avatar="idle" titulo="No hay tickets con ese filtro." texto="Cuando alguien pida ayuda con un envío, aparece aquí." />
+          <p className="mt-4 text-base text-muted-foreground">No hay tickets con ese filtro. Cuando alguien pida ayuda con un envío, aparece aquí.</p>
         ) : (
-          <ul className="mt-8 divide-y divide-border border-t border-border">
+          <ul className="mt-8 divide-y divide-[#E5E7EB] dark:divide-border border-t border-[#E5E7EB] dark:border-border">
             {lista.map((item) => {
               const ultimo = ultimoMensaje(item)
               return (
@@ -167,7 +166,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
                     }}
                   >
                     <span className="flex items-baseline justify-between gap-4">
-                      <span className="amount text-2xl">{item.codigo_envio}</span>
+                      <span className="amount text-lg font-semibold">{item.codigo_envio}</span>
                       <span className="text-base text-muted-foreground">{cuando(item.actualizado_en)}</span>
                     </span>
                     <span className="mt-1 block text-lg">
@@ -188,7 +187,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
 
       {ticket ? (
         <section aria-labelledby="ticket-detalle">
-          <h2 id="ticket-detalle" className="amount text-4xl">
+          <h2 id="ticket-detalle" className="amount text-2xl font-semibold">
             {ticket.codigo_envio}
           </h2>
           <p className="mt-2 text-xl">
@@ -267,7 +266,7 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
           </div>
         </section>
       ) : !cargando && lista.length > 0 ? (
-        <EstadoVacio compacto avatar="idle" titulo="Elige un ticket para leerlo." />
+        <p className="mt-4 text-base text-muted-foreground">Elige un ticket para leerlo.</p>
       ) : null}
     </div>
   )

@@ -120,10 +120,10 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
   if (cargando) return null
 
   return (
-    <section className="mt-16 border-t border-border pt-10" aria-labelledby="ayuda-envio">
+    <section className="mt-10 border-t border-[#E5E7EB] dark:border-border pt-6" aria-labelledby="ayuda-envio">
       {ticket ? (
         <>
-          <h2 id="ayuda-envio" className="display text-4xl">
+          <h2 id="ayuda-envio" className="font-sans text-xl font-semibold tracking-normal md:text-2xl">
             Tu ayuda con {codigo}
           </h2>
           <p className="mt-3 text-xl">
@@ -148,7 +148,7 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
         </>
       ) : (
         <>
-          <h2 id="ayuda-envio" className="display text-4xl">
+          <h2 id="ayuda-envio" className="font-sans text-xl font-semibold tracking-normal md:text-2xl">
             ¿Algo no va bien con este envío?
           </h2>
           <p className="mt-3 max-w-xl text-xl">
@@ -162,7 +162,7 @@ export function AyudaEnvio({ envioId, codigo }: { envioId: string; codigo: strin
                   {CATEGORIAS.map((opcion) => (
                     <label
                       key={opcion.valor}
-                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 has-[:checked]:border-magenta has-[:checked]:ring-1 has-[:checked]:ring-magenta"
+                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E5E7EB] dark:border-border bg-card px-4 py-3 has-[:checked]:border-magenta has-[:checked]:ring-1 has-[:checked]:ring-magenta"
                     >
                       <input
                         type="radio"

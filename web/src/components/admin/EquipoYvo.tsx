@@ -110,15 +110,15 @@ export function EquipoYvo({ equipo, yoId, alCrear }: Props) {
   }
 
   return (
-    <section className="mt-16 grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16" aria-labelledby="equipo">
+    <section className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16" aria-labelledby="equipo">
       <div aria-busy={equipo === null}>
-        <h2 id="equipo" className="display text-3xl md:text-4xl">
+        <h2 id="equipo" className="font-sans text-xl font-semibold tracking-normal md:text-2xl">
           El equipo de Yvo
         </h2>
         {equipo === null ? (
           <div className="mt-6 space-y-5" aria-hidden="true">
             {[0, 1].map((n) => (
-              <div key={n} className="h-14 animate-pulse rounded-xl bg-border motion-reduce:animate-none" />
+              <div key={n} className="h-14 rounded-md bg-[#F3F4F6] dark:bg-border" />
             ))}
           </div>
         ) : null}
@@ -126,8 +126,8 @@ export function EquipoYvo({ equipo, yoId, alCrear }: Props) {
         {equipo && equipo.length > 0 ? (
           <ul className="mt-4">
             {equipo.map((usuario) => (
-              <li key={usuario.id} className="border-b border-border py-5">
-                <p className="display text-2xl">
+              <li key={usuario.id} className="border-b border-[#E5E7EB] dark:border-border py-3">
+                <p className="text-lg font-semibold">
                   {nombreCompleto(usuario)}
                   {usuario.id === yoId ? <span className="font-sans text-lg font-normal tracking-normal text-muted-foreground"> · eres tú</span> : null}
                 </p>
@@ -144,14 +144,14 @@ export function EquipoYvo({ equipo, yoId, alCrear }: Props) {
       </div>
 
       <div>
-        <h2 id={base + '-alta'} className="display text-3xl md:text-4xl">
+        <h2 id={base + '-alta'} className="font-sans text-xl font-semibold tracking-normal md:text-2xl">
           Agregar a alguien
         </h2>
         <p className="mt-2 text-lg text-muted-foreground">Soporte y admin no se registran solos: los creas tú, con una contraseña que luego pueden cambiar.</p>
         <form className="mt-6 space-y-6" onSubmit={enviar} noValidate aria-labelledby={base + '-alta'}>
           <fieldset>
             <legend className="mb-3 text-lg font-medium">Qué va a hacer</legend>
-            <div className="divide-y divide-border rounded-2xl border border-border">
+            <div className="divide-y divide-[#E5E7EB] dark:divide-border rounded-lg border border-[#E5E7EB] dark:border-border">
               {ROLES_INTERNOS.map((opcion, indice) => (
                 <label key={opcion.valor} className="flex cursor-pointer gap-4 px-4 py-4">
                   <input
