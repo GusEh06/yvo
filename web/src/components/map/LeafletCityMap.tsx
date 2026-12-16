@@ -171,7 +171,8 @@ function RutaYRepartidor({ route, courier, follow }: { route: MapPoint[]; courie
     },
     [map, pintarRuta],
   )
-  const movimiento = useMovimiento(courier?.position, courier?.heading, aplicar)
+  // La punta mira hacia la ruta por delante; el heading del marco es el respaldo (#119).
+  const movimiento = useMovimiento(courier?.position, courier?.heading, aplicar, undefined, route)
 
   useEffect(() => {
     if (movimiento.current) aplicar(movimiento.current, 0)

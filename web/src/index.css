@@ -162,7 +162,10 @@
   stroke-dasharray: 1 11;
 }
 
-/* La gota del repartidor gira hacia donde va. La punta mira al noreste; el giro ya lo compensa. */
+/*
+ * La gota del repartidor gira hacia donde va. La punta mira al noreste; el giro ya lo compensa (OFFSET_PUNTA_SVG).
+ * Con transform-box: view-box el origen es el (0, 0) del viewBox, así que el centro del círculo (100, 100) va en 100px.
+ */
 .yvo-courier {
   width: 64px;
   height: 64px;
@@ -171,7 +174,7 @@
 
 .yvo-courier .av-body {
   transform-box: view-box;
-  transform-origin: 108px 108px;
+  transform-origin: 100px 100px;
   transform: rotate(var(--yvo-giro, 0deg));
   transition:
     transform 0.6s cubic-bezier(0.45, 0, 0.55, 1),
