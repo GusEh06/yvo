@@ -1,5 +1,7 @@
 import { TablaEnvios } from '@/components/negocio/TablaEnvios'
 import { Button } from '@/components/ui/button'
+import { CampoFecha } from '@/components/ui/campo-fecha'
+import { CampoSelect } from '@/components/ui/campo-select'
 import type { Envio, EstadoEnvio } from '@/contrato/tipos'
 import { textoDelHistorial } from '@/negocio/panel'
 
@@ -40,21 +42,15 @@ export function Historial({ envios, error, filtro, alCambiarFiltro, alReintentar
       <form className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => event.preventDefault()} aria-label="Filtrar el historial">
         <label>
           <span className="mb-2 block text-lg font-medium">Estado</span>
-          <select className={CAMPO} value={filtro.estado} onChange={(event) => cambiar({ estado: event.target.value as '' | EstadoEnvio })}>
-            {ESTADOS.map((opcion) => (
-              <option key={opcion.etiqueta} value={opcion.valor}>
-                {opcion.etiqueta}
-              </option>
-            ))}
-          </select>
+          <CampoSelect valor={filtro.estado} opciones={ESTADOS} alCambiar={(estado) => cambiar({ estado })} />
         </label>
         <label>
           <span className="mb-2 block text-lg font-medium">Desde</span>
-          <input type="date" className={CAMPO} value={filtro.desde} max={filtro.hasta || undefined} onChange={(event) => cambiar({ desde: event.target.value })} />
+          <CampoFecha etiqueta="Desde" valor={filtro.desde} max={filtro.hasta || undefined} alCambiar={(desde) => cambiar({ desde })} />
         </label>
         <label>
           <span className="mb-2 block text-lg font-medium">Hasta</span>
-          <input type="date" className={CAMPO} value={filtro.hasta} min={filtro.desde || undefined} onChange={(event) => cambiar({ hasta: event.target.value })} />
+          <CampoFecha etiqueta="Hasta" valor={filtro.hasta} min={filtro.desde || undefined} alCambiar={(hasta) => cambiar({ hasta })} />
         </label>
         <label>
           <span className="mb-2 block text-lg font-medium">Código</span>
