@@ -7,6 +7,24 @@
     "foto_recogida_url": null,
     "foto_entrega_url": null,
     "ubicacion_actual": null,
+    "ruta": {
+      "polyline": [
+        {
+          "lat": 8.9925,
+          "lng": -79.5078
+        },
+        {
+          "lat": 8.990928,
+          "lng": -79.5137
+        },
+        {
+          "lat": 8.9824,
+          "lng": -79.5196
+        }
+      ],
+      "duracion_s": 262,
+      "distancia_m": 1820
+    },
     "moneda": "PAB",
     "id": "f6000002-0000-4000-8000-000000000002",
     "codigo": "YVO-2B9Q",
