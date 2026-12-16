@@ -9,6 +9,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ### Changed
 
+- Web: mapa de marca para el seguimiento (#59). La demo en Docker ya pasa `VITE_GOOGLE_MAPS_API_KEY` y `VITE_GOOGLE_MAPS_MAP_ID` como build args (`web/.env` no entra a la imagen y por eso salía OpenStreetMap); `scripts/demo.ps1` las lee de `web/.env.local` o `web/.env` sin imprimirlas. La ruta es la polilínea de Routes (`ruta` o `ruta.polyline`), nunca una recta: lo recorrido va sólido en magenta y lo que falta punteado, con el origen naranja y la casita del destino. El repartidor es el avatar de Yvo animado (parpadeo, rebote, anillo), gira con `heading`, se mueve con interpolación, la cámara lo sigue y pasa a jade al entregar; respeta `prefers-reduced-motion`. El ETA sale de `eta_segundos` y no se muestra si no viene. Estilo de mapa en `docs/maps/estilo-marca.json` (y la variante oscura) para asociar al Map ID; mientras tanto, un tinte lo aproxima.
 - Móvil: Google Maps real en el flujo del repartidor (aceptar, ruta, entrega con PIN) y en el seguimiento, con `react-native-maps` (`PROVIDER_GOOGLE`), la clave por plataforma y el Map ID desde `app.config`. La ruta sale de `GET /rastreo/{token}` (Routes con `MAPS_PROVIDER=google`) y va en magenta `#E8317F`, con el tramo recorrido más tenue (DESIGN §7). Sin clave, en Expo Go o con mocks sigue el mapa de respaldo. Refs #59.
 - Web: el mapa de Google con Map ID (#59) ahora recorta el encuadre a la ruta, quita los controles de tipo de mapa, Street View y pantalla completa, respeta `interactive` y tiñe la ruta de magenta, con el tramo recorrido más tenue, igual que en el mapa abierto. Si la llave de Google no sirve (por ejemplo, un dominio sin permiso), la web cae al mapa de OpenStreetMap en vez de quedarse en blanco.
 - Google real verificado en local (#53): Geocoding, Routes, cotizar y el flujo completo con `MAPS_PROVIDER=google`. Se corrigen tres cosas en `backend/app/services/tariff/`: Routes pide `DRIVE` y `GEO_JSON_LINESTRING` (con `TWO_WHEELER` Google no devuelve ruta en Panamá y toda ruta nueva daba `503`), una consulta que Google resuelve solo como país, provincia, distrito o ciudad es `422` «No encontramos esa dirección en Panamá.» y se quita el Plus Code del principio de la dirección. Pruebas con respuestas grabadas y recortadas; CI y e2e siguen en mock. Resultado en `docs/api-keys-setup.md`, sección 1.5.
@@ -42,5 +43,3 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 - Diagrama de arquitectura original en `docs/architecture/`.
 - `AGENTS.md`, un skill por rol y plantillas de issue y de PR.
 - Identidad de marca en `branding/` (logo, avatar, tokens y guía).
-
-

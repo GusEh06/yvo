@@ -22,3 +22,15 @@ export function avatarDeEstado(estado: EstadoEnvio): YvoAvatarState {
       return 'idle'
   }
 }
+
+/**
+ * La cara del repartidor en el mapa: la de su estado, pero «llegando» cuando falta poco
+ * (`fase_mapa` `cerca` de DESIGN.md §5, o menos de 2 min de ETA como en branding/ui/tracking.html).
+ */
+export function avatarEnMapa(fase: EstadoEnvio | 'cerca', etaSegundos?: number | null): YvoAvatarState {
+  if (fase === 'entregado') return 'delivered'
+  if (fase === 'cerca') return 'near'
+  const base = avatarDeEstado(fase)
+  if (base === 'enRoute' && typeof etaSegundos === 'number' && etaSegundos <= 120) return 'near'
+  return base
+}

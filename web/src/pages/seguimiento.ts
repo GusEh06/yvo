@@ -41,10 +41,18 @@ export function aplicarMarco(vista: VistaSeguimiento, marco: MarcoWs): VistaSegu
   if (marco.tipo === 'envio.ubicacion') {
     const punto = marco.datos as RastreoPublico['ubicacion_actual']
     if (!vista.rastreo || !punto) return vista
+    const { eta_segundos, distancia_restante_m } = punto
     return {
       ...vista,
       aviso: null,
-      rastreo: { ...vista.rastreo, ubicacion_actual: punto, actualizado_en: marco.ocurrido_en },
+      rastreo: {
+        ...vista.rastreo,
+        ubicacion_actual: punto,
+        // El ETA viaja con la posición en el WS; si el marco no lo trae, se queda el último que llegó.
+        eta_segundos: eta_segundos === undefined ? vista.rastreo.eta_segundos : eta_segundos,
+        distancia_restante_m: distancia_restante_m === undefined ? vista.rastreo.distancia_restante_m : distancia_restante_m,
+        actualizado_en: marco.ocurrido_en,
+      },
     }
   }
   if (marco.tipo === 'envio.timeline') {
@@ -56,4 +64,24 @@ export function aplicarMarco(vista: VistaSeguimiento, marco: MarcoWs): VistaSegu
     }
   }
   return vista
+}
+
+/** Rumbo del repartidor: `heading` del contrato nuevo o `rumbo` de hoy. */
+export function rumboDe(ubicacion: RastreoPublico['ubicacion_actual']) {
+  if (!ubicacion) return null
+  const valor = ubicacion.heading ?? ubicacion.rumbo
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : null
+}
+
+/**
+ * La frase del ETA, como en branding/ui/tracking.html. Sin `eta_segundos` o ya entregado, no hay frase.
+ * Devuelve las partes para poner los minutos en DM Mono.
+ */
+export function fraseEta(rastreo: RastreoPublico | null) {
+  if (!rastreo || rastreo.estado === 'entregado') return null
+  const eta = rastreo.eta_segundos ?? rastreo.ubicacion_actual?.eta_segundos
+  if (typeof eta !== 'number' || !Number.isFinite(eta) || eta < 0) return null
+  if (eta <= 120) return { antes: 'Menos de ', minutos: '2 min', despues: '. Ten a la mano a quien reciba.' }
+  const nombre = rastreo.repartidor?.nombre ?? 'El repartidor'
+  return { antes: nombre + ' llega en unos ', minutos: Math.max(2, Math.round(eta / 60)) + ' min', despues: '. Puedes cerrar esto, el enlace sigue vivo.' }
 }

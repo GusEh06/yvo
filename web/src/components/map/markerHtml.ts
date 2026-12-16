@@ -1,21 +1,17 @@
 import type { MarkerKind } from '@/components/map/types'
 
-const drop = `<svg viewBox="0 0 64 84" width="32" height="42" aria-hidden="true">
-  <path fill="var(--magenta)" d="M32 3C32 3 7 36 7 53a25 25 0 0 0 50 0C57 36 32 3 32 3z"/>
-  <ellipse cx="24" cy="52" rx="4" ry="4.6" fill="var(--blush)"/>
-  <ellipse cx="40" cy="52" rx="4" ry="4.6" fill="var(--blush)"/>
-  <circle cx="25.3" cy="52.4" r="1.7" fill="var(--eggplant)"/>
-  <circle cx="41.3" cy="52.4" r="1.7" fill="var(--eggplant)"/>
+// Como en branding/ui/tracking.html: el origen es un punto naranja y el destino, la casita.
+const origen = `<svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true">
+  <circle cx="11" cy="11" r="8" fill="var(--map-origin)" stroke="var(--map-land)" stroke-width="3"/>
 </svg>`
 
-function dot(fill: string, stroke: string) {
-  return `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
-    <circle cx="9" cy="9" r="6.5" fill="${fill}" stroke="${stroke}" stroke-width="3"/>
-  </svg>`
+const casa = `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
+  <path d="M3 15 L15 3 L27 15 V27 H3Z" fill="var(--map-house)" stroke="var(--map-land)" stroke-width="3" stroke-linejoin="round"/>
+</svg>`
+
+/** El dibujo de los puntos fijos. El repartidor no va aquí: es el avatar animado (repartidor.tsx). */
+export function markerHtml(kind: Exclude<MarkerKind, 'courier'>) {
+  return kind === 'origin' ? origen : casa
 }
 
-export function markerHtml(kind: MarkerKind) {
-  if (kind === 'courier') return drop
-  if (kind === 'origin') return dot('var(--blush)', 'var(--eggplant)')
-  return dot('var(--magenta)', 'var(--magenta)')
-}
+export const TAMANO_MARCADOR: Record<Exclude<MarkerKind, 'courier'>, number> = { origin: 22, destination: 30 }

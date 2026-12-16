@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Levanta toda la demo de Yvo con un comando: Postgres, API (migra y siembra) y web.
 .EXAMPLE
@@ -36,6 +36,24 @@ if ($Abajo -or $Reset) {
 
 if ($WebMocks) { $env:DEMO_WEB_MOCKS = 'true' }
 
+# El mapa de Google: web/.env no entra a la imagen, así que la llave y el Map ID se pasan como build args.
+# Se leen de web/.env.local o web/.env si no vienen ya en el entorno. Los valores nunca se imprimen.
+function LeerVariableWeb($nombre) {
+  foreach ($archivo in @('web/.env.local', 'web/.env')) {
+    if (-not (Test-Path $archivo)) { continue }
+    $linea = Get-Content $archivo -Encoding UTF8 | Where-Object { $_ -match "^\s*$nombre\s*=" } | Select-Object -Last 1
+    if ($linea) { return ($linea -replace "^\s*$nombre\s*=\s*", '').Trim().Trim('"').Trim("'") }
+  }
+  return ''
+}
+foreach ($nombre in @('VITE_GOOGLE_MAPS_API_KEY', 'VITE_GOOGLE_MAPS_MAP_ID', 'VITE_GOOGLE_MAPS_ESTILO_LISTO')) {
+  if (-not [Environment]::GetEnvironmentVariable($nombre)) {
+    $valor = LeerVariableWeb $nombre
+    if ($valor) { Set-Item -Path "Env:$nombre" -Value $valor }
+  }
+}
+$mapa = if ($env:VITE_GOOGLE_MAPS_API_KEY -and $env:VITE_GOOGLE_MAPS_MAP_ID) { 'Google Maps' } else { 'OpenStreetMap (falta VITE_GOOGLE_MAPS_API_KEY o VITE_GOOGLE_MAPS_MAP_ID en web/.env)' }
+
 Write-Host 'Levantando Postgres, la API y la web. Tarda unos 10 minutos o más la primera vez y unos 6 con la caché caliente...' -ForegroundColor Cyan
 docker compose up -d --build --wait --wait-timeout 600
 if ($LASTEXITCODE -ne 0) {
@@ -48,6 +66,7 @@ Write-Host ''
 Write-Host 'Demo lista' -ForegroundColor Green
 Write-Host '  API    http://localhost:3000/api/v1/health'
 Write-Host "  Web    http://localhost:5173  ($modoWeb)"
+Write-Host "  Mapa   $mapa"
 Write-Host '  Seguimiento público: http://localhost:5173/r/<token>'
 Write-Host ''
 Write-Host 'Cuentas de demo (contraseña clave-demo-123):'

@@ -1,7 +1,9 @@
 import { ApiError } from '@/api/errors'
 import { calcularMontos, FueraDeCobertura, kilometrosDeRuta, SeguroInvalido } from '@/contrato/cotizar'
 import type { Confirmacion, Cotizacion, CrearEnvio, Direccion, Envio, EventoTimeline, FiltroMesa, MarcoWs, PedirCotizacion, RastreoPublico, RepartidorMesa, Tamano } from '@/contrato/tipos'
+import { rutaConocida, rutaDeMock } from '@/contrato/rutaDemo'
 import { buildRoute, haversineMeters, pointAlong } from '@/domain/geo'
+import { metrosDe, metrosRestantes, rumboEntre } from '@/domain/ruta'
 import { nextTrackingCode } from '@/lib/format'
 import { digitsOnly, isPanamaMobile } from '@/lib/format'
 
@@ -80,7 +82,25 @@ const recorridos = new Map<string, { progress: number }>()
 const rutas = new Map<string, { lat: number; lng: number }[]>()
 
 function rutaDe(envio: Envio) {
-  return rutas.get(envio.id) ?? buildRoute(envio.origen, envio.destino)
+  return rutaConocida(envio.origen, envio.destino) ?? rutas.get(envio.id) ?? buildRoute(envio.origen, envio.destino)
+}
+
+// La moto del simulador va a unos 28 km/h.
+const METROS_POR_SEGUNDO = 28 / 3.6
+
+/** Posición, rumbo y ETA en un punto del recorrido, con los nombres de specs/api.md (PR #109). */
+function enMarcha(envio: Envio, progreso: number) {
+  const ruta = rutaDe(envio)
+  const punto = pointAlong(ruta, progreso)
+  const adelante = pointAlong(ruta, Math.min(1, progreso + 0.01))
+  const heading = Math.round(rumboEntre(punto, adelante.lat === punto.lat && adelante.lng === punto.lng ? envio.destino : adelante))
+  const restante = Math.round(metrosRestantes(ruta, punto))
+  return { punto, heading, distancia_restante_m: restante, eta_segundos: Math.round(restante / METROS_POR_SEGUNDO) }
+}
+
+function conRuta(envio: Envio): Envio {
+  const ruta = rutaDe(envio)
+  return { ...structuredClone(envio), ruta: { polyline: ruta, duracion_s: Math.round(metrosDe(ruta) / (25 / 3.6)) } }
 }
 const lineasPublicas = new Map<string, RastreoPublico['linea_de_tiempo']>()
 
@@ -237,8 +257,8 @@ function sembrarDemo(data: Base) {
     actualizado_en: momento,
   }
   data.envios.unshift(espera, envio)
-  rutas.set(envio.id, buildRoute(origen, destino))
-  rutas.set(espera.id, buildRoute(espera.origen, espera.destino))
+  rutas.set(envio.id, rutaDeMock(origen, destino))
+  rutas.set(espera.id, rutaDeMock(espera.origen, espera.destino))
   reiniciarDemo(envio, momento)
   asegurarHistorial(data)
 }
@@ -450,7 +470,7 @@ export function confirmarEnvio(envioId: string): Confirmacion {
 export function obtenerEnvio(envioId: string): Envio {
   const envio = db().envios.find((item) => item.id === envioId)
   if (!envio) throw new ApiError('Ese envío no está.')
-  return structuredClone(envio)
+  return conRuta(envio)
 }
 
 /** Lo que se ve en el detalle del envío: lo guardado si hay y, si no, lo que cuentan las fechas y el estado. */
@@ -473,7 +493,8 @@ export function lineaDelEnvio(envioId: string): EventoTimeline[] {
 
 function recortePublico(envio: Envio): RastreoPublico {
   const recorrido = recorridos.get(envio.id)
-  const punto = recorrido ? pointAlong(rutaDe(envio), recorrido.progress) : null
+  const marcha = recorrido && envio.estado !== 'entregado' ? enMarcha(envio, recorrido.progress) : null
+  const punto = marcha?.punto ?? null
   return {
     codigo: envio.codigo,
     estado: envio.estado,
@@ -486,12 +507,18 @@ function recortePublico(envio: Envio): RastreoPublico {
       ? {
           lat: punto.lat,
           lng: punto.lng,
-          rumbo: 200,
+          heading: marcha?.heading ?? null,
+          rumbo: marcha?.heading ?? null,
           velocidad_kmh: 28,
+          distancia_restante_m: marcha?.distancia_restante_m ?? null,
+          eta_segundos: marcha?.eta_segundos ?? null,
           registrado_en: new Date().toISOString(),
         }
       : null,
+    // En el rastreo la ruta sigue siendo un arreglo (specs/api.md); en Envio va como `ruta.polyline`.
     ruta: rutaDe(envio),
+    eta_segundos: marcha?.eta_segundos ?? null,
+    distancia_restante_m: marcha?.distancia_restante_m ?? null,
     linea_de_tiempo: lineasPublicas.get(envio.id) ?? [],
     actualizado_en: envio.actualizado_en,
   }
@@ -525,15 +552,24 @@ export function suscribirRastreo(token: string, oyente: (marco: MarcoWs) => void
 
   const timer = setInterval(() => {
     const recorrido = recorridos.get(envio.id) ?? { progress: 0.2 }
-    recorrido.progress = recorrido.progress >= 0.92 ? 0.2 : recorrido.progress + 0.02
+    recorrido.progress = recorrido.progress >= 0.98 ? 0.2 : recorrido.progress + 0.012
     recorridos.set(envio.id, recorrido)
-    const punto = pointAlong(rutaDe(envio), recorrido.progress)
+    const marcha = enMarcha(envio, recorrido.progress)
     const marca = ocurrido()
     oyente({
       tipo: 'envio.ubicacion',
       canal,
       ocurrido_en: marca,
-      datos: { lat: punto.lat, lng: punto.lng, rumbo: 200, velocidad_kmh: 28, registrado_en: marca },
+      datos: {
+        lat: marcha.punto.lat,
+        lng: marcha.punto.lng,
+        heading: marcha.heading,
+        rumbo: marcha.heading,
+        velocidad_kmh: 28,
+        registrado_en: marca,
+        eta_segundos: marcha.eta_segundos,
+        distancia_restante_m: marcha.distancia_restante_m,
+      },
     })
   }, 1200)
 
@@ -598,7 +634,7 @@ export function listarParaMesa(filtro: FiltroMesa = {}): Envio[] {
       if (filtro.hasta && dia > filtro.hasta) return false
       return true
     })
-    .map((envio) => structuredClone(envio))
+    .map((envio) => conRuta(envio))
 }
 
 export function listarRepartidores(lat: number, lng: number): RepartidorMesa[] {

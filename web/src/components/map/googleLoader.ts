@@ -21,4 +21,3 @@ export function loadGoogleMaps(key: string) {
   }
   return loading
 }
-

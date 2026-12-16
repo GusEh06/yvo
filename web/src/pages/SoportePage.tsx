@@ -10,7 +10,7 @@ import { PestanasMesa, type VistaMesa } from '@/components/mesa/PestanasMesa'
 import { BandejaTickets } from '@/components/tickets/BandejaTickets'
 import { Button } from '@/components/ui/button'
 import type { Envio, EstadoEnvio, RepartidorMesa } from '@/contrato/tipos'
-import { buildRoute } from '@/domain/geo'
+import { polilineaDe } from '@/domain/ruta'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatMoney } from '@/lib/format'
 import { sinAtender as contarSinAtender } from '@/tickets/reglas'
@@ -235,7 +235,7 @@ export function SoportePage() {
             <CityMap
               ariaLabel={`Mapa de ${envio.codigo}`}
               markers={markers}
-              route={buildRoute(envio.origen, envio.destino)}
+              route={polilineaDe(envio.ruta)}
               fitRoute
               className="h-full"
             />

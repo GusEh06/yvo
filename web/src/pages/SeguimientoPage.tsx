@@ -8,9 +8,10 @@ import { CityMap } from '@/components/map/CityMap'
 import type { MapMarker } from '@/components/map/types'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { usePageMeta } from '@/hooks/usePageMeta'
-import { avatarDeEstado } from '@/lib/avatar'
+import { polilineaDe } from '@/domain/ruta'
+import { avatarEnMapa } from '@/lib/avatar'
 import { formatWhen } from '@/lib/format'
-import { aplicarMarco, enlaceApp, enlacePublico, titularSeguimiento, type VistaSeguimiento } from '@/pages/seguimiento'
+import { aplicarMarco, enlaceApp, enlacePublico, fraseEta, rumboDe, titularSeguimiento, type VistaSeguimiento } from '@/pages/seguimiento'
 
 const vacia: VistaSeguimiento = { rastreo: null, error: null, aviso: null }
 
@@ -52,6 +53,9 @@ export function SeguimientoPage() {
     }
   }, [api, token])
 
+  const entregado = rastreo?.estado === 'entregado'
+  const caraEnMapa = rastreo ? avatarEnMapa(rastreo.fase_mapa ?? rastreo.estado, rastreo.eta_segundos) : 'searching'
+  const eta = fraseEta(rastreo)
   const markers: MapMarker[] = []
   if (rastreo) {
     markers.push({
@@ -60,18 +64,24 @@ export function SeguimientoPage() {
       kind: 'origin',
       label: 'Sale de ' + rastreo.origen.barrio,
     })
-    markers.push({
-      id: 'destino',
-      position: rastreo.destino,
-      kind: 'destination',
-      label: 'Llega a ' + rastreo.destino.barrio,
-    })
-    if (rastreo.ubicacion_actual) {
+    // Entregado, la casita se va: el repartidor queda en jade en el destino.
+    if (!entregado) {
+      markers.push({
+        id: 'destino',
+        position: rastreo.destino,
+        kind: 'destination',
+        label: 'Llega a ' + rastreo.destino.barrio,
+      })
+    }
+    const donde = rastreo.ubicacion_actual ?? (entregado ? rastreo.destino : null)
+    if (donde) {
       markers.push({
         id: 'repartidor',
-        position: rastreo.ubicacion_actual,
+        position: { lat: donde.lat, lng: donde.lng },
         kind: 'courier',
         label: rastreo.repartidor ? rastreo.repartidor.nombre + ' · ' + rastreo.repartidor.vehiculo : 'Repartidor',
+        heading: rumboDe(rastreo.ubicacion_actual),
+        state: caraEnMapa,
       })
     }
   }
@@ -94,7 +104,7 @@ export function SeguimientoPage() {
   }
 
   const sinEnlace = Boolean(error && !rastreo)
-  const cara = rastreo ? avatarDeEstado(rastreo.fase_mapa ?? rastreo.estado) : sinEnlace ? 'idle' : 'searching'
+  const cara = rastreo ? caraEnMapa : sinEnlace ? 'idle' : 'searching'
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:py-12 lg:grid-cols-[minmax(0,28rem)_1fr] lg:gap-x-10">
@@ -105,6 +115,13 @@ export function SeguimientoPage() {
             {titularSeguimiento(vista)}
           </h1>
         </div>
+        {eta ? (
+          <p className="mt-4 text-xl" aria-live="polite">
+            {eta.antes}
+            <span className="amount">{eta.minutos}</span>
+            {eta.despues}
+          </p>
+        ) : null}
         {vista.aviso ? (
           <p className="mt-4 text-xl" role="status">
             {vista.aviso}
@@ -126,7 +143,8 @@ export function SeguimientoPage() {
         <CityMap
           ariaLabel={rastreo ? 'Mapa del envío ' + rastreo.codigo : 'Mapa del seguimiento'}
           markers={markers}
-          route={rastreo?.ruta}
+          route={polilineaDe(rastreo?.ruta)}
+          follow={Boolean(rastreo?.ubicacion_actual) && !entregado}
           className="h-full"
         />
       </div>

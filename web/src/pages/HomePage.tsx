@@ -73,7 +73,7 @@ export function HomePage() {
           Mapa de un envío de muestra
         </h2>
         <CityMap
-          ariaLabel="Mapa de muestra de Obarrio a Costa del Este"
+          ariaLabel="Mapa de muestra de Obarrio al Casco Antiguo"
           markers={cityPreview.markers}
           route={cityPreview.route}
           className="h-[22rem] md:h-[34rem]"

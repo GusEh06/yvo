@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { RastreoPublico } from '@/contrato/tipos'
-import { aplicarMarco, enlaceApp, enlacePublico, titularSeguimiento, type VistaSeguimiento } from '@/pages/seguimiento'
+import { aplicarMarco, enlaceApp, enlacePublico, fraseEta, rumboDe, titularSeguimiento, type VistaSeguimiento } from '@/pages/seguimiento'
 
 const rastreo = {
   codigo: 'YVO-4K7M',
@@ -48,5 +48,38 @@ describe('corte del socket', () => {
     expect(fallo.rastreo).toBeNull()
     expect(fallo.error).toBe('No encontramos ese seguimiento.')
     expect(titularSeguimiento(fallo)).toBe('No encontramos ese enlace.')
+  })
+})
+
+describe('posición con rumbo y ETA', () => {
+  it('toma heading y ETA del marco y conserva el ETA si el marco no lo trae', () => {
+    const vista: VistaSeguimiento = { rastreo: { ...rastreo, eta_segundos: 600 }, error: null, aviso: null }
+    const movido = aplicarMarco(vista, {
+      tipo: 'envio.ubicacion',
+      ocurrido_en: '2026-12-15T15:02:00.000Z',
+      datos: { lat: 1.5, lng: 2.5, heading: 210, velocidad_kmh: 28, registrado_en: '2026-12-15T15:02:00.000Z', eta_segundos: 300, distancia_restante_m: 2300 },
+    })
+    expect(movido.rastreo?.ubicacion_actual).toMatchObject({ lat: 1.5, lng: 2.5, heading: 210 })
+    expect(movido.rastreo?.eta_segundos).toBe(300)
+    expect(movido.rastreo?.distancia_restante_m).toBe(2300)
+    expect(rumboDe(movido.rastreo?.ubicacion_actual ?? null)).toBe(210)
+    const otra = aplicarMarco(movido, {
+      tipo: 'envio.ubicacion',
+      ocurrido_en: '2026-12-15T15:03:00.000Z',
+      datos: { lat: 1.6, lng: 2.6, rumbo: 200, velocidad_kmh: 28, registrado_en: '2026-12-15T15:03:00.000Z' },
+    })
+    expect(otra.rastreo?.eta_segundos).toBe(300)
+    expect(rumboDe(otra.rastreo?.ubicacion_actual ?? null)).toBe(200)
+  })
+
+  it('sin ETA no hay frase, y con poco tiempo dice «Menos de 2 min»', () => {
+    expect(fraseEta(rastreo)).toBeNull()
+    expect(fraseEta({ ...rastreo, eta_segundos: null })).toBeNull()
+    expect(
+      fraseEta({ ...rastreo, ubicacion_actual: { lat: 1, lng: 2, velocidad_kmh: 28, eta_segundos: 300, registrado_en: '2026-12-15T15:00:00.000Z' } })?.minutos,
+    ).toBe('5 min')
+    expect(fraseEta({ ...rastreo, eta_segundos: 600 })).toMatchObject({ antes: 'Ricardo llega en unos ', minutos: '10 min' })
+    expect(fraseEta({ ...rastreo, eta_segundos: 90 })?.minutos).toBe('2 min')
+    expect(fraseEta({ ...rastreo, estado: 'entregado', eta_segundos: 90 })).toBeNull()
   })
 })

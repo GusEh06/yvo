@@ -52,4 +52,3 @@ export function CityMap(props: CityMapProps) {
 }
 
 export type { CityMapProps, MapMarker } from '@/components/map/types'
-
