@@ -11,8 +11,8 @@
   --night: var(--yvo-night);
   --button-press: var(--yvo-magenta-800);
   --danger: var(--destructive);
-  --route: var(--yvo-jade-500);
-  --route-casing: var(--foreground);
+  --route: var(--yvo-magenta-500);
+  --route-casing: var(--background);
 }
 
 .dark {
@@ -143,3 +143,4 @@
   color: var(--foreground);
   border-color: var(--border);
 }
+
