@@ -432,6 +432,7 @@ Guarda la respuesta de un `POST` de creación que llegó con `Idempotency-Key`, 
 | estado | text | no | `corriendo`, `detenido`, `completado` |
 | indice_actual | integer | no | default 0, >= 0. Próximo punto por emitir |
 | intervalo_ms | integer | no | > 0. La API acepta de 100 a 60000 |
+| velocidad_kmh | integer | no | default 35. La API acepta de 5 a 120. Reanudar la usa para rehacer los mismos puntos |
 | hasta | text | no | `recogido` o `en_camino` |
 | iniciado_en | timestamptz | no | |
 | actualizado_en | timestamptz | no | |
