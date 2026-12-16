@@ -9,7 +9,7 @@ export function loadGoogleMaps(key: string) {
   if (!loading) {
     loading = new Promise<void>((resolve, reject) => {
       const script = document.createElement('script')
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&libraries=marker`
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&libraries=marker&language=es&region=PA`
       script.async = true
       script.onload = () => resolve()
       script.onerror = () => {
@@ -21,3 +21,4 @@ export function loadGoogleMaps(key: string) {
   }
   return loading
 }
+

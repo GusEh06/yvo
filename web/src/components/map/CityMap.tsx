@@ -38,17 +38,18 @@ export function CityMap(props: CityMapProps) {
 
   if (mode === 'google') {
     return (
-      <MapErrorBoundary onError={() => setMode('leaflet')}>
+      <MapErrorBoundary key="google" onError={() => setMode('leaflet')}>
         <GoogleCityMap key={theme} {...props} onUnavailable={() => setMode('leaflet')} />
       </MapErrorBoundary>
     )
   }
 
   return (
-    <MapErrorBoundary>
+    <MapErrorBoundary key="leaflet">
       <LeafletCityMap {...props} />
     </MapErrorBoundary>
   )
 }
 
 export type { CityMapProps, MapMarker } from '@/components/map/types'
+

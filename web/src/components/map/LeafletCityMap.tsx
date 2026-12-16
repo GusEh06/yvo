@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import type { MapPoint } from '@/api/types'
 import { brandColor } from '@/brand/colors'
 import { markerHtml } from '@/components/map/markerHtml'
+import { partirRuta } from '@/components/map/partirRuta'
 import type { CityMapProps, MapMarker } from '@/components/map/types'
 import { PANAMA_CENTER } from '@/domain/geo'
 import { useTheme } from '@/components/theme/ThemeProvider'
@@ -92,6 +93,9 @@ export function LeafletCityMap({
   const positions = (route ?? []).map((point) => [point.lat, point.lng] as [number, number])
   const casing = brandColor('route-casing')
   const line = brandColor('route')
+  const courier = markers.find((marker) => marker.kind === 'courier')
+  const { recorrido, pendiente } = partirRuta(route ?? [], courier?.position)
+  const enMapa = (tramo: typeof recorrido) => tramo.map((point) => [point.lat, point.lng] as [number, number])
 
   return (
     <div className={cn('h-full min-h-72 overflow-hidden rounded-2xl border border-border', onPick && 'cursor-crosshair', className)}>
@@ -118,8 +122,9 @@ export function LeafletCityMap({
         />
         {positions.length > 1 ? (
           <>
-            <Polyline positions={positions} pathOptions={{ color: casing, weight: 8, opacity: 0.85 }} />
-            <Polyline positions={positions} pathOptions={{ color: line, weight: 4, opacity: 1 }} />
+            <Polyline positions={positions} pathOptions={{ color: casing, weight: 9, opacity: 0.9 }} />
+            {recorrido.length > 1 ? <Polyline positions={enMapa(recorrido)} pathOptions={{ color: line, weight: 5, opacity: 0.35 }} /> : null}
+            <Polyline positions={enMapa(pendiente)} pathOptions={{ color: line, weight: 5, opacity: 1 }} />
           </>
         ) : null}
         {markers.map((marker) => (
@@ -130,3 +135,4 @@ export function LeafletCityMap({
     </div>
   )
 }
+

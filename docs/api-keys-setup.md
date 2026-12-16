@@ -134,10 +134,32 @@ curl -X POST "https://routes.googleapis.com/directions/v2:computeRoutes" \
   -H "Content-Type: application/json" \
   -H "X-Goog-Api-Key: $GOOGLE_MAPS_SERVER_KEY" \
   -H "X-Goog-FieldMask: routes.distanceMeters,routes.duration" \
-  -d '{"origin":{"location":{"latLng":{"latitude":8.9824,"longitude":-79.5199}}},"destination":{"location":{"latLng":{"latitude":9.0,"longitude":-79.5}}},"travelMode":"TWO_WHEELER"}'
+  -d '{"origin":{"location":{"latLng":{"latitude":8.9824,"longitude":-79.5199}}},"destination":{"location":{"latLng":{"latitude":9.0,"longitude":-79.5}}},"travelMode":"DRIVE"}'
 ```
 
-Debe responder `distanceMeters`. Si recibes `REQUEST_DENIED` o `PERMISSION_DENIED`: revisa que la facturación esté vinculada, que Routes API esté habilitada y que la restricción de IP/API de la clave lo permita. (Si `TWO_WHEELER` no está disponible para la zona, usa `DRIVE`; Yvo solo usa distancia, no tráfico.)
+Debe responder `distanceMeters`. Si recibes `REQUEST_DENIED` o `PERMISSION_DENIED`: revisa que la facturación esté vinculada, que Routes API esté habilitada y que la restricción de IP/API de la clave lo permita. Yvo usa `DRIVE`: con `TWO_WHEELER` Routes API responde `{}` en Panamá. Solo usa distancia, no tráfico.
+
+### 1.5 Verificado con Google real (15 de diciembre de 2026)
+
+Se probó el backend en local con `MAPS_PROVIDER=google` y la clave de servidor (Geocoding API y Routes API habilitadas), contra Postgres 16 en Docker. Solo en local: CI y e2e siguen en mock y ninguna clave está en el repo.
+
+| Prueba | Resultado |
+| --- | --- |
+| `POST /geo/geocodificar` con Calle 50 en Obarrio, Plaza de la Independencia, Vía España, Multiplaza Pacific, Albrook Mall, Hospital Punta Pacífica y Tocumen | `200` con `direccion`, `lat`, `lng` y `h3`. De 114 a 387 ms |
+| Consulta sin sentido, o una dirección de otro país | `422` `VALIDACION` en `consulta`: «No encontramos esa dirección en Panamá.» |
+| `POST /geo/ruta` Calle 50 → Plaza de la Independencia | `km_ruta` 6.686 (Google: 6686 m) con 123 puntos de polilínea |
+| `POST /cotizaciones` Calle 50 → Albrook Mall, mediano, valor 80.00, con seguro | `km_recta` 4.103, `km_ruta` 6.678, exceso 0.934 km, total B/. 8.50 |
+| `GET /config/publica` con `PAYMENTS_PROVIDER=stripe` | `mapa.proveedor` `google`, `map_id` y `clave_publicable` `pk_test_…`. Sin claves secretas |
+| Flujo completo por API (negocio cotiza, crea y confirma; soporte asigna; repartidor acepta, recoge con foto, manda ubicaciones por REST; el rastreo público las recibe por WebSocket; entrega con PIN) | Todos los pasos en `2xx`. El PIN malo da `422` `PIN_INVALIDO` |
+
+Lo que falló y se corrigió en este paso:
+
+- Routes API respondía `{}` a `TWO_WHEELER` en Panamá, así que toda ruta nueva daba `503`. Ahora usa `DRIVE`.
+- Sin `polylineEncoding: GEO_JSON_LINESTRING` la respuesta trae `encodedPolyline` y la ruta quedaba sin puntos. Ahora se pide GeoJSON.
+- Con `components=country:PA`, Geocoding no da `ZERO_RESULTS` para una consulta que no entiende: da el centroide del país. Ahora un resultado de país, provincia, distrito o ciudad es el `422` de arriba.
+- Google antepone a veces un Plus Code («XF28+X4M …») a la dirección. Ahora se quita.
+
+Pendiente: `GOOGLE_MAPS_MAP_ID` (y los `VITE_GOOGLE_MAPS_*` y `EXPO_PUBLIC_GOOGLE_MAPS_*`) no estaban en el `.env` con el que se probó, así que el Map ID real y el mapa dibujado en web y móvil no se verificaron. Google casi nunca devuelve `barrio` en direcciones de calle: la API lo deja `null`.
 
 ---
 
