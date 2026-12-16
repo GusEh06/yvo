@@ -19,6 +19,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/http/respond"
 	"github.com/GusEh06/yvo/backend/app/repositories/tariffstore"
 	"github.com/GusEh06/yvo/backend/app/services/assignment"
+	"github.com/GusEh06/yvo/backend/app/services/payments"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
 )
@@ -31,12 +32,14 @@ type Controller struct {
 	idempotency func() tariff.Store
 	now         func() time.Time
 	vencer      func(ctx context.Context)
+	pagos       *payments.Service
 }
 
 // NewController wires PostgreSQL.
 func NewController() *Controller {
 	return &Controller{
 		svc:         shipments.New(),
+		pagos:       payments.New(),
 		idempotency: func() tariff.Store { return tariffstore.New() },
 		now:         time.Now,
 		vencer: func(ctx context.Context) {
@@ -229,7 +232,20 @@ func (c *Controller) Confirm(ctx contractshttp.Context) contractshttp.Response {
 	if err != nil {
 		return writeErr(ctx, err)
 	}
-	result, err := c.svc.Confirmar(ctx, actor, ctx.Request().Route("envio_id"))
+	id := ctx.Request().Route("envio_id")
+	result, err := c.svc.Confirmar(ctx, actor, id)
+	if errors.Is(err, shipments.ErrPagoPendiente) && c.pagos != nil {
+		// Stripe (#20): either Stripe already took the money and confirmar
+		// runs again, or the answer is 402 with the PaymentIntent.
+		pago, pagado, perr := c.pagos.Cobro(ctx, actor, id)
+		if perr != nil {
+			return writeErr(ctx, perr)
+		}
+		if !pagado {
+			return writeErr(ctx, payments.PagoRequerido(pago))
+		}
+		result, err = c.svc.Confirmar(ctx, actor, id)
+	}
 	if err != nil {
 		return writeErr(ctx, err)
 	}

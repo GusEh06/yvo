@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/GusEh06/yvo/backend/app/services/payments"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tickets"
 )
@@ -35,15 +36,17 @@ func NuevoServicio(envios *shipments.Service) *Servicio {
 // Hub exposes the socket registry.
 func (s *Servicio) Hub() *Hub { return s.hub }
 
-// Escuchar subscribes the broadcaster to every committed shipment and ticket
-// change. It returns the function that stops it.
+// Escuchar subscribes the broadcaster to every committed shipment, ticket
+// and pago change. It returns the function that stops it.
 func (s *Servicio) Escuchar() func() {
 	difusor := NuevoDifusor(s.hub)
 	stopEnvios := shipments.Escuchar(difusor)
 	stopTickets := tickets.Escuchar(difusor)
+	stopPagos := payments.Escuchar(difusor)
 	stop := func() {
 		stopEnvios()
 		stopTickets()
+		stopPagos()
 	}
 	s.parar = stop
 	return stop

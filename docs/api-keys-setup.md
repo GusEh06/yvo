@@ -185,10 +185,12 @@ Pendiente: `GOOGLE_MAPS_MAP_ID` (y los `VITE_GOOGLE_MAPS_*` y `EXPO_PUBLIC_GOOGL
 2. Inicia sesión: `stripe login` y confirma en el navegador.
 3. Con el backend corriendo, reenvía al webhook de `specs/api.md` (`POST /api/v1/webhooks/stripe`):
    `stripe listen --forward-to localhost:3000/api/v1/webhooks/stripe`
+   El backend solo usa `payment_intent.succeeded` (pago `pagado`) y `payment_intent.payment_failed` (pago `fallido`); para reenviar solo esos:
+   `stripe listen --forward-to localhost:3000/api/v1/webhooks/stripe --events payment_intent.succeeded,payment_intent.payment_failed`
 4. El comando imprime `Your webhook signing secret is whsec_...`. Cópialo en `backend/.env`:
    `STRIPE_WEBHOOK_SECRET=whsec_...`
    Ese valor es distinto en cada máquina y puede cambiar; si falla la firma, vuelve a ejecutar el paso 3 y copia el nuevo.
-5. En otra terminal dispara un evento de prueba: `stripe trigger payment_intent.succeeded`.
+5. En otra terminal dispara un evento de prueba: `stripe trigger payment_intent.succeeded`. Ese PaymentIntent no es de ningún envío: el backend responde `200` y no cambia nada. Para el flujo real, confirma un envío de una persona (`402` con el `client_secret`) y paga ese PaymentIntent con `4242 4242 4242 4242` o `pm_card_visa`.
 
 ### 2.3 Tarjetas de prueba
 
@@ -208,7 +210,7 @@ Con `PAYMENTS_PROVIDER=mock` (valor por defecto):
 - Web y móvil, sin `pk_test_`, muestran un formulario de tarjeta simulado (no hay Stripe.js real) y el flujo sigue hasta "pagado".
 - El seguro ficticio y la tarifa se calculan igual; solo cambia quién cobra.
 
-Con `PAYMENTS_PROVIDER=stripe`, confirmar sin un pago ya respondido deja el envío en `cotizado` y responde `402` `PAGO_REQUERIDO`. El evento `payment_intent.succeeded` en `POST /api/v1/webhooks/stripe` pasa el pago a `pagado`. La firma usa `STRIPE_WEBHOOK_SECRET`.
+Con `PAYMENTS_PROVIDER=stripe`, confirmar sin un pago ya respondido deja el envío en `cotizado` y responde `402` `PAGO_REQUERIDO`. El evento `payment_intent.succeeded` en `POST /api/v1/webhooks/stripe` pasa el pago a `pagado`. La firma usa `STRIPE_WEBHOOK_SECRET`: sin ese valor el webhook responde `503` `PROVEEDOR_NO_DISPONIBLE` (la API arranca igual y lo avisa en el log) y con una firma mala `400` `FIRMA_INVALIDA`. Si el webhook no llegó, volver a confirmar lee el PaymentIntent en Stripe y, si ya está `succeeded`, el envío se confirma.
 
 ---
 
