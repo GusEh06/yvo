@@ -83,3 +83,50 @@ describe('posición con rumbo y ETA', () => {
     expect(fraseEta({ ...rastreo, estado: 'entregado', eta_segundos: 90 })).toBeNull()
   })
 })
+
+describe('marco envio.estado del enlace público', () => {
+  const completo = {
+    ...rastreo,
+    ruta: [
+      { lat: 8.9824, lng: -79.5196 },
+      { lat: 8.9521, lng: -79.5347 },
+    ],
+    linea_de_tiempo: [{ id: 'e1', tipo: 'confirmado', mensaje: 'Quedó confirmado.', ocurrido_en: '2026-12-15T14:00:00.000Z' }],
+  } as RastreoPublico
+
+  it('mezcla el marco y conserva ruta y linea_de_tiempo si no vienen', () => {
+    const vista: VistaSeguimiento = { rastreo: completo, error: null, aviso: 'Se cortó el seguimiento. Reconectando…' }
+    const siguiente = aplicarMarco(vista, {
+      tipo: 'envio.estado',
+      ocurrido_en: '2026-12-15T15:05:00.000Z',
+      datos: { codigo: 'YVO-4K7M', estado: 'entregado', estado_texto: 'Ya llegó a Casco Antiguo.', ruta: undefined },
+    })
+    expect(siguiente.rastreo?.estado).toBe('entregado')
+    expect(siguiente.rastreo?.estado_texto).toBe('Ya llegó a Casco Antiguo.')
+    expect(siguiente.rastreo?.ruta).toEqual(completo.ruta)
+    expect(siguiente.rastreo?.linea_de_tiempo).toEqual(completo.linea_de_tiempo)
+    expect(siguiente.rastreo?.origen).toEqual(completo.origen)
+    expect(siguiente.aviso).toBeNull()
+  })
+
+  it('sin rastreo previo deja listas vacías en vez de undefined', () => {
+    const siguiente = aplicarMarco({ rastreo: null, error: null, aviso: null }, {
+      tipo: 'envio.estado',
+      ocurrido_en: '2026-12-15T15:05:00.000Z',
+      datos: { codigo: 'YVO-4K7M', estado: 'en_camino', estado_texto: 'Ricardo va en camino a Casco Antiguo.' },
+    })
+    expect(siguiente.rastreo?.linea_de_tiempo).toEqual([])
+    expect(siguiente.rastreo?.ruta).toEqual([])
+  })
+
+  it('si el marco trae ruta y linea_de_tiempo, mandan las del marco', () => {
+    const nueva = [{ lat: 1, lng: 1 }, { lat: 2, lng: 2 }]
+    const siguiente = aplicarMarco({ rastreo: completo, error: null, aviso: null }, {
+      tipo: 'envio.estado',
+      ocurrido_en: '2026-12-15T15:05:00.000Z',
+      datos: { ...completo, ruta: nueva, linea_de_tiempo: [] },
+    })
+    expect(siguiente.rastreo?.ruta).toEqual(nueva)
+    expect(siguiente.rastreo?.linea_de_tiempo).toEqual([])
+  })
+})
