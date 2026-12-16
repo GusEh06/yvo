@@ -40,7 +40,8 @@ async function paso(nombre, fn) {
 }
 
 async function http(metodo, ruta, { token, cuerpo, form, esperado } = {}) {
-  const headers = {};
+  // Como el navegador: cada llamada lleva el Origin de la web, y la API tiene que permitirlo.
+  const headers = { Origin: RAIZ_WEB };
   if (token) headers.Authorization = "Bearer " + token;
   let body;
   if (form) {
@@ -60,6 +61,7 @@ async function http(metodo, ruta, { token, cuerpo, form, esperado } = {}) {
   if (esperado !== undefined) {
     assert.equal(res.status, esperado, metodo + " " + ruta + " -> " + res.status + " " + texto.slice(0, 400));
   }
+  assert.equal(res.headers.get("access-control-allow-origin"), RAIZ_WEB, metodo + " " + ruta + " sin Access-Control-Allow-Origin para " + RAIZ_WEB);
   return { status: res.status, json, texto, datos: json?.datos, error: json?.error };
 }
 
@@ -132,6 +134,20 @@ async function main() {
     await esperarApi();
     const r = await http("GET", "/health", { esperado: 200 });
     assert.equal(r.datos?.database ?? r.datos?.base ?? "up", "up");
+  });
+
+  await paso("CORS: el preflight OPTIONS de la web pasa (como en el navegador)", async () => {
+    for (const ruta of ["/auth/login", "/envios"]) {
+      const res = await fetch(API + ruta, {
+        method: "OPTIONS",
+        headers: { Origin: RAIZ_WEB, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" },
+        signal: AbortSignal.timeout(20000),
+      });
+      assert.equal(res.status, 204, "OPTIONS " + ruta + " -> " + res.status);
+      assert.equal(res.headers.get("access-control-allow-origin"), RAIZ_WEB, "OPTIONS " + ruta + " sin Access-Control-Allow-Origin");
+      assert.match(res.headers.get("access-control-allow-methods") ?? "", /POST/);
+      assert.match((res.headers.get("access-control-allow-headers") ?? "").toLowerCase(), /authorization/);
+    }
   });
 
   const tokens = await paso("sesiones: Ana (negocio), Carla (soporte), admin y José (repartidor)", async () => {

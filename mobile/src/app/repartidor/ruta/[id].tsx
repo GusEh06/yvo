@@ -6,7 +6,7 @@ import { cliente, useSeguimiento } from '@/datos';
 import { compartirWhatsApp } from '@/lib/whatsapp';
 import { useUbicacionRepartidor } from '@/mapa/gps';
 import { formatoDistancia, indiceCercano, metrosDesde } from '@/mapa/geometria';
-import { puntosDe } from '@/mapa/ruta';
+import { useRuta } from '@/mapa/usarRuta';
 import { useSimulador } from '@/mapa/usarSimulador';
 import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
@@ -21,6 +21,7 @@ export default function EnCamino() {
   const [simulando, setSimulando] = useState(false);
   const insets = useSafeAreaInsets();
   const envio = datos?.envio;
+  const ruta = useRuta(envio);
   const enCamino = envio?.estado === 'en_camino';
   const gps = useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado, simulando);
 
@@ -57,7 +58,6 @@ export default function EnCamino() {
     );
   }
 
-  const ruta = puntosDe(envio.id);
   const posicion = datos?.posicion;
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
   const centro = posicion ?? { lat: envio.origen.lat, lng: envio.origen.lng };

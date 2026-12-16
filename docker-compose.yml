@@ -44,6 +44,8 @@ services:
       APP_HOST: 0.0.0.0
       APP_PORT: "3000"
       URL_PUBLICA: http://localhost:${DEMO_WEB_PORT:-5173}
+      # Orígenes extra para CORS, separados por coma. Vacío: :5173, :5273 y URL_PUBLICA.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       LOG_CHANNEL: stack
       LOG_LEVEL: info
       DB_CONNECTION: postgres

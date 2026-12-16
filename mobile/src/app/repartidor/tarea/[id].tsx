@@ -1,4 +1,5 @@
 import { Boton } from '@/componentes/Boton';
+import { Mapa } from '@/componentes/Mapa';
 import { Acento, EstadoCargando, EstadoError } from '@/componentes/Estados';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Paradas } from '@/componentes/Paradas';
@@ -6,7 +7,8 @@ import { Volver } from '@/componentes/Volver';
 import { accionSiguiente, cliente, useEnvio } from '@/datos';
 import { compartirWhatsApp } from '@/lib/whatsapp';
 import { useUbicacionRepartidor } from '@/mapa/gps';
-import { espacio, tipo } from '@/tema/tokens';
+import { useRuta } from '@/mapa/usarRuta';
+import { espacio, radio, tipo } from '@/tema/tokens';
 
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -17,6 +19,7 @@ export default function DetalleTarea() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { envio, estado, error, recargar } = useEnvio(id);
   useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado);
+  const ruta = useRuta(envio);
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
 
@@ -115,6 +118,16 @@ export default function DetalleTarea() {
         <View style={estilos.bloque}>
           <Paradas recogida={envio.origen} entrega={envio.destino} />
         </View>
+        <View style={estilos.mapa}>
+          <Mapa
+            centro={{ lat: (envio.origen.lat + envio.destino.lat) / 2, lng: (envio.origen.lng + envio.destino.lng) / 2 }}
+            zoom={13}
+            ruta={ruta ?? undefined}
+            origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
+            destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
+            interactivo={false}
+          />
+        </View>
       </View>
     </Pantalla>
   );
@@ -125,4 +138,5 @@ const estilos = StyleSheet.create({
   titulo: { marginTop: espacio.md },
   bloque: { marginTop: espacio.xxl },
   acciones: { gap: espacio.sm },
+  mapa: { marginTop: espacio.lg, height: 200, borderRadius: radio.control, overflow: 'hidden' },
 });

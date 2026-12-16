@@ -51,3 +51,7 @@ El seguimiento público es `yvo://rastreo/{token}` y `https://yvo.pa/r/{token}`.
 npm run comprobar:simulador
 npm run simular -- --pasos 5 --intervalo 0
 ```
+
+### Mapa de Google
+
+Con `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY` y `EXPO_PUBLIC_GOOGLE_MAPS_IOS_KEY` (claves del Maps SDK, distintas de la clave web) y, si quieres el estilo de marca, `EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID`, los mapas usan Google. `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` sirve de respaldo para las dos plataformas. La línea de la ruta viene del backend (`GET /rastreo/{token}`): para que sea la de Google corre el API con `MAPS_PROVIDER=google` y su propia `GOOGLE_MAPS_SERVER_KEY`. Google no funciona en Expo Go: hace falta un development build (`npx expo run:android` o `npx expo run:ios`). Sin clave, en Expo Go y en la web queda el mapa de respaldo, así que la app nunca se bloquea por la clave.
