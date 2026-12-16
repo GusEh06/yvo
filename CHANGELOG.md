@@ -8,6 +8,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 ## [Unreleased]
 
 ### Fixed
+- CI: las imágenes oficiales (postgres, golang, alpine, node, nginx) se bajan del espejo público de Amazon ECR (`public.ecr.aws/docker/library/...`) en vez de Docker Hub, que cortaba el e2e con 429. Cierra #128.
 - La ruta del mapa llegaba gruesa: Routes se pedía sin `polylineQuality` y devolvía la polilínea OVERVIEW (unos 112 puntos donde HIGH_QUALITY da 326), que se dibujaba como pocos tramos rectos cortando manzanas. Ahora se pide `HIGH_QUALITY`, `pares_celda.ruta_hq` marca las rutas de calle completas y, con proveedor real, un par recto, grueso o con la ruta dibujada a mano de la demo se vuelve a medir una vez (el precio no cambia). Cierra #118.
 
 ### Changed

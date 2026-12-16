@@ -7,7 +7,7 @@ name: yvo-demo
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: public.ecr.aws/docker/library/postgres:16-alpine
     environment:
       POSTGRES_DB: yvo
       POSTGRES_USER: yvo
