@@ -317,7 +317,16 @@ func (s *Service) Ver(ctx context.Context, actor Actor, id string) (Envio, error
 	if err := visible(ctx, db, actor, id); err != nil {
 		return Envio{}, err
 	}
-	return loadEnvio(ctx, db, id)
+	envio, err := loadEnvio(ctx, db, id)
+	if err != nil {
+		return Envio{}, err
+	}
+	// The detail, the courier's offers and the active shipment carry the
+	// street route (Envio.ruta); lists do not.
+	if envio.Ruta, err = RutaDe(ctx, db, envio); err != nil {
+		return Envio{}, err
+	}
+	return envio, nil
 }
 
 // LineaDeTiempo is GET /api/v1/envios/{id}/linea-de-tiempo, oldest first,

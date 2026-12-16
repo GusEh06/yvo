@@ -78,12 +78,19 @@ func TestValidarIniciar(t *testing.T) {
 	id := "f6000001-0000-4000-8000-000000000001"
 	p, err := IniciarInput{EnvioID: id}.Validar()
 	require.NoError(t, err)
-	require.Equal(t, Parametros{EnvioID: id, AutoAceptar: true, IntervaloMS: 2000, Hasta: "en_camino"}, p)
+	require.Equal(t, Parametros{EnvioID: id, AutoAceptar: true, IntervaloMS: 2000, Hasta: "en_camino", VelocidadKmh: 35}, p)
 
 	no, ms := false, 250
-	p, err = IniciarInput{EnvioID: " " + id + " ", AutoAceptar: &no, IntervaloMS: &ms, Hasta: "recogido"}.Validar()
+	vel := 60
+	p, err = IniciarInput{EnvioID: " " + id + " ", AutoAceptar: &no, IntervaloMS: &ms, Hasta: "recogido", VelocidadKmh: &vel}.Validar()
 	require.NoError(t, err)
-	require.Equal(t, Parametros{EnvioID: id, AutoAceptar: false, IntervaloMS: 250, Hasta: "recogido"}, p)
+	require.Equal(t, Parametros{EnvioID: id, AutoAceptar: false, IntervaloMS: 250, Hasta: "recogido", VelocidadKmh: 60}, p)
+
+	for _, mala := range []int{4, 121} {
+		v := mala
+		_, err = IniciarInput{EnvioID: id, VelocidadKmh: &v}.Validar()
+		require.Error(t, err, mala)
+	}
 
 	for nombre, in := range map[string]IniciarInput{
 		"envio_id":      {},

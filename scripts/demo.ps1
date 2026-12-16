@@ -5,12 +5,14 @@
   ./scripts/demo.ps1             # levanta todo y dice las URLs
   ./scripts/demo.ps1 -Movil      # opcional, sin verificar: intenta abrir Expo contra la API local (la demo normal no incluye la app móvil)
   ./scripts/demo.ps1 -WebMocks   # la web usa los mocks en vez de la API
+  ./scripts/demo.ps1 -MapsMock   # rutas en mock aunque backend/.env tenga GOOGLE_MAPS_SERVER_KEY
   ./scripts/demo.ps1 -Abajo      # apaga todo (conserva los datos)
   ./scripts/demo.ps1 -Reset      # apaga todo y borra la base
 #>
 param(
   [switch]$Movil,
   [switch]$WebMocks,
+  [switch]$MapsMock,
   [switch]$Abajo,
   [switch]$Reset
 )
@@ -22,6 +24,15 @@ $raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $raiz
 
 function Falla($texto) { Write-Host "x $texto" -ForegroundColor Red; exit 1 }
+
+# LeerEnv devuelve el valor de una variable de un archivo .env, o '' si no está. Nunca lo imprime.
+function LeerEnv($archivo, $nombre) {
+  if (-not (Test-Path $archivo)) { return '' }
+  foreach ($linea in Get-Content $archivo) {
+    if ($linea -match "^\s*$nombre\s*=(.*)$") { return $Matches[1].Trim().Trim('"').Trim("'") }
+  }
+  return ''
+}
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Falla 'No encuentro Docker. Instala Docker Desktop y vuelve a correr este script.' }
 docker info 2>&1 | Out-Null
@@ -36,6 +47,19 @@ if ($Abajo -or $Reset) {
 
 if ($WebMocks) { $env:DEMO_WEB_MOCKS = 'true' }
 
+# Mapas: con GOOGLE_MAPS_SERVER_KEY en backend/.env la API pide rutas reales (Routes API); si no, mock.
+$claveMaps = LeerEnv (Join-Path $raiz 'backend/.env') 'GOOGLE_MAPS_SERVER_KEY'
+if ($claveMaps -and -not $MapsMock) {
+  $env:MAPS_PROVIDER = 'google'
+  $env:GOOGLE_MAPS_SERVER_KEY = $claveMaps
+  $modoMapas = 'Google (clave de backend/.env)'
+}
+else {
+  $env:MAPS_PROVIDER = 'mock'
+  Remove-Item Env:GOOGLE_MAPS_SERVER_KEY -ErrorAction SilentlyContinue
+  $modoMapas = 'mock (sin clave)'
+}
+$claveMaps = $null
 # El mapa de Google: web/.env no entra a la imagen, así que la llave y el Map ID se pasan como build args.
 # Se leen de web/.env.local o web/.env si no vienen ya en el entorno. Los valores nunca se imprimen.
 function LeerVariableWeb($nombre) {
@@ -66,6 +90,7 @@ Write-Host ''
 Write-Host 'Demo lista' -ForegroundColor Green
 Write-Host '  API    http://localhost:3000/api/v1/health'
 Write-Host "  Web    http://localhost:5173  ($modoWeb)"
+Write-Host "  Rutas  $modoMapas"
 Write-Host "  Mapa   $mapa"
 Write-Host '  Seguimiento público: http://localhost:5173/r/<token>'
 Write-Host ''

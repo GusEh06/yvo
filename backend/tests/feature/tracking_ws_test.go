@@ -501,7 +501,7 @@ func (s *TrackingSuite) TestWSCicloCompletoYSinFugasPublicas() {
 	s.Equal("en_camino", publico.esperar("envio.estado", canalR).datos()["estado"])
 	publico.esperarDonde("envio.timeline", canalR, "tipo", "en_camino")
 	pu := publico.esperar("envio.ubicacion", canalR)
-	s.ElementsMatch([]string{"lat", "lng", "rumbo", "velocidad_kmh", "registrado_en"}, keys(pu.datos()))
+	s.ElementsMatch([]string{"lat", "lng", "rumbo", "heading", "velocidad_kmh", "distancia_restante_m", "eta_segundos", "registrado_en"}, keys(pu.datos()))
 
 	status, body = s.cs.sh.call(http.MethodPost, "/api/v1/envios/"+id+"/pin/regenerar", s.cs.sh.tok(envCarla), nil)
 	s.Require().Equal(http.StatusOK, status, body)

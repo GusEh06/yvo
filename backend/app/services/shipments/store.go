@@ -52,7 +52,8 @@ SELECT e.id::text, e.codigo, e.token_rastreo, e.cotizacion_id::text, t.version, 
 	e.tamano, e.valor_declarado::text, e.quiere_seguro, e.monto_total::text, e.moneda,
 	e.pin_bloqueado, e.pin_intentos, e.foto_recogida_url, e.foto_entrega_url,
 	e.confirmado_en, e.creado_en, e.actualizado_en,
-	ub.lat::float8, ub.lng::float8, ub.rumbo::float8, ub.velocidad_kmh::float8, ub.precision_m::float8, ub.registrado_en
+	ub.lat::float8, ub.lng::float8, ub.rumbo::float8, ub.velocidad_kmh::float8, ub.precision_m::float8, ub.registrado_en,
+	ub.distancia_restante_m, ub.eta_segundos
 FROM envios e
 LEFT JOIN tarifas t ON t.id = e.tarifa_id
 LEFT JOIN usuarios ru ON ru.id = e.repartidor_id
@@ -64,7 +65,7 @@ LEFT JOIN LATERAL (
 	ORDER BY a.ofrecida_en DESC LIMIT 1
 ) oferta ON TRUE
 LEFT JOIN LATERAL (
-	SELECT u.lat, u.lng, u.rumbo, u.velocidad_kmh, u.precision_m, u.registrado_en
+	SELECT u.lat, u.lng, u.rumbo, u.velocidad_kmh, u.precision_m, u.registrado_en, u.distancia_restante_m, u.eta_segundos
 	FROM ubicaciones u WHERE u.envio_id = e.id
 	ORDER BY u.registrado_en DESC, u.id ASC LIMIT 1
 ) ub ON TRUE`
@@ -84,6 +85,7 @@ func scanEnvio(row scanner) (Envio, error) {
 		ubLat, ubLng                         sql.NullFloat64
 		ubRumbo, ubVelocidad, ubPrecision    sql.NullFloat64
 		ubRegistrado                         sql.NullTime
+		ubRestante, ubEta                    sql.NullInt64
 	)
 	err := row.Scan(
 		&e.ID, &e.Codigo, &token, &cotizacion, &version, &e.Estado,
@@ -94,6 +96,7 @@ func scanEnvio(row scanner) (Envio, error) {
 		&e.PinBloqueado, &e.PinIntentos, &fotoRecogida, &fotoEntrega,
 		&confirmado, &creado, &actualizado,
 		&ubLat, &ubLng, &ubRumbo, &ubVelocidad, &ubPrecision, &ubRegistrado,
+		&ubRestante, &ubEta,
 	)
 	if err != nil {
 		return Envio{}, err
@@ -153,7 +156,8 @@ func scanEnvio(row scanner) (Envio, error) {
 	if ubLat.Valid && ubLng.Valid && ubRegistrado.Valid {
 		e.UbicacionActual = &Ubicacion{
 			Lat: ubLat.Float64, Lng: ubLng.Float64,
-			Rumbo: nullFloat(ubRumbo), VelocidadKmh: nullFloat(ubVelocidad), PrecisionM: nullFloat(ubPrecision),
+			Rumbo: nullFloat(ubRumbo), Heading: nullFloat(ubRumbo), VelocidadKmh: nullFloat(ubVelocidad), PrecisionM: nullFloat(ubPrecision),
+			DistanciaRestanteM: nullInt(ubRestante), EtaSegundos: nullInt(ubEta),
 			RegistradoEn: tariff.FormatTime(ubRegistrado.Time),
 		}
 		km := domain.DistanciaKm(ubLat.Float64, ubLng.Float64, e.Destino.Lat, e.Destino.Lng)
@@ -297,6 +301,14 @@ func liberarRepartidor(ctx context.Context, q querier, repartidorID, envioID str
 			AND estado IN ('aceptado', 'recogido', 'en_camino', 'incidencia')
 		)`, repartidorID, envioID)
 	return err
+}
+
+func nullInt(v sql.NullInt64) *int {
+	if !v.Valid {
+		return nil
+	}
+	n := int(v.Int64)
+	return &n
 }
 
 func nullFloat(v sql.NullFloat64) *float64 {

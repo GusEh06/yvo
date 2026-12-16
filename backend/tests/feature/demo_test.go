@@ -3,9 +3,11 @@ package feature
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/GusEh06/yvo/backend/app/services/assignment"
 	"github.com/GusEh06/yvo/backend/app/services/courier"
+	"github.com/GusEh06/yvo/backend/app/services/recorrido"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/simulator"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
@@ -83,6 +86,27 @@ func (s *DemoSuite) esperarSesion(id, estado string, plazo time.Duration) {
 	s.Require().Eventually(func() bool {
 		return s.estadoSesion(id) == estado
 	}, plazo, 20*time.Millisecond, "la sesión no llegó a %s", estado)
+}
+
+// velocidadTest is the simulator speed of the full walks: 120 km/h with the
+// 2 s minimum step is about 67 m a point, so the 6 km route takes ~92.
+const velocidadTest = 120
+
+// recorrido is the walk the simulator should emit for a shipment at
+// velocidadTest: its street route cut in steps.
+func (s *DemoSuite) recorrido(id string) []tariff.LatLng {
+	status, body := s.sh().call(http.MethodGet, "/api/v1/envios/"+id, s.sh().tok(envMaria), nil)
+	s.Require().Equal(http.StatusOK, status, body)
+	var ruta shipments.Ruta
+	s.Require().NoError(json.Unmarshal([]byte(mustJSON(envDatos(body)["ruta"])), &ruta))
+	s.Require().GreaterOrEqual(len(ruta.Polyline), 2)
+	pts := recorrido.Interpolar(ruta.Polyline, float64(velocidadTest)/3.6*2)
+	// The courier endpoint stores six decimals.
+	for i := range pts {
+		pts[i].Lat = math.Round(pts[i].Lat*1e6) / 1e6
+		pts[i].Lng = math.Round(pts[i].Lng*1e6) / 1e6
+	}
+	return pts
 }
 
 // confirmado is a confirmed shipment of María, offered to nobody.
@@ -230,17 +254,21 @@ func (s *DemoSuite) TestSimuladorRecorreYLlegaPorWebSocket() {
 	maria.suscribirOk("envio." + id)
 	publico.suscribirOk("rastreo." + token)
 
-	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "intervalo_ms": 100})
+	polilinea := s.recorrido(id)
+	total := strconv.Itoa(len(polilinea))
+	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "intervalo_ms": 100, "velocidad_kmh": velocidadTest})
 	s.Require().Equal(http.StatusAccepted, status, body)
-	s.Equal(map[string]any{"envio_id": id, "estado": "corriendo", "intervalo_ms": 100.0, "hasta": "en_camino", "puntos": 38.0}, envDatos(body))
+	s.Equal(map[string]any{"envio_id": id, "estado": "corriendo", "intervalo_ms": 100.0, "hasta": "en_camino", "puntos": float64(len(polilinea))}, envDatos(body))
 
 	// The courier took the shipment and uploaded the sample photo, all before the 202.
 	s.Equal(envJose, s.sh().scalar(`SELECT repartidor_id::text FROM envios WHERE id = $1`, id))
-	_, polilinea := tariff.RutaDemo()
 	for i := 0; i < 3; i++ {
 		f := maria.esperarDonde("envio.ubicacion", "envio."+id, "lat", polilinea[i].Lat)
 		s.InDelta(polilinea[i].Lng, f.datos()["lng"], 1e-9)
 		s.NotNil(f.datos()["rumbo"])
+		s.NotNil(f.datos()["heading"])
+		s.NotNil(f.datos()["distancia_restante_m"])
+		s.NotNil(f.datos()["eta_segundos"])
 		g := publico.esperarDonde("envio.ubicacion", "rastreo."+token, "lat", polilinea[i].Lat)
 		s.InDelta(polilinea[i].Lng, g.datos()["lng"], 1e-9)
 	}
@@ -254,14 +282,15 @@ func (s *DemoSuite) TestSimuladorRecorreYLlegaPorWebSocket() {
 	s.NoError(err)
 	s.Equal("ocupado", s.ts.cs.operativo(envJose))
 
-	// Let it finish: 38 points, then completado, still en_camino.
-	s.esperarSesion(id, "completado", 15*time.Second)
+	// Let it finish: every point, then completado, still en_camino.
+	s.esperarSesion(id, "completado", 45*time.Second)
 	status, body = s.sesion(id)
 	s.Require().Equal(http.StatusOK, status, body)
-	s.EqualValues(38, envDatos(body)["indice_actual"])
+	s.EqualValues(len(polilinea), envDatos(body)["indice_actual"])
+	s.EqualValues(len(polilinea), envDatos(body)["puntos"])
 	s.Equal("completado", envDatos(body)["estado"])
 	s.Equal("en_camino", envDatos(body)["hasta"])
-	s.Equal("38", s.puntos(id))
+	s.Equal(total, s.puntos(id))
 	s.Equal("en_camino", s.ts.cs.estado(id), "no entrega: el PIN lo pone una persona")
 	s.Equal("ocupado", s.ts.cs.operativo(envJose))
 	s.Equal("", s.sh().scalar(`SELECT coalesce(entregado_en::text, '') FROM envios WHERE id = $1`, id))
@@ -309,13 +338,14 @@ func (s *DemoSuite) TestDetenerUnaSesionCompletadaResponderDetenido() {
 
 func (s *DemoSuite) TestSimuladorNoSufreElMinimoDeCuatroSegundos() {
 	id := s.confirmado()
-	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "intervalo_ms": 100})
+	total := strconv.Itoa(len(s.recorrido(id)))
+	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "intervalo_ms": 100, "velocidad_kmh": velocidadTest})
 	s.Require().Equal(http.StatusAccepted, status, body)
-	s.esperarSesion(id, "completado", 15*time.Second)
+	s.esperarSesion(id, "completado", 45*time.Second)
 	// Every point was stored (the 4 s gap of the app does not apply to the
 	// simulator) and none was repeated.
-	s.Equal("38", s.puntos(id))
-	s.Equal("38", s.sh().scalar(`SELECT count(DISTINCT registrado_en)::text FROM ubicaciones WHERE envio_id = $1`, id))
+	s.Equal(total, s.puntos(id))
+	s.Equal(total, s.sh().scalar(`SELECT count(DISTINCT registrado_en)::text FROM ubicaciones WHERE envio_id = $1`, id))
 }
 
 func (s *DemoSuite) TestHastaRecogidoSeDetieneEnLaFoto() {
@@ -382,7 +412,8 @@ func (s *DemoSuite) TestIniciarYDetenerUnaSesion() {
 func (s *DemoSuite) TestSinAutoAceptarEsperaLaOferta() {
 	id := s.confirmado()
 	s.ts.cs.ofrecer(id, envJose)
-	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "auto_aceptar": false, "intervalo_ms": 100})
+	total := strconv.Itoa(len(s.recorrido(id)))
+	status, body := s.iniciar(s.admin(), map[string]any{"envio_id": id, "auto_aceptar": false, "intervalo_ms": 100, "velocidad_kmh": velocidadTest})
 	s.Require().Equal(http.StatusAccepted, status, body)
 
 	time.Sleep(500 * time.Millisecond)
@@ -392,8 +423,8 @@ func (s *DemoSuite) TestSinAutoAceptarEsperaLaOferta() {
 
 	status, body = s.sh().call(http.MethodPost, "/api/v1/repartidor/ofertas/"+id+"/aceptar", s.sh().tok(envJose), map[string]any{})
 	s.Require().Equal(http.StatusOK, status, body)
-	s.esperarSesion(id, "completado", 15*time.Second)
-	s.Equal("38", s.puntos(id))
+	s.esperarSesion(id, "completado", 45*time.Second)
+	s.Equal(total, s.puntos(id))
 	s.Equal("en_camino", s.ts.cs.estado(id))
 }
 
@@ -424,6 +455,42 @@ func (s *DemoSuite) TestCancelarElEnvioDetieneLaSesion() {
 
 // ---------------------------------------------------------------------------
 // Restart
+
+// A session whose walk cannot be loaded does not block the others on a
+// restart: it is marked detenido and released, and the rest resume.
+func (s *DemoSuite) TestReanudarSigueSiUnaSesionFalla() {
+	malo := s.confirmado()
+	bueno, _ := s.ts.cs.enCamino()
+	origen := s.sh().scalar(`SELECT origen::text FROM envios WHERE id = $1`, malo)
+	// The stored origin of the bad one no longer parses: its route cannot load.
+	s.sh().exec(`UPDATE envios SET origen = '"roto"'::jsonb WHERE id = $1`, malo)
+	defer s.sh().exec(`UPDATE envios SET origen = $2::jsonb WHERE id = $1`, malo, origen)
+	// The bad one comes first, as it did when the loop gave up on the rest.
+	for i, id := range []string{malo, bueno} {
+		s.sh().exec(`
+			INSERT INTO sesiones_simulador (id, envio_id, repartidor_id, estado, indice_actual, intervalo_ms, hasta, velocidad_kmh, iniciado_en, actualizado_en)
+			VALUES (gen_random_uuid(), $1, $2, 'corriendo', 0, 100, 'en_camino', $3, now() - make_interval(secs => $4), now())`,
+			id, envJose, velocidadTest, 10-i)
+	}
+	envios := shipments.New()
+	svc := simulator.NewService(envios, assignment.NewService(envios), courier.NewService(envios, courier.Disco{}), nil)
+	defer svc.Cerrar()
+	ctx := context.Background()
+
+	n, err := svc.Reanudar(ctx)
+	s.Require().NoError(err)
+	s.Equal(1, n, "solo arranca la que se puede reanudar")
+	s.Equal("detenido", s.estadoSesion(malo))
+	s.esperarSesion(bueno, "completado", 45*time.Second)
+	s.NotEqual("0", s.puntos(bueno))
+
+	// The bad one was released: once fixed, it can be taken up again.
+	s.sh().exec(`UPDATE envios SET origen = $2::jsonb WHERE id = $1`, malo, origen)
+	s.sh().exec(`UPDATE sesiones_simulador SET estado = 'corriendo' WHERE envio_id = $1`, malo)
+	n, err = svc.Reanudar(ctx)
+	s.Require().NoError(err)
+	s.Equal(1, n, "la sesión fallida no quedó reservada")
+}
 
 // A session survives a restart: the server goes away (rows stay corriendo)
 // and the next one picks the walk up where it was.

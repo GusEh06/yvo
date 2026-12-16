@@ -17,8 +17,8 @@
       "heading": 200.0,
       "velocidad_kmh": 28.0,
       "precision_m": 8.0,
-      "distancia_restante_m": 2350,
-      "eta_segundos": 395,
+      "distancia_restante_m": 2771,
+      "eta_segundos": 399,
       "registrado_en": "2026-12-15T14:24:00-05:00"
     },
     "ruta": {
@@ -176,7 +176,7 @@
           "lng": -79.5347
         }
       ],
-      "duracion_s": 1020,
+      "duracion_s": 875,
       "distancia_m": 6076
     },
     "moneda": "PAB",

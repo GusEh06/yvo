@@ -31,7 +31,17 @@ type CellPair struct {
 	KmExceso      string
 	MontoRecargo  string
 	Ruta          []LatLng
-	CalculadoEn   time.Time
+	// DuracionS is the route duration in seconds without traffic. Nil on
+	// rows stored before it existed.
+	DuracionS   *int
+	CalculadoEn time.Time
+}
+
+// RutaActualizable is a Store that can replace the cached route of a pair.
+// It is used to re-measure a straight two-point line cached in mock once a
+// real maps provider is configured.
+type RutaActualizable interface {
+	ActualizarRutaPar(ctx context.Context, id string, ruta []LatLng, duracionS *int) error
 }
 
 // QuoteRecord is a stored quote plus who asked for it.

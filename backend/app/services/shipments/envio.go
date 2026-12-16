@@ -20,12 +20,16 @@ type Repartidor struct {
 // Ubicacion is a stored GPS point. ubicacion_actual is the newest one of the
 // shipment (#11); #12 broadcasts it.
 type Ubicacion struct {
-	Lat          float64  `json:"lat"`
-	Lng          float64  `json:"lng"`
-	Rumbo        *float64 `json:"rumbo"`
-	VelocidadKmh *float64 `json:"velocidad_kmh"`
-	PrecisionM   *float64 `json:"precision_m"`
-	RegistradoEn string   `json:"registrado_en"`
+	Lat   float64  `json:"lat"`
+	Lng   float64  `json:"lng"`
+	Rumbo *float64 `json:"rumbo"`
+	// Heading is the same bearing as Rumbo (0 to 360), the name the map uses.
+	Heading            *float64 `json:"heading"`
+	VelocidadKmh       *float64 `json:"velocidad_kmh"`
+	PrecisionM         *float64 `json:"precision_m"`
+	DistanciaRestanteM *int     `json:"distancia_restante_m"`
+	EtaSegundos        *int     `json:"eta_segundos"`
+	RegistradoEn       string   `json:"registrado_en"`
 }
 
 // Envio is the Envio schema of specs/api.md. The PIN never leaves here.
@@ -59,6 +63,7 @@ type Envio struct {
 	FotoEntregaURL       *string     `json:"foto_entrega_url"`
 	Enlace               *string     `json:"enlace"`
 	UbicacionActual      *Ubicacion  `json:"ubicacion_actual"`
+	Ruta                 *Ruta       `json:"ruta"`
 	ConfirmadoEn         *string     `json:"confirmado_en"`
 	CreadoEn             string      `json:"creado_en"`
 	ActualizadoEn        string      `json:"actualizado_en"`
