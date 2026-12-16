@@ -48,7 +48,12 @@ func (m MockProvider) Route(_ context.Context, straightKm string, origin, destin
 	}, nil
 }
 
-// GoogleProvider calls Routes API computeRoutes. It sends no traffic fields.
+// GoogleProvider calls Routes API computeRoutes. It sends no traffic fields, so
+// the distance is the one of the plain road route.
+//
+// travelMode is DRIVE: Routes API answers TWO_WHEELER with an empty body in Panamá,
+// and without polylineEncoding GEO_JSON_LINESTRING it returns an encoded polyline
+// and no geoJsonLinestring (checked against the real API on 2026-12-15).
 type GoogleProvider struct {
 	Key      string
 	Endpoint string
@@ -69,9 +74,10 @@ func (g GoogleProvider) Route(ctx context.Context, _ string, origin, destination
 		endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes"
 	}
 	body, err := json.Marshal(map[string]any{
-		"origin":      latLngBody(origin),
-		"destination": latLngBody(destination),
-		"travelMode":  "TWO_WHEELER",
+		"origin":           latLngBody(origin),
+		"destination":      latLngBody(destination),
+		"travelMode":       "DRIVE",
+		"polylineEncoding": "GEO_JSON_LINESTRING",
 	})
 	if err != nil {
 		return RoutePath{}, err

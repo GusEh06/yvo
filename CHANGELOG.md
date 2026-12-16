@@ -10,6 +10,7 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 ### Changed
 
 - Web: el mapa de Google con Map ID (#59) ahora recorta el encuadre a la ruta, quita los controles de tipo de mapa, Street View y pantalla completa, respeta `interactive` y tiñe la ruta de magenta, con el tramo recorrido más tenue, igual que en el mapa abierto. Si la llave de Google no sirve (por ejemplo, un dominio sin permiso), la web cae al mapa de OpenStreetMap en vez de quedarse en blanco.
+- Google real verificado en local (#53): Geocoding, Routes, cotizar y el flujo completo con `MAPS_PROVIDER=google`. Se corrigen tres cosas en `backend/app/services/tariff/`: Routes pide `DRIVE` y `GEO_JSON_LINESTRING` (con `TWO_WHEELER` Google no devuelve ruta en Panamá y toda ruta nueva daba `503`), una consulta que Google resuelve solo como país, provincia, distrito o ciudad es `422` «No encontramos esa dirección en Panamá.» y se quita el Plus Code del principio de la dirección. Pruebas con respuestas grabadas y recortadas; CI y e2e siguen en mock. Resultado en `docs/api-keys-setup.md`, sección 1.5.
 - Prueba e2e del flujo completo (#62): `tests/e2e/flujo-completo.mjs` (Node, sin dependencias) recorre cotizar, confirmar, asignar, simulador, rastreo público por HTTP y WebSocket, y entrega con PIN contra la demo en mock. `scripts/e2e.sh` / `scripts/e2e.ps1` la corren en un stack aparte, `docker-compose.yml` acepta `DEMO_API_PORT` y `DEMO_WEB_PORT`, y hay un job `e2e` en CI. Documentado en `docs/ci.md`.
 - Demo con un comando (#60): `scripts/demo.ps1` y `scripts/demo.sh` levantan con Docker Compose Postgres, la API (migra y siembra) y la web, con Maps, pagos y correo en mock. Opciones para usar los mocks en la web y apagar o reiniciar la base, y un `-Movil` opcional (sin verificar) que intenta abrir Expo; la demo normal no levanta la app móvil. Tarda unos 10 minutos o más en frío y unos 6 con caché.
 - Móvil: la entrega queda apagada al reabrir un envío con el PIN bloqueado (`pin_bloqueado` del GET) y el aviso dice «Te queda 1 intento» en singular (notas de AsisQA del #51).
@@ -39,4 +40,5 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 - Diagrama de arquitectura original en `docs/architecture/`.
 - `AGENTS.md`, un skill por rol y plantillas de issue y de PR.
 - Identidad de marca en `branding/` (logo, avatar, tokens y guía).
+
 

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -111,6 +112,69 @@ func TestGoogleGeocoder(t *testing.T) {
 	_, err = (GoogleGeocoder{}).Geocode(t.Context(), "Calle 50")
 	if te, ok := err.(*Error); !ok || te.Status != 503 {
 		t.Fatalf("empty key: %#v", err)
+	}
+}
+
+// Respuestas de Geocoding como las devuelve de verdad con components=country:PA
+// (grabadas el 2026-12-15 y recortadas). Una consulta que Google no entiende no da
+// ZERO_RESULTS: da el centroide del país, y eso no es una dirección.
+func TestGoogleGeocoderRealShapes(t *testing.T) {
+	respuestas := map[string]string{
+		"calle": `{"status":"OK","results":[{"formatted_address":"C. 50, Panamá, Provincia de Panamá, Panamá","types":["route"],
+			"address_components":[{"long_name":"Calle 50","types":["route"]},{"long_name":"Panamá","types":["locality","political"]},{"long_name":"Panamá","types":["country","political"]}],
+			"geometry":{"location":{"lat":8.984137,"lng":-79.516951},"location_type":"GEOMETRIC_CENTER"}}]}`,
+		"plaza": `{"status":"OK","results":[{"formatted_address":"XF28+X4M Plaza de la Independencia, C. 6a Este, Panamá, Provincia de Panamá, Panamá",
+			"types":["establishment","park","point_of_interest","tourist_attraction"],
+			"address_components":[{"long_name":"XF28+X4M","types":["plus_code"]},{"long_name":"Calle 6a Este","types":["route"]}],
+			"geometry":{"location":{"lat":8.952461,"lng":-79.534718},"location_type":"ROOFTOP"}}]}`,
+		"barrio": `{"status":"OK","results":[{"formatted_address":"Obarrio, Panamá, Provincia de Panamá, Panamá","types":["neighborhood","political"],
+			"address_components":[{"long_name":"Obarrio","types":["neighborhood","political"]}],
+			"geometry":{"location":{"lat":8.9885,"lng":-79.5207},"location_type":"APPROXIMATE"}}]}`,
+		"pais":      `{"status":"OK","results":[{"formatted_address":"Panamá","types":["country","political"],"partial_match":true,"geometry":{"location":{"lat":8.537981,"lng":-80.782127},"location_type":"APPROXIMATE"}}]}`,
+		"provincia": `{"status":"OK","results":[{"formatted_address":"Provincia de Panamá, Panamá","types":["administrative_area_level_1","political"],"geometry":{"location":{"lat":9.1,"lng":-79.4}}}]}`,
+		"distrito":  `{"status":"OK","results":[{"formatted_address":"Distrito de Panamá, Panamá","types":["administrative_area_level_2","political"],"geometry":{"location":{"lat":9.0,"lng":-79.5}}}]}`,
+		"ciudad":    `{"status":"OK","results":[{"formatted_address":"Panamá, Provincia de Panamá, Panamá","types":["locality","political"],"geometry":{"location":{"lat":8.98,"lng":-79.52}}}]}`,
+		"denegado":  `{"status":"REQUEST_DENIED","error_message":"The provided API key is invalid.","results":[]}`,
+		"sin-nada":  `{"status":"OK","results":[]}`,
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(respuestas[r.URL.Query().Get("address")]))
+	}))
+	defer server.Close()
+	g := GoogleGeocoder{Key: "test-key", Endpoint: server.URL, Client: server.Client()}
+
+	calle, err := g.Geocode(t.Context(), "calle")
+	if err != nil || calle.Direccion != "C. 50, Panamá, Provincia de Panamá, Panamá" || calle.Lat != 8.984137 || calle.H3 != "8966a50685bffff" || calle.Barrio != nil {
+		t.Fatalf("calle: %+v, %v", calle, err)
+	}
+	// El Plus Code del principio no es parte de la dirección.
+	plaza, err := g.Geocode(t.Context(), "plaza")
+	if err != nil || plaza.Direccion != "Plaza de la Independencia, C. 6a Este, Panamá, Provincia de Panamá, Panamá" || plaza.H3 != "8966a504c47ffff" {
+		t.Fatalf("plaza: %+v, %v", plaza, err)
+	}
+	// Un barrio sí vale.
+	barrio, err := g.Geocode(t.Context(), "barrio")
+	if err != nil || barrio.Barrio == nil || *barrio.Barrio != "Obarrio" {
+		t.Fatalf("barrio: %+v, %v", barrio, err)
+	}
+	// País, provincia, distrito y ciudad: 422 en el campo consulta.
+	for _, query := range []string{"pais", "provincia", "distrito", "ciudad", "sin-nada"} {
+		_, err = g.Geocode(t.Context(), query)
+		te, ok := err.(*Error)
+		if !ok || te.Status != 422 || te.Code != "VALIDACION" {
+			t.Fatalf("%s: err = %#v", query, err)
+		}
+		campos, _ := te.Details.(map[string]any)["campos"].([]Campo)
+		if len(campos) != 1 || campos[0].Campo != "consulta" || campos[0].Mensaje != "No encontramos esa dirección en Panamá." {
+			t.Fatalf("%s: details = %+v", query, te.Details)
+		}
+	}
+	// Clave rechazada: 503, sin repetir el texto de Google.
+	_, err = g.Geocode(t.Context(), "denegado")
+	te, ok := err.(*Error)
+	if !ok || te.Status != 503 || te.Code != "PROVEEDOR_NO_DISPONIBLE" || strings.Contains(te.Message, "API key") {
+		t.Fatalf("denegado: %#v", err)
 	}
 }
 
