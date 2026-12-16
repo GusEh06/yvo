@@ -22,9 +22,14 @@
       "lat": 8.9748,
       "lng": -79.5382,
       "rumbo": 200.0,
+      "heading": 200.0,
       "velocidad_kmh": 28.0,
+      "distancia_restante_m": 2771,
+      "eta_segundos": 399,
       "registrado_en": "2026-12-15T14:24:00-05:00"
     },
+    "distancia_restante_m": 2771,
+    "eta_segundos": 399,
     "ruta": [
       {
         "lat": 8.9824,

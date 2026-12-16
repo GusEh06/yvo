@@ -88,7 +88,12 @@ func (s *TrackingSuite) TestRastreoPublicoValidoYSinFugas() {
 	s.InDelta(8.9748, ub["lat"], 1e-9)
 	s.InDelta(-79.5382, ub["lng"], 1e-9)
 	s.InDelta(200.0, ub["rumbo"], 1e-9)
+	s.InDelta(200.0, ub["heading"], 1e-9)
 	s.InDelta(28.0, ub["velocidad_kmh"], 1e-9)
+	s.Contains(ub, "distancia_restante_m")
+	s.Contains(ub, "eta_segundos")
+	s.Equal(ub["distancia_restante_m"], datos["distancia_restante_m"])
+	s.Equal(ub["eta_segundos"], datos["eta_segundos"])
 	s.NotContains(ub, "precision_m")
 	s.NotEmpty(datos["actualizado_en"])
 	s.GreaterOrEqual(len(datos["ruta"].([]any)), 2)
@@ -98,6 +103,7 @@ func (s *TrackingSuite) TestRastreoPublicoValidoYSinFugas() {
 	s.ElementsMatch([]string{
 		"codigo", "estado", "fase_mapa", "estado_texto", "origen", "destino", "repartidor",
 		"ubicacion_actual", "ruta", "linea_de_tiempo", "actualizado_en",
+		"distancia_restante_m", "eta_segundos",
 	}, keys(datos))
 	s.ElementsMatch([]string{"barrio", "lat", "lng"}, keys(datos["origen"].(map[string]any)))
 	s.ElementsMatch([]string{"barrio", "lat", "lng"}, keys(datos["destino"].(map[string]any)))

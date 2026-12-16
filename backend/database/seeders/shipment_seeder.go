@@ -317,7 +317,70 @@ func ubicacionDeEntrega(ctx context.Context, db *sql.DB) error {
 		FROM envios e
 		WHERE e.id = $1 AND e.estado = 'entregado' AND e.repartidor_id IS NOT NULL AND e.entregado_en IS NOT NULL
 		AND NOT EXISTS (SELECT 1 FROM ubicaciones u WHERE u.envio_id = e.id)`, idEnvioEntregado)
-	return err
+	if err != nil {
+		return err
+	}
+	return progresoSembrado(ctx, db)
+}
+
+// progresoSembrado fills distancia_restante_m and eta_segundos of the seeded
+// GPS points that lack them, against the stored route of their shipment, as
+// the courier endpoint does for a live point.
+func progresoSembrado(ctx context.Context, db *sql.DB) error {
+	for _, id := range []string{idEnvioEnCamino, idEnvioEntregado} {
+		var origen, destino []byte
+		err := db.QueryRowContext(ctx, `SELECT origen, destino FROM envios WHERE id = $1`, id).Scan(&origen, &destino)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		e := shipments.Envio{ID: id}
+		if err := json.Unmarshal(origen, &e.Origen); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(destino, &e.Destino); err != nil {
+			return err
+		}
+		ruta, err := shipments.RutaDe(ctx, db, e)
+		if err != nil {
+			return err
+		}
+		rows, err := db.QueryContext(ctx, `
+			SELECT id, lat::float8, lng::float8 FROM ubicaciones
+			WHERE envio_id = $1 AND distancia_restante_m IS NULL`, id)
+		if err != nil {
+			return err
+		}
+		type punto struct {
+			id       int64
+			lat, lng float64
+		}
+		var puntos []punto
+		for rows.Next() {
+			var p punto
+			if err := rows.Scan(&p.id, &p.lat, &p.lng); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			puntos = append(puntos, p)
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		for _, p := range puntos {
+			rumbo := 0.0 // keeps the stored bearing: only the progress is filled
+			u := shipments.Ubicacion{Lat: p.lat, Lng: p.lng, Rumbo: &rumbo}
+			shipments.Progreso(ruta, &u)
+			if _, err := db.ExecContext(ctx, `
+				UPDATE ubicaciones SET distancia_restante_m = $2, eta_segundos = $3 WHERE id = $1`,
+				p.id, u.DistanciaRestanteM, u.EtaSegundos); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // fixedQuoteStore keeps the contract ids of the demo quotes.

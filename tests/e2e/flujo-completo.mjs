@@ -249,6 +249,8 @@ async function main() {
       assert.ok(puntos.every((p) => typeof p.lat === "number" && typeof p.lng === "number"), "ubicación sin lat/lng");
       const distintos = new Set(puntos.map((p) => p.lat + "," + p.lng));
       assert.ok(distintos.size >= 2, "el repartidor no se movió");
+      assert.ok(puntos.every((p) => typeof p.heading === "number" && p.heading >= 0 && p.heading <= 360), "ubicación sin heading");
+      assert.ok(puntos.every((p) => typeof p.distancia_restante_m === "number" && typeof p.eta_segundos === "number"), "ubicación sin distancia/ETA");
       for (const p of puntos) {
         for (const prohibido of ["monto_total", "pin", "usuario_id"]) assert.ok(!(prohibido in p), "ubicación pública con " + prohibido);
       }
@@ -268,6 +270,9 @@ async function main() {
       // Al final de la ruta el mapa pasa de "en_camino" a "cerca" (a punto de llegar).
       assert.ok(["en_camino", "cerca"].includes(r.datos.fase_mapa), "fase_mapa: " + r.datos.fase_mapa);
       assert.ok(r.datos.ubicacion_actual, "falta ubicacion_actual");
+      assert.equal(typeof r.datos.ubicacion_actual.heading, "number", "falta heading");
+      assert.equal(typeof r.datos.distancia_restante_m, "number", "falta distancia_restante_m");
+      assert.equal(typeof r.datos.eta_segundos, "number", "falta eta_segundos");
       assert.ok(Array.isArray(r.datos.ruta) && r.datos.ruta.length >= 10, "ruta corta");
       assert.ok(r.datos.repartidor?.nombre, "falta el nombre del repartidor");
       assert.ok(!("id" in r.datos.repartidor) && !("usuario_id" in r.datos.repartidor), "el repartidor público no lleva id");

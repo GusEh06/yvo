@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -15,6 +17,8 @@ import (
 type RoutePath struct {
 	Km     string
 	Points []LatLng
+	// DuracionS is the route duration in seconds without traffic (0: unknown).
+	DuracionS int
 }
 
 // RouteProvider measures a route without using traffic.
@@ -42,9 +46,13 @@ func (m MockProvider) Route(_ context.Context, straightKm string, origin, destin
 	if err != nil || f.Sign() <= 0 {
 		return RoutePath{}, fmt.Errorf("tariff: MAPS_MOCK_DETOUR_FACTOR is invalid")
 	}
+	km := base.Mul(f)
+	// Only in mock the route may be the straight line between the doors.
+	// The duration is the route length at 25 km/h.
 	return RoutePath{
-		Km:     base.Mul(f).StringN(3),
-		Points: []LatLng{origin, destination},
+		Km:        km.StringN(3),
+		Points:    []LatLng{origin, destination},
+		DuracionS: duracionEstimada(km.StringN(3)),
 	}, nil
 }
 
@@ -88,7 +96,7 @@ func (g GoogleProvider) Route(ctx context.Context, _ string, origin, destination
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Goog-Api-Key", g.Key)
-	req.Header.Set("X-Goog-FieldMask", "routes.distanceMeters,routes.polyline.geoJsonLinestring")
+	req.Header.Set("X-Goog-FieldMask", "routes.distanceMeters,routes.duration,routes.polyline.geoJsonLinestring")
 	client := g.Client
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
@@ -115,7 +123,11 @@ func (g GoogleProvider) Route(ctx context.Context, _ string, origin, destination
 		points = []LatLng{origin, destination}
 	}
 	km := MustParse(fmt.Sprintf("%d", meters)).Div(MustParse("1000")).StringN(3)
-	return RoutePath{Km: km, Points: points}, nil
+	duracion := segundosDeDuracion(parsed.Routes[0].Duration)
+	if duracion <= 0 {
+		duracion = duracionEstimada(km)
+	}
+	return RoutePath{Km: km, Points: points, DuracionS: duracion}, nil
 }
 
 func latLngBody(p LatLng) map[string]any {
@@ -136,11 +148,34 @@ func providerDown() *Error {
 
 type routesResponse struct {
 	Routes []struct {
-		DistanceMeters int `json:"distanceMeters"`
+		DistanceMeters int    `json:"distanceMeters"`
+		Duration       string `json:"duration"`
 		Polyline       struct {
 			GeoJSON lineString `json:"geoJsonLinestring"`
 		} `json:"polyline"`
 	} `json:"routes"`
+}
+
+// segundosDeDuracion reads a Routes API duration such as "1234s".
+func segundosDeDuracion(raw string) int {
+	raw = strings.TrimSuffix(strings.TrimSpace(raw), "s")
+	if raw == "" {
+		return 0
+	}
+	f, err := strconv.ParseFloat(raw, 64)
+	if err != nil || f < 0 {
+		return 0
+	}
+	return int(math.Round(f))
+}
+
+// duracionEstimada is km at 25 km/h, in seconds.
+func duracionEstimada(km string) int {
+	f, err := strconv.ParseFloat(strings.TrimSpace(km), 64)
+	if err != nil || f <= 0 {
+		return 0
+	}
+	return int(math.Round(f * 1000 / (25.0 / 3.6)))
 }
 
 type lineString struct {

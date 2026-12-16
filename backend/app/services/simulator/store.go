@@ -62,13 +62,13 @@ func (s *Service) guardarSesion(ctx context.Context, c *corrida) error {
 	}
 	now := s.ahora()
 	_, err = db.ExecContext(ctx, `
-		INSERT INTO sesiones_simulador (id, envio_id, repartidor_id, estado, indice_actual, intervalo_ms, hasta, iniciado_en, actualizado_en)
-		VALUES ($1, $2, $3, 'corriendo', 0, $4, $5, $6, $6)
+		INSERT INTO sesiones_simulador (id, envio_id, repartidor_id, estado, indice_actual, intervalo_ms, hasta, iniciado_en, actualizado_en, velocidad_kmh)
+		VALUES ($1, $2, $3, 'corriendo', 0, $4, $5, $6, $6, $7)
 		ON CONFLICT (envio_id) DO UPDATE SET
 			repartidor_id = EXCLUDED.repartidor_id, estado = 'corriendo', indice_actual = 0,
-			intervalo_ms = EXCLUDED.intervalo_ms, hasta = EXCLUDED.hasta,
+			intervalo_ms = EXCLUDED.intervalo_ms, hasta = EXCLUDED.hasta, velocidad_kmh = EXCLUDED.velocidad_kmh,
 			iniciado_en = EXCLUDED.iniciado_en, actualizado_en = EXCLUDED.actualizado_en`,
-		newID(), c.envioID, c.actor.UsuarioID, c.intervalo.Milliseconds(), c.hasta, now)
+		newID(), c.envioID, c.actor.UsuarioID, c.intervalo.Milliseconds(), c.hasta, now, c.velocidad)
 	return err
 }
 

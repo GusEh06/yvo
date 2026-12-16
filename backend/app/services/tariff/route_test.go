@@ -13,14 +13,14 @@ func TestGoogleRouteIgnoresTraffic(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		body = string(raw)
-		if r.Header.Get("X-Goog-FieldMask") != "routes.distanceMeters,routes.polyline.geoJsonLinestring" {
+		if r.Header.Get("X-Goog-FieldMask") != "routes.distanceMeters,routes.duration,routes.polyline.geoJsonLinestring" {
 			t.Errorf("field mask %s", r.Header.Get("X-Goog-FieldMask"))
 		}
 		if r.Header.Get("X-Goog-Api-Key") != "test-key" {
 			t.Errorf("missing key header")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"routes":[{"distanceMeters":6076,"polyline":{"geoJsonLinestring":{"type":"LineString","coordinates":[[-79.5196,8.9824],[-79.5347,8.9521]]}}}]}`))
+		_, _ = w.Write([]byte(`{"routes":[{"distanceMeters":6076,"duration":"780s","polyline":{"geoJsonLinestring":{"type":"LineString","coordinates":[[-79.5196,8.9824],[-79.5347,8.9521]]}}}]}`))
 	}))
 	defer server.Close()
 
@@ -30,7 +30,7 @@ func TestGoogleRouteIgnoresTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path.Km != "6.076" || len(path.Points) != 2 || path.Points[0].Lat != 8.9824 {
+	if path.Km != "6.076" || len(path.Points) != 2 || path.Points[0].Lat != 8.9824 || path.DuracionS != 780 {
 		t.Fatalf("path = %+v", path)
 	}
 	if strings.Contains(body, "traffic") || strings.Contains(body, "departureTime") || strings.Contains(body, "routingPreference") {

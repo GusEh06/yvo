@@ -2,6 +2,7 @@
 # Puertos por defecto: API 3000 y web 5173. Para otros, por ejemplo junto a otra demo:
 #   DEMO_API_PORT=3100 DEMO_WEB_PORT=5273 DEMO_API_URL=http://localhost:3100 docker compose -p otra-demo up -d --build
 # Postgres, la API (migra y siembra al arrancar) y la web servida. Sin claves: Maps y pagos van en mock.
+# Mapas reales: scripts/demo.ps1 pasa MAPS_PROVIDER=google y GOOGLE_MAPS_SERVER_KEY si están en backend/.env.
 name: yvo-demo
 
 services:
@@ -55,7 +56,9 @@ services:
       DB_SSLMODE: disable
       JWT_SECRET: fedcba9876543210fedcba9876543210
       # Todo en mock: no hace falta ninguna clave. En correo, "log" es el mock (bandeja simulada).
-      MAPS_PROVIDER: mock
+      # Rutas reales (Routes API) solo si llegan del entorno; si no, mock.
+      MAPS_PROVIDER: ${MAPS_PROVIDER:-mock}
+      GOOGLE_MAPS_SERVER_KEY: ${GOOGLE_MAPS_SERVER_KEY:-}
       PAYMENTS_PROVIDER: mock
       EMAIL_PROVIDER: log
       SEED_USER_PASSWORD: clave-demo-123
@@ -79,6 +82,9 @@ services:
         VITE_API_URL: ${DEMO_API_URL:-http://localhost:3000}
         # false = la web usa la API sembrada. true = datos de ejemplo de docs/mocks.
         VITE_USE_MOCKS: ${DEMO_WEB_MOCKS:-false}
+        # Clave de navegador de Maps (pública, restringida por referrer). Vacía = mapa sin Google.
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
     ports:
       - "${DEMO_WEB_PORT:-5173}:80"
     depends_on:

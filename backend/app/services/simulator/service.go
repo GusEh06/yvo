@@ -11,6 +11,7 @@ import (
 	"github.com/GusEh06/yvo/backend/app/domain"
 	"github.com/GusEh06/yvo/backend/app/services/assignment"
 	"github.com/GusEh06/yvo/backend/app/services/courier"
+	"github.com/GusEh06/yvo/backend/app/services/recorrido"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
 )
@@ -23,6 +24,9 @@ type Service struct {
 	asignacion *assignment.Service
 	reparto    *courier.Service
 	ruta       []tariff.LatLng
+	// fija makes every session walk ruta (tests); otherwise each walks its
+	// shipment's street route and ruta is only the fallback.
+	fija bool
 
 	base   context.Context
 	parar  context.CancelFunc
@@ -30,16 +34,17 @@ type Service struct {
 	activa map[string]*corrida
 }
 
-// New is the production service: PostgreSQL, photos on local disk and the
-// published Ciudad de Panamá route.
+// New is the production service: PostgreSQL, photos on local disk, and each
+// session walks its shipment's street route (the published Ciudad de Panamá
+// route without one).
 func New() *Service {
 	envios := shipments.New()
-	_, ruta := tariff.RutaDemo()
-	return NewService(envios, assignment.NewService(envios), courier.NewService(envios, courier.Disco{}), ruta)
+	return NewService(envios, assignment.NewService(envios), courier.NewService(envios, courier.Disco{}), nil)
 }
 
-// NewService builds the service. ruta needs at least two points; otherwise
-// the published route is used.
+// NewService builds the service. A ruta of at least two points is walked by
+// every session (tests); without one each session walks its shipment's
+// street route, or the published route.
 func NewService(envios *shipments.Service, asignacion *assignment.Service, reparto *courier.Service, ruta []tariff.LatLng) *Service {
 	if envios == nil {
 		envios = shipments.New()
@@ -50,12 +55,13 @@ func NewService(envios *shipments.Service, asignacion *assignment.Service, repar
 	if reparto == nil {
 		reparto = courier.NewService(envios, courier.Disco{})
 	}
-	if len(ruta) < 2 {
+	fija := len(ruta) >= 2
+	if !fija {
 		_, ruta = tariff.RutaDemo()
 	}
 	base, parar := context.WithCancel(context.Background())
 	return &Service{
-		envios: envios, asignacion: asignacion, reparto: reparto, ruta: ruta,
+		envios: envios, asignacion: asignacion, reparto: reparto, ruta: ruta, fija: fija,
 		base: base, parar: parar, activa: map[string]*corrida{},
 	}
 }
@@ -127,6 +133,7 @@ func (s *Service) Iniciar(ctx context.Context, actor shipments.Actor, in Iniciar
 	if err != nil {
 		return Inicio{}, err
 	}
+	c.ruta = s.recorrido(envio.Ruta, p.IntervaloMS, p.VelocidadKmh)
 	fallo := func(err error) (Inicio, error) {
 		s.soltar(c)
 		return Inicio{}, err
@@ -149,7 +156,7 @@ func (s *Service) Iniciar(ctx context.Context, actor shipments.Actor, in Iniciar
 		}
 		_ = s.cerrar(ctx, c, EstadoDetenido)
 		s.soltar(c)
-		return Inicio{EnvioID: p.EnvioID, Estado: EstadoDetenido, IntervaloMS: p.IntervaloMS, Hasta: p.Hasta, Puntos: len(s.ruta)}, nil
+		return Inicio{EnvioID: p.EnvioID, Estado: EstadoDetenido, IntervaloMS: p.IntervaloMS, Hasta: p.Hasta, Puntos: len(c.ruta)}, nil
 	}
 	if c.auto {
 		if err := s.preparar(ctx, c); err != nil {
@@ -158,7 +165,38 @@ func (s *Service) Iniciar(ctx context.Context, actor shipments.Actor, in Iniciar
 		}
 	}
 	go s.correr(c)
-	return Inicio{EnvioID: p.EnvioID, Estado: EstadoCorriendo, IntervaloMS: p.IntervaloMS, Hasta: p.Hasta, Puntos: len(s.ruta)}, nil
+	return Inicio{EnvioID: p.EnvioID, Estado: EstadoCorriendo, IntervaloMS: p.IntervaloMS, Hasta: p.Hasta, Puntos: len(c.ruta)}, nil
+}
+
+// pasoMinimoMS is the least driving time between two points of the walk: a
+// fast interval (e2e) only speeds the clock up, it does not shorten steps.
+const pasoMinimoMS = 2000
+
+// recorrido is the walk of a session: the shipment's street route cut in
+// steps of what the courier drives in one interval at velocidadKmh, so the
+// marker follows the streets. Without a route it is the published demo route.
+func (s *Service) recorrido(ruta *shipments.Ruta, intervaloMS, velocidadKmh int) []tariff.LatLng {
+	if s.fija || ruta == nil || len(ruta.Polyline) < 2 {
+		return s.ruta
+	}
+	if velocidadKmh <= 0 {
+		velocidadKmh = VelocidadPorDefectoKmh
+	}
+	paso := float64(velocidadKmh) / 3.6 * float64(max(intervaloMS, pasoMinimoMS)) / 1000
+	puntos := recorrido.Interpolar(ruta.Polyline, paso)
+	if len(puntos) < 2 {
+		return s.ruta
+	}
+	return puntos
+}
+
+// recorridoDe loads the walk of a stored session.
+func (s *Service) recorridoDe(ctx context.Context, envioID string, intervaloMS, velocidadKmh int) ([]tariff.LatLng, error) {
+	ruta, err := s.envios.RutaDeEnvio(ctx, envioID)
+	if err != nil {
+		return nil, err
+	}
+	return s.recorrido(ruta, intervaloMS, velocidadKmh), nil
 }
 
 // sinDisponibilidad turns the 422 of a courier that cannot take the offer
@@ -223,14 +261,30 @@ func (s *Service) Estado(ctx context.Context, envioID string) (Sesion, error) {
 	if err != nil {
 		return Sesion{}, err
 	}
-	out := Sesion{Puntos: len(s.ruta)}
+	var out Sesion
+	var velocidad int
 	err = db.QueryRowContext(ctx, `
-		SELECT envio_id::text, estado, indice_actual, intervalo_ms, hasta
-		FROM sesiones_simulador WHERE envio_id = $1`, id).Scan(&out.EnvioID, &out.Estado, &out.IndiceActual, &out.IntervaloMS, &out.Hasta)
+		SELECT envio_id::text, estado, indice_actual, intervalo_ms, hasta, velocidad_kmh
+		FROM sesiones_simulador WHERE envio_id = $1`, id).Scan(&out.EnvioID, &out.Estado, &out.IndiceActual, &out.IntervaloMS, &out.Hasta, &velocidad)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Sesion{}, errSinSesion()
 	}
-	return out, err
+	if err != nil {
+		return Sesion{}, err
+	}
+	s.mu.Lock()
+	c := s.activa[id]
+	s.mu.Unlock()
+	if c != nil {
+		out.Puntos = len(c.ruta)
+		return out, nil
+	}
+	ruta, err := s.recorridoDe(ctx, id, out.IntervaloMS, velocidad)
+	if err != nil {
+		return Sesion{}, err
+	}
+	out.Puntos = len(ruta)
+	return out, nil
 }
 
 // DetenerTodas stops every session this process runs and marks every running
@@ -285,7 +339,7 @@ func (s *Service) Reanudar(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT s.envio_id::text, s.repartidor_id::text, u.nombre, s.indice_actual, s.intervalo_ms, s.hasta
+		SELECT s.envio_id::text, s.repartidor_id::text, u.nombre, s.indice_actual, s.intervalo_ms, s.hasta, s.velocidad_kmh
 		FROM sesiones_simulador s JOIN usuarios u ON u.id = s.repartidor_id
 		WHERE s.estado = 'corriendo' ORDER BY s.iniciado_en`)
 	if err != nil {
@@ -296,7 +350,7 @@ func (s *Service) Reanudar(ctx context.Context) (int, error) {
 		var p Parametros
 		var rep, nombre string
 		var indice int
-		if err := rows.Scan(&p.EnvioID, &rep, &nombre, &indice, &p.IntervaloMS, &p.Hasta); err != nil {
+		if err := rows.Scan(&p.EnvioID, &rep, &nombre, &indice, &p.IntervaloMS, &p.Hasta, &p.VelocidadKmh); err != nil {
 			_ = rows.Close()
 			return 0, err
 		}
@@ -305,7 +359,7 @@ func (s *Service) Reanudar(ctx context.Context) (int, error) {
 		if err != nil {
 			continue // already running here
 		}
-		c.indice = min(indice, len(s.ruta))
+		c.indice = indice
 		pendientes = append(pendientes, c)
 	}
 	if err := rows.Close(); err != nil {
@@ -315,6 +369,13 @@ func (s *Service) Reanudar(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for _, c := range pendientes {
+		ruta, err := s.recorridoDe(ctx, c.envioID, int(c.intervalo.Milliseconds()), c.velocidad)
+		if err != nil {
+			s.soltar(c)
+			return 0, err
+		}
+		c.ruta = ruta
+		c.indice = min(c.indice, len(c.ruta))
 		go s.correr(c)
 	}
 	return len(pendientes), nil

@@ -14,6 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/GusEh06/yvo/backend/app/domain"
+	"github.com/GusEh06/yvo/backend/app/services/recorrido"
 	"github.com/GusEh06/yvo/backend/app/services/shipments"
 	"github.com/GusEh06/yvo/backend/app/services/tariff"
 )
@@ -60,9 +61,12 @@ type Punto struct {
 
 // UbicacionInput is POST /envios/{id}/ubicacion.
 type UbicacionInput struct {
-	Lat          *float64 `json:"lat"`
-	Lng          *float64 `json:"lng"`
-	Rumbo        *float64 `json:"rumbo"`
+	Lat   *float64 `json:"lat"`
+	Lng   *float64 `json:"lng"`
+	Rumbo *float64 `json:"rumbo"`
+	// Heading is the bearing under the name the map uses. Rumbo wins if both
+	// come. Without either the server computes it.
+	Heading      *float64 `json:"heading"`
 	VelocidadKmh *float64 `json:"velocidad_kmh"`
 	PrecisionM   *float64 `json:"precision_m"`
 	RegistradoEn *string  `json:"registrado_en"`
@@ -198,6 +202,9 @@ func ValidarUbicacion(in UbicacionInput, now time.Time) (time.Time, error) {
 	if in.Rumbo != nil && (math.IsNaN(*in.Rumbo) || *in.Rumbo < 0 || *in.Rumbo > 360) {
 		campos = append(campos, shipments.Campo{Campo: "rumbo", Mensaje: "El rumbo va de 0 a 360 grados."})
 	}
+	if in.Heading != nil && (math.IsNaN(*in.Heading) || *in.Heading < 0 || *in.Heading > 360) {
+		campos = append(campos, shipments.Campo{Campo: "heading", Mensaje: "El heading va de 0 a 360 grados."})
+	}
 	if in.VelocidadKmh != nil && (math.IsNaN(*in.VelocidadKmh) || *in.VelocidadKmh < 0 || *in.VelocidadKmh > 9999) {
 		campos = append(campos, shipments.Campo{Campo: "velocidad_kmh", Mensaje: "La velocidad no puede ser negativa."})
 	}
@@ -264,15 +271,44 @@ func (s *Service) ubicar(ctx context.Context, actor shipments.Actor, id string, 
 			res = ResultadoUbicacion{Guardada: false, Motivo: MotivoDemasiadoPronto}
 			return nil, nil
 		}
+		rumbo := in.Rumbo
+		if rumbo == nil {
+			rumbo = in.Heading
+		}
 		u := shipments.Ubicacion{
 			Lat: redondear(*in.Lat, 6), Lng: redondear(*in.Lng, 6),
-			Rumbo: redondearPtr(in.Rumbo, 1), VelocidadKmh: redondearPtr(in.VelocidadKmh, 1), PrecisionM: redondearPtr(in.PrecisionM, 1),
+			Rumbo: redondearPtr(rumbo, 1), VelocidadKmh: redondearPtr(in.VelocidadKmh, 1), PrecisionM: redondearPtr(in.PrecisionM, 1),
 			RegistradoEn: tariff.FormatTime(at),
 		}
+		if u.Rumbo == nil {
+			// Without a bearing from the client: from the previous point,
+			// if the courier moved at least 3 m; otherwise the route's.
+			var pLat, pLng float64
+			err := tx.QueryRowContext(ctx, `
+				SELECT lat::float8, lng::float8 FROM ubicaciones WHERE envio_id = $1
+				ORDER BY registrado_en DESC, id DESC LIMIT 1`, cur.ID).Scan(&pLat, &pLng)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+			if err == nil {
+				prev, next := tariff.LatLng{Lat: pLat, Lng: pLng}, tariff.LatLng{Lat: u.Lat, Lng: u.Lng}
+				if recorrido.Distancia(prev, next) >= 3 {
+					r := recorrido.Rumbo(prev, next)
+					u.Rumbo = &r
+				}
+			}
+		}
+		ruta, err := shipments.RutaDe(ctx, tx, cur)
+		if err != nil {
+			return nil, err
+		}
+		shipments.Progreso(ruta, &u)
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en, recibido_en)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			cur.ID, actor.UsuarioID, u.Lat, u.Lng, u.Rumbo, u.VelocidadKmh, u.PrecisionM, at, now); err != nil {
+			INSERT INTO ubicaciones (envio_id, repartidor_id, lat, lng, rumbo, velocidad_kmh, precision_m, registrado_en, recibido_en,
+				distancia_restante_m, eta_segundos)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			cur.ID, actor.UsuarioID, u.Lat, u.Lng, u.Rumbo, u.VelocidadKmh, u.PrecisionM, at, now,
+			u.DistanciaRestanteM, u.EtaSegundos); err != nil {
 			return nil, err
 		}
 		// Only a point newer than the latest stored registrado_en moves the

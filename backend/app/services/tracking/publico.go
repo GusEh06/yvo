@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"regexp"
 	"strconv"
 	"time"
@@ -36,11 +35,14 @@ type RepartidorPublico struct {
 
 // UbicacionPublica is a GPS point without the accuracy radius.
 type UbicacionPublica struct {
-	Lat          float64  `json:"lat"`
-	Lng          float64  `json:"lng"`
-	Rumbo        *float64 `json:"rumbo"`
-	VelocidadKmh *float64 `json:"velocidad_kmh"`
-	RegistradoEn string   `json:"registrado_en"`
+	Lat                float64  `json:"lat"`
+	Lng                float64  `json:"lng"`
+	Rumbo              *float64 `json:"rumbo"`
+	Heading            *float64 `json:"heading"`
+	VelocidadKmh       *float64 `json:"velocidad_kmh"`
+	DistanciaRestanteM *int     `json:"distancia_restante_m"`
+	EtaSegundos        *int     `json:"eta_segundos"`
+	RegistradoEn       string   `json:"registrado_en"`
 }
 
 // Punto is one vertex of the route polyline.
@@ -71,7 +73,11 @@ type EstadoPublico struct {
 	Destino         PuntoMapa          `json:"destino"`
 	Repartidor      *RepartidorPublico `json:"repartidor"`
 	UbicacionActual *UbicacionPublica  `json:"ubicacion_actual"`
-	ActualizadoEn   string             `json:"actualizado_en"`
+	// DistanciaRestanteM and EtaSegundos repeat those of the last point
+	// (null without a point or without a route).
+	DistanciaRestanteM *int   `json:"distancia_restante_m"`
+	EtaSegundos        *int   `json:"eta_segundos"`
+	ActualizadoEn      string `json:"actualizado_en"`
 }
 
 // Publico is the body of GET /api/v1/rastreo/{token}.
@@ -103,6 +109,8 @@ func Recorte(e shipments.Envio) (EstadoPublico, bool) {
 	}
 	if e.UbicacionActual != nil {
 		out.UbicacionActual = RecorteUbicacion(*e.UbicacionActual)
+		out.DistanciaRestanteM = out.UbicacionActual.DistanciaRestanteM
+		out.EtaSegundos = out.UbicacionActual.EtaSegundos
 		if out.UbicacionActual.RegistradoEn > out.ActualizadoEn {
 			out.ActualizadoEn = out.UbicacionActual.RegistradoEn
 		}
@@ -112,7 +120,14 @@ func Recorte(e shipments.Envio) (EstadoPublico, bool) {
 
 // RecorteUbicacion drops the accuracy radius.
 func RecorteUbicacion(u shipments.Ubicacion) *UbicacionPublica {
-	return &UbicacionPublica{Lat: u.Lat, Lng: u.Lng, Rumbo: u.Rumbo, VelocidadKmh: u.VelocidadKmh, RegistradoEn: u.RegistradoEn}
+	heading := u.Heading
+	if heading == nil {
+		heading = u.Rumbo
+	}
+	return &UbicacionPublica{
+		Lat: u.Lat, Lng: u.Lng, Rumbo: u.Rumbo, Heading: heading, VelocidadKmh: u.VelocidadKmh,
+		DistanciaRestanteM: u.DistanciaRestanteM, EtaSegundos: u.EtaSegundos, RegistradoEn: u.RegistradoEn,
+	}
 }
 
 // MensajeCotizado replaces the text of the cotizado event on the public
@@ -157,7 +172,7 @@ func (s *Servicio) Rastreo(ctx context.Context, token string) (Publico, error) {
 	if err != nil {
 		return Publico{}, err
 	}
-	ruta, err := cargarRuta(ctx, db, envio.ID)
+	ruta, err := cargarRuta(ctx, db, envio)
 	if err != nil {
 		return Publico{}, err
 	}
@@ -168,24 +183,17 @@ func (s *Servicio) Rastreo(ctx context.Context, token string) (Publico, error) {
 	return Publico{EstadoPublico: estado, Ruta: ruta, LineaDeTiempo: eventos}, nil
 }
 
-// cargarRuta reads the polyline stored for the cell pair of the quote.
-func cargarRuta(ctx context.Context, db *sql.DB, envioID string) ([]Punto, error) {
-	var raw []byte
-	err := db.QueryRowContext(ctx, `
-		SELECT p.ruta FROM envios e
-		JOIN cotizaciones c ON c.id = e.cotizacion_id
-		JOIN pares_celda p ON p.id = c.par_celda_id
-		WHERE e.id = $1`, envioID).Scan(&raw)
+// cargarRuta is the street route of the quote (the same polyline as
+// Envio.ruta.polyline, doors included). It stays a bare array of points.
+func cargarRuta(ctx context.Context, db *sql.DB, envio shipments.Envio) ([]Punto, error) {
+	ruta, err := shipments.RutaDe(ctx, db, envio)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return []Punto{}, nil
-		}
 		return nil, err
 	}
 	out := []Punto{}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &out); err != nil {
-			return nil, err
+	if ruta != nil {
+		for _, p := range ruta.Polyline {
+			out = append(out, Punto{Lat: p.Lat, Lng: p.Lng})
 		}
 	}
 	return out, nil
