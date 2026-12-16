@@ -167,14 +167,14 @@ export function EnviarPage() {
     : []
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,32rem)_1fr] lg:items-start">
+    <div className="fondo-corp mx-auto grid max-w-6xl gap-10 px-5 py-8 lg:grid-cols-[minmax(0,32rem)_1fr] lg:items-start">
       <div>
-        <h1 className="display mt-5 text-5xl md:text-6xl">¿De dónde a dónde?</h1>
-        <p className="mt-4 max-w-xl text-xl">
-          Busca el lugar o tócalo en el mapa. La tarifa sale del anillo, el desvío, el tamaño y, si quieres, el seguro.
+        <h1 className="titulo-pagina">Nuevo envío</h1>
+        <p className="mt-1 max-w-xl text-muted-foreground">
+          Indica el origen y el destino, buscando la dirección o marcándola en el mapa. La tarifa depende del anillo, el desvío, el tamaño y el seguro opcional.
         </p>
 
-        <div className="mt-10 space-y-8">
+        <div className="mt-6 space-y-8">
           <PlaceField
             label="Sale de"
             selected={origen}
@@ -286,8 +286,8 @@ export function EnviarPage() {
           </Button>
 
           {cotizacion ? (
-            <section className="rounded-2xl border border-border bg-card px-6 py-6" aria-labelledby="desglose">
-              <h2 id="desglose" className="display text-4xl">
+            <section className="borde-corp rounded-lg border bg-card px-6 py-6" aria-labelledby="desglose">
+              <h2 id="desglose" className="amount text-3xl">
                 {formatMoney(Number(cotizacion.monto_total))}
               </h2>
               <p className="mt-2">
@@ -302,7 +302,7 @@ export function EnviarPage() {
                 ))}
                 <div className="flex items-baseline justify-between gap-4 border-t border-border py-3">
                   <dt className="text-lg font-medium">Total</dt>
-                  <dd className="display text-3xl">{formatMoney(Number(cotizacion.monto_total))}</dd>
+                  <dd className="amount text-2xl">{formatMoney(Number(cotizacion.monto_total))}</dd>
                 </div>
               </dl>
               <p className="mt-2">La cotización vale 30 minutos. El tamaño ya está metido en la línea del tamaño, no se suma otra vez.</p>
