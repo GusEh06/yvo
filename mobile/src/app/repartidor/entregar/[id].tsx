@@ -1,6 +1,7 @@
 import { Boton } from '@/componentes/Boton';
 import { CampoPin } from '@/componentes/CampoPin';
 import { EstadoCargando, EstadoError, EstadoVacio } from '@/componentes/Estados';
+import { Mapa } from '@/componentes/Mapa';
 import { FotoCaptura } from '@/componentes/FotoCaptura';
 import { Pantalla } from '@/componentes/Pantalla';
 import { Volver } from '@/componentes/Volver';
@@ -8,7 +9,8 @@ import { cliente, ErrorYvo, useEnvio } from '@/datos';
 import { entregaDeshabilitada, pinBloqueado } from '@/lib/pin';
 import { puntoParaFoto } from '@/lib/punto';
 import { useUbicacionRepartidor } from '@/mapa/gps';
-import { espacio, tipo } from '@/tema/tokens';
+import { useRuta } from '@/mapa/usarRuta';
+import { espacio, radio, tipo } from '@/tema/tokens';
 
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,6 +21,7 @@ export default function Entregar() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { envio, estado, error, recargar } = useEnvio(id);
   useUbicacionRepartidor(typeof id === 'string' ? id : undefined, envio?.estado);
+  const ruta = useRuta(envio);
   const [pin, setPin] = useState('');
   const [foto, setFoto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -106,6 +109,17 @@ export default function Entregar() {
     >
       <View style={estilos.margen}>
         <Volver />
+        <View style={estilos.mapa}>
+          <Mapa
+            centro={{ lat: envio.destino.lat, lng: envio.destino.lng }}
+            zoom={15}
+            ruta={ruta ?? undefined}
+            marcador={envio.ubicacion_actual ? { lat: envio.ubicacion_actual.lat, lng: envio.ubicacion_actual.lng, rumbo: envio.ubicacion_actual.rumbo } : undefined}
+            origen={{ lat: envio.origen.lat, lng: envio.origen.lng }}
+            destino={{ lat: envio.destino.lat, lng: envio.destino.lng }}
+            interactivo={false}
+          />
+        </View>
         <Text style={tipo.titulo}>Código de {nombre}</Text>
         <Text style={[tipo.secundario, estilos.apoyo]}>Pídele los 4 dígitos a quien recibe.</Text>
         <View style={estilos.pin}>
@@ -127,4 +141,5 @@ const estilos = StyleSheet.create({
   apoyo: { marginTop: espacio.sm },
   pin: { marginVertical: espacio.lg },
   pie: { gap: espacio.sm },
+  mapa: { height: 180, borderRadius: radio.control, overflow: 'hidden' },
 });

@@ -5,7 +5,7 @@ import { useSeguimiento, usarMocks } from '@/datos';
 import { Boton } from '@/componentes/Boton';
 import { fraseEstado } from '@/lib/envio';
 import { formatoDistancia, indiceCercano, metrosDesde } from '@/mapa/geometria';
-import { puntosDe } from '@/mapa/ruta';
+import { useRuta } from '@/mapa/usarRuta';
 import { colores, espacio, radio, tipo } from '@/tema/tokens';
 
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,6 +16,7 @@ export default function Seguimiento() {
   const { id, pin } = useLocalSearchParams<{ id: string; pin?: string }>();
   const { datos, estado, error, recargar } = useSeguimiento(id);
   const insets = useSafeAreaInsets();
+  const ruta = useRuta(datos?.envio);
 
   if (estado === 'cargando' && !datos) {
     return (
@@ -35,7 +36,6 @@ export default function Seguimiento() {
 
   const { envio, posicion } = datos;
   const repartidor = envio.repartidor;
-  const ruta = puntosDe(envio.id);
   const indice = ruta && posicion ? indiceCercano(ruta, posicion) : 0;
   const centro = posicion ?? { lat: envio.destino.lat, lng: envio.destino.lng };
   const nombre = repartidor?.nombre.split(' ')[0];

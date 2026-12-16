@@ -1,3 +1,4 @@
+import { RECORRIDO_COLOR, RUTA_COLOR, RUTA_GROSOR } from '@/mapa/estilo';
 import { colores } from '@/tema/tokens';
 import { proyectar, type Punto } from '@/mapa/geometria';
 
@@ -54,10 +55,10 @@ export function Mapa({ centro, zoom = 15, ruta, recorrido, marcador, origen, des
       {listo ? (
         <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
           {ruta && ruta.length > 1 ? (
-            <Polyline points={ruta.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={colores.berenjena} strokeOpacity={0.35} strokeWidth={4} fill="none" />
+            <Polyline points={ruta.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={RUTA_COLOR} strokeWidth={RUTA_GROSOR} strokeLinecap="round" fill="none" />
           ) : null}
           {recorrido && recorrido.length > 1 ? (
-            <Polyline points={recorrido.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={colores.magenta} strokeWidth={4} fill="none" />
+            <Polyline points={recorrido.map((punto) => pixel(punto)).map((p) => `${p.x},${p.y}`).join(' ')} stroke={RECORRIDO_COLOR} strokeWidth={RUTA_GROSOR} strokeLinecap="round" fill="none" />
           ) : null}
         </Svg>
       ) : null}

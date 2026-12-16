@@ -1,4 +1,5 @@
-import { claveMapas, idMapa } from '@/mapa/config';
+import { idMapa, usarGoogle } from '@/mapa/config';
+import { encuadre, RECORRIDO_COLOR, RUTA_COLOR, RUTA_GROSOR } from '@/mapa/estilo';
 import type { Punto } from '@/mapa/geometria';
 import { colores } from '@/tema/tokens';
 
@@ -14,6 +15,8 @@ export type PropsMapa = {
   marcador?: Punto & { rumbo?: number };
   origen?: Punto;
   destino?: Punto;
+  /** false para un mapa de vista previa dentro de una pantalla que se desplaza. */
+  interactivo?: boolean;
 };
 
 function aCoord(punto: Punto) {
@@ -24,34 +27,41 @@ function delta(zoom: number) {
   return 360 / 2 ** zoom;
 }
 
-export function Mapa({ centro, zoom = 15, ruta, recorrido, marcador, origen, destino }: PropsMapa) {
-  const clave = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_KEY?.trim() || claveMapas() : process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY?.trim() || claveMapas();
+/**
+ * Google Maps (PROVIDER_GOOGLE, con Map ID si hay) cuando existe la clave de la plataforma.
+ * Sin clave, o en Expo Go, queda el mapa del sistema: la app nunca se bloquea por la clave.
+ */
+export function Mapa({ centro, zoom = 15, ruta, recorrido, marcador, origen, destino, interactivo = true }: PropsMapa) {
   const enExpoGo = Constants.executionEnvironment === 'storeClient';
-  const usarGoogle = Boolean(clave) && !enExpoGo;
+  const google = usarGoogle(Platform.OS, enExpoGo);
   const mapId = idMapa();
+  // Sin posición del repartidor se encuadra la ruta completa.
+  const vista = !marcador && ruta && ruta.length > 1 ? encuadre(ruta) : { centro, zoom };
   const region = {
-    latitude: centro.lat,
-    longitude: centro.lng,
-    latitudeDelta: delta(zoom),
-    longitudeDelta: delta(zoom),
+    latitude: vista.centro.lat,
+    longitude: vista.centro.lng,
+    latitudeDelta: delta(vista.zoom),
+    longitudeDelta: delta(vista.zoom),
   };
 
   return (
     <MapView
       style={estilos.mapa}
-      provider={usarGoogle ? PROVIDER_GOOGLE : undefined}
-      googleMapId={usarGoogle && mapId ? mapId : undefined}
+      provider={google ? PROVIDER_GOOGLE : undefined}
+      googleMapId={google && mapId ? mapId : undefined}
       region={region}
       showsCompass={false}
       toolbarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}
+      scrollEnabled={interactivo}
+      zoomEnabled={interactivo}
     >
       {ruta && ruta.length > 1 ? (
-        <Polyline coordinates={ruta.map(aCoord)} strokeColor="rgba(42, 18, 48, 0.35)" strokeWidth={4} />
+        <Polyline coordinates={ruta.map(aCoord)} strokeColor={RUTA_COLOR} strokeWidth={RUTA_GROSOR} lineCap="round" lineJoin="round" />
       ) : null}
       {recorrido && recorrido.length > 1 ? (
-        <Polyline coordinates={recorrido.map(aCoord)} strokeColor={colores.magenta} strokeWidth={4} />
+        <Polyline coordinates={recorrido.map(aCoord)} strokeColor={RECORRIDO_COLOR} strokeWidth={RUTA_GROSOR} lineCap="round" lineJoin="round" />
       ) : null}
       {origen ? <Marker coordinate={aCoord(origen)} pinColor={colores.berenjena} /> : null}
       {destino ? <Marker coordinate={aCoord(destino)} pinColor={colores.magenta} /> : null}
