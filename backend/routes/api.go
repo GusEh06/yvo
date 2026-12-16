@@ -11,12 +11,14 @@ import (
 	"github.com/GusEh06/yvo/backend/app/http/controllers/geo"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/health"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/negocio"
+	"github.com/GusEh06/yvo/backend/app/http/controllers/pago"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/quote"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/repartidor"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/shipment"
 	"github.com/GusEh06/yvo/backend/app/http/controllers/ticket"
 	trackinghttp "github.com/GusEh06/yvo/backend/app/http/controllers/tracking"
 	"github.com/GusEh06/yvo/backend/app/http/middleware"
+	"github.com/GusEh06/yvo/backend/app/services/payments"
 )
 
 // Api registers the versioned HTTP API.
@@ -35,6 +37,8 @@ func Api() {
 	negocioCtrl := negocio.NewController()
 	ayuda := ticket.NewController()
 	cuentas := adminhttp.NewController()
+	pagos := pago.NewController()
+	payments.AvisarConfiguracion()
 
 	api := facades.Route().Prefix("/api/v1")
 	api.Get("/health", healthCtrl.Show)
@@ -128,6 +132,12 @@ func Api() {
 	resumen := api.Middleware(middleware.Authenticate(), middleware.RequireActive(),
 		middleware.RequireRoles(domain.RoleNegocio, domain.RoleSucursal, domain.RoleSoporte, domain.RoleAdmin))
 	resumen.Get("/negocios/mio/resumen", negocioCtrl.Summary)
+
+	// Pagos (#20). La intención solo existe con PAYMENTS_PROVIDER=stripe; el
+	// webhook va sin JWT y se verifica con la firma de Stripe.
+	cuenta.Post("/pagos/intencion", pagos.Intent)
+	cuenta.Get("/pagos/{pago_id}", pagos.Show)
+	api.Post("/webhooks/stripe", pagos.Webhook)
 
 	// Fotos de recogida y entrega. Names are random UUIDs, not guessable.
 	api.Get("/archivos/fotos/{nombre}", reparto.Photo)

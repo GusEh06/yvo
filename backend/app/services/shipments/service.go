@@ -713,9 +713,14 @@ func asegurarPago(ctx context.Context, tx *sql.Tx, cur Envio, now time.Time) err
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		if proveedor == "stripe" {
+			// Only the Stripe webhook (or the PaymentIntent read back) marks
+			// the pago pagado. The transaction rolls back and the HTTP layer
+			// answers 402 PAGO_REQUERIDO (issue #20).
+			return ErrPagoPendiente
+		}
 		if proveedor != "mock" {
-			// The PaymentIntent and the 402 PAGO_REQUERIDO body are issue #20.
-			return errProveedor("Los pagos con Stripe todavía no están conectados.")
+			return errProveedor("PAYMENTS_PROVIDER tiene que ser mock o stripe.")
 		}
 	}
 	modo := "mock"

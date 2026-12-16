@@ -59,6 +59,11 @@ func errCampo(campo, mensaje string) *Error {
 	return errCampos([]Campo{{Campo: campo, Mensaje: mensaje}})
 }
 
+// ErrPagoPendiente is what confirmar returns with PAYMENTS_PROVIDER=stripe
+// while the pago is not pagado. The HTTP layer turns it into the 402
+// PAGO_REQUERIDO with the PaymentIntent (issue #20).
+var ErrPagoPendiente = &Error{Status: 402, Code: "PAGO_REQUERIDO", Message: "Para confirmar este envío falta el pago."}
+
 func errProveedor(message string) *Error {
 	return &Error{Status: 503, Code: "PROVEEDOR_NO_DISPONIBLE", Message: message}
 }
