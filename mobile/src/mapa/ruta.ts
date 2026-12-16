@@ -17,3 +17,38 @@ export const rutaDemo = {
 export function puntosDe(envioId: string): Punto[] | null {
   return envioId === rutaDemo.envioId ? rutaDemo.puntos : null;
 }
+
+export type LeerRastreo = (token: string) => Promise<{ ruta: Punto[] }>;
+
+const guardadas = new Map<string, Punto[] | null>();
+
+/** Para las pruebas. */
+export function olvidarRutas() {
+  guardadas.clear();
+}
+
+/**
+ * La ruta de un envío: la de la demo si es el de docs/mocks; si no, la polilínea que el
+ * servidor da en el rastreo. Una por token. Si falla, null y se reintenta luego.
+ */
+export async function rutaDelEnvio(
+  envio: { id: string; token_rastreo: string | null },
+  leer: LeerRastreo,
+): Promise<Punto[] | null> {
+  const local = puntosDe(envio.id);
+  if (local) return local;
+  const token = envio.token_rastreo;
+  if (!token) return null;
+  if (guardadas.has(token)) return guardadas.get(token) ?? null;
+  try {
+    const respuesta = await leer(token);
+    const puntos =
+      Array.isArray(respuesta.ruta) && respuesta.ruta.length > 1
+        ? respuesta.ruta.map((punto) => ({ lat: punto.lat, lng: punto.lng }))
+        : null;
+    guardadas.set(token, puntos);
+    return puntos;
+  } catch {
+    return null;
+  }
+}
