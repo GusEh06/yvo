@@ -1,10 +1,11 @@
 import { EstadoVacio } from '@/components/brand/EstadoVacio'
+import { CampoSelect } from '@/components/ui/campo-select'
 import type { EstadoCuenta, FiltroUsuarios } from '@/contrato/admin'
 import type { RolUsuario, Usuario } from '@/contrato/tipos'
 import { filtrarCuentas, fraseDeCuenta, nombreCompleto, textoCuentas } from '@/admin/equipo'
 import { NOMBRE_ROL, ROLES } from '@/session/roles'
 
-const CAMPO = 'h-12 w-full rounded-xl border border-border bg-card px-3 text-lg'
+const OPCIONES_ROL: { valor: RolUsuario | ''; etiqueta: string }[] = [{ valor: '', etiqueta: 'Todos' }, ...ROLES.map((rol) => ({ valor: rol, etiqueta: NOMBRE_ROL[rol] }))]
 
 const ESTADOS: { valor: EstadoCuenta | ''; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -31,24 +32,11 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
       <form className="mt-6 grid gap-4 sm:grid-cols-2 lg:max-w-xl" onSubmit={(event) => event.preventDefault()} aria-label="Filtrar las cuentas">
         <label>
           <span className="mb-2 block text-lg font-medium">Rol</span>
-          <select className={CAMPO} value={filtro.rol ?? ''} onChange={(event) => alCambiarFiltro({ ...filtro, rol: event.target.value as RolUsuario | '' })}>
-            <option value="">Todos</option>
-            {ROLES.map((rol) => (
-              <option key={rol} value={rol}>
-                {NOMBRE_ROL[rol]}
-              </option>
-            ))}
-          </select>
+          <CampoSelect<RolUsuario> valor={filtro.rol ?? ''} opciones={OPCIONES_ROL} alCambiar={(rol) => alCambiarFiltro({ ...filtro, rol })} />
         </label>
         <label>
           <span className="mb-2 block text-lg font-medium">Estado</span>
-          <select className={CAMPO} value={filtro.estado ?? ''} onChange={(event) => alCambiarFiltro({ ...filtro, estado: event.target.value as EstadoCuenta | '' })}>
-            {ESTADOS.map((opcion) => (
-              <option key={opcion.etiqueta} value={opcion.valor}>
-                {opcion.etiqueta}
-              </option>
-            ))}
-          </select>
+          <CampoSelect<EstadoCuenta> valor={filtro.estado ?? ''} opciones={ESTADOS} alCambiar={(estado) => alCambiarFiltro({ ...filtro, estado })} />
         </label>
       </form>
 
