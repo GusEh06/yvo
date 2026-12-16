@@ -59,7 +59,7 @@ export function Conversacion({ ticket, soporte, yoId, etiqueta, pista, puedeEscr
         {ticket.mensajes.map((item) => {
           const { nombre, equipo } = rotuloDeAutor({ autor: item.autor, abiertoPorId: ticket.abierto_por.id, yoId, soporteMira: soporte })
           return (
-            <li key={item.id} className={cn('border-l-4 pl-4', equipo ? 'border-jade' : 'border-border')}>
+            <li key={item.id} className={cn('border-l-4 pl-4', equipo ? 'border-jade' : 'border-[#E5E7EB] dark:border-border')}>
               <p className="flex flex-wrap items-baseline gap-x-3">
                 <span className="text-lg font-medium">{nombre}</span>
                 <time dateTime={item.creado_en} className="text-base text-muted-foreground">

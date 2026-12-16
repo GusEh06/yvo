@@ -28,8 +28,12 @@ describe('el área de admin', () => {
     for (const archivo of ['components/admin/PorAprobar.tsx', 'components/admin/Cuentas.tsx', 'components/admin/EquipoYvo.tsx']) {
       expect(fuente(archivo)).toContain('aria-busy')
     }
-    expect(fuente('components/admin/PorAprobar.tsx')).toContain('EstadoVacio')
-    expect(fuente('components/admin/Cuentas.tsx')).toContain('EstadoVacio')
+    // Backoffice corporativo (#126): el vacío es una línea de texto, sin el avatar animado.
+    expect(fuente('components/admin/PorAprobar.tsx')).toContain('Nadie está esperando.')
+    expect(fuente('components/admin/Cuentas.tsx')).toContain('No hay cuentas con ese filtro.')
+    for (const archivo of ['components/admin/PorAprobar.tsx', 'components/admin/Cuentas.tsx', 'components/admin/EquipoYvo.tsx']) {
+      expect(fuente(archivo)).not.toContain('EstadoVacio')
+    }
     expect(fuente('pages/AdminPage.tsx')).toContain('Intentar otra vez')
     expect(fuente('pages/AdminPage.tsx')).toContain('role="status"')
     expect(fuente('components/admin/PorAprobar.tsx')).toContain('role="alert"')
@@ -47,10 +51,11 @@ describe('el área de admin', () => {
     expect(fuente('components/admin/Cuentas.tsx')).not.toContain('<Button')
   })
 
-  it('no usa tablas, degradados ni sombras', () => {
+  it('no usa degradados ni sombras; las cuentas van en tabla con encabezados (#126)', () => {
     for (const archivo of ['pages/AdminPage.tsx', 'components/admin/PorAprobar.tsx', 'components/admin/Cuentas.tsx', 'components/admin/EquipoYvo.tsx', 'components/admin/ConfirmarAccion.tsx']) {
-      expect(fuente(archivo)).not.toMatch(/<table|<thead|bg-gradient|backdrop-blur|shadow-/)
+      expect(fuente(archivo)).not.toMatch(/bg-gradient|backdrop-blur|shadow-/)
     }
+    expect(fuente('components/admin/Cuentas.tsx')).toMatch(/<thead[\s\S]*scope="col"/)
   })
 })
 

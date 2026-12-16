@@ -27,7 +27,7 @@ export function PestanasMesa({ vista, sinAtender, onCambiar }: Props) {
   }
 
   return (
-    <div role="tablist" aria-label="Qué quieres ver en la mesa" className="mb-8 flex flex-wrap gap-x-8 border-b border-border">
+    <div role="tablist" aria-label="Qué quieres ver en la mesa" className="mb-6 flex flex-wrap gap-x-6 border-b border-[#E5E7EB] dark:border-border">
       {ORDEN.map((item) => (
         <button
           key={item}
@@ -39,7 +39,7 @@ export function PestanasMesa({ vista, sinAtender, onCambiar }: Props) {
           onClick={() => onCambiar(item)}
           onKeyDown={teclas}
           className={cn(
-            '-mb-px border-b-4 pb-2 text-xl font-medium',
+            '-mb-px border-b-2 pb-2 text-base font-semibold',
             vista === item ? 'border-magenta text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
