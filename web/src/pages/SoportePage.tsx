@@ -126,10 +126,10 @@ export function SoportePage() {
 
   if (vista === 'tickets') {
     return (
-      <div className="mx-auto max-w-6xl px-5 py-12">
+      <div className="fondo-corp mx-auto max-w-6xl px-5 py-8">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="display mt-4 text-5xl">Lo que te escribe la gente.</h1>
+            <h1 className="titulo-pagina mt-4">Tickets de soporte</h1>
           </div>
         </div>
         <div className="mt-8">
@@ -148,12 +148,12 @@ export function SoportePage() {
     : []
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+    <div className="fondo-corp mx-auto grid max-w-6xl gap-10 px-5 py-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
       <div>
         <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="display mt-4 text-5xl">Los envíos de ahora.</h1>
+            <h1 className="titulo-pagina mt-4">Envíos</h1>
           </div>
         </div>
 
@@ -226,7 +226,7 @@ export function SoportePage() {
 
       {envio ? (
         <section aria-labelledby="detalle-envio">
-          <h2 id="detalle-envio" className="display text-4xl">
+          <h2 id="detalle-envio" className="titulo-seccion amount">
             {envio.codigo}
           </h2>
           <p className="mt-2 text-xl">{envio.estado_texto}</p>

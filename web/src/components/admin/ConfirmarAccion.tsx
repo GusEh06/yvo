@@ -36,7 +36,7 @@ export function ConfirmarAccion({ abierto, titulo, children, verbo, peligro = fa
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/50"
       onClose={alCancelar}
     >
-      <h2 id="confirmar-titulo" className="display text-3xl">
+      <h2 id="confirmar-titulo" className="titulo-seccion">
         {titulo}
       </h2>
       <div className="mt-3 text-lg">{children}</div>

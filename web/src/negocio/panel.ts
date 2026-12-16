@@ -114,6 +114,23 @@ export function ruta(envio: Pick<Envio, 'origen' | 'destino'>) {
   return `${envio.origen.barrio} → ${envio.destino.barrio}`
 }
 
+/** Etiqueta llana del estado para la tabla y las insignias. */
+export function etiquetaDeEstado(estado: EstadoEnvio) {
+  const textos: Partial<Record<EstadoEnvio, string>> = {
+    borrador: 'Borrador',
+    cotizado: 'Cotizado',
+    confirmado: 'Confirmado',
+    asignado: 'Asignado',
+    aceptado: 'Aceptado',
+    recogido: 'Recogido',
+    en_camino: 'En camino',
+    entregado: 'Entregado',
+    cancelado: 'Cancelado',
+  }
+  const texto = textos[estado] ?? estado.replace(/_/g, ' ')
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
 /** «15 dic», en hora de Panamá. */
 export function fechaCorta(iso: string) {
   return new Intl.DateTimeFormat('es-PA', { day: 'numeric', month: 'short', timeZone: 'America/Panama' })

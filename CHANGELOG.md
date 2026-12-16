@@ -7,6 +7,10 @@ El prototipo todavía no tiene releases: lo nuevo vive en Unreleased.
 
 ## [Unreleased]
 
+### Changed
+
+- Web: el backoffice (negocio, soporte, admin y detalle de envío) pasa a un estilo corporativo: títulos sobrios en Figtree, texto operativo llano, tabla compacta de envíos (código, origen → destino, estado, repartidor, monto, fecha), fondo blanco y sin animaciones decorativas. La página pública de seguimiento y la landing no cambian (#122).
+
 ### Fixed
 - La ruta del mapa llegaba gruesa: Routes se pedía sin `polylineQuality` y devolvía la polilínea OVERVIEW (unos 112 puntos donde HIGH_QUALITY da 326), que se dibujaba como pocos tramos rectos cortando manzanas. Ahora se pide `HIGH_QUALITY`, `pares_celda.ruta_hq` marca las rutas de calle completas y, con proveedor real, un par recto, grueso o con la ruta dibujada a mano de la demo se vuelve a medir una vez (el precio no cambia). Cierra #118.
 

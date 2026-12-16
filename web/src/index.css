@@ -97,6 +97,49 @@
   line-height: 0.98;
 }
 
+/* Backoffice (negocio, persona, soporte, admin): títulos sobrios en Figtree semibold. La landing y el seguimiento siguen con .display. */
+.titulo-pagina {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 768px) {
+  .titulo-pagina {
+    font-size: 1.5rem;
+  }
+}
+
+.titulo-seccion {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+/* Fondo blanco de la zona de trabajo; en oscuro se queda el del tema. */
+.fondo-corp {
+  background-color: #fff;
+  box-shadow: 0 0 0 100vmax #fff;
+  clip-path: inset(0 -100vmax);
+}
+
+.dark .fondo-corp {
+  background-color: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+
+.borde-corp {
+  border-color: #e5e7eb;
+}
+
+.dark .borde-corp {
+  border-color: var(--border);
+}
+
 .amount {
   font-family: var(--font-mono);
   font-weight: 500;

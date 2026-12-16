@@ -87,7 +87,7 @@ export function enlacesDe(rol: RolUsuario | null): Enlace[] {
     case 'sucursal':
       return [
         { to: '/enviar', label: 'Enviar' },
-        { to: '/negocio', label: 'Tu local' },
+        { to: '/negocio', label: 'Panel' },
       ]
     case 'soporte':
       return [{ to: '/soporte', label: 'Mesa' }]

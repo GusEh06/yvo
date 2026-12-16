@@ -11,15 +11,15 @@ export function RitmoDelMes({ dias, mes }: Props) {
   const frase = fraseDelRitmo(dias, mes)
   const filas = Math.max(1, Math.min(MAX_CUADRITOS, mayorDelDia(dias)))
   return (
-    <section className="mt-14" aria-labelledby="ritmo-mes">
-      <h2 id="ritmo-mes" className="display text-2xl md:text-3xl">
-        Cada cuadrito es un envío
+    <section aria-labelledby="ritmo-mes">
+      <h2 id="ritmo-mes" className="titulo-seccion">
+        Envíos por día
       </h2>
-      <p className="mt-2 text-lg text-muted-foreground">{frase}</p>
+      <p className="mt-1 text-muted-foreground">{frase}</p>
       <div
         role="img"
         aria-label={frase}
-        className="mt-6 grid max-w-3xl gap-x-[3px] md:gap-x-1.5"
+        className="mt-4 grid max-w-3xl gap-x-[3px] md:gap-x-1.5"
         style={{ gridTemplateColumns: `repeat(${dias.length}, minmax(0, 1fr))` }}
       >
         {dias.map((dia) => (

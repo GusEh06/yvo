@@ -1,4 +1,3 @@
-import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import type { EstadoCuenta, FiltroUsuarios } from '@/contrato/admin'
 import type { RolUsuario, Usuario } from '@/contrato/tipos'
 import { filtrarCuentas, fraseDeCuenta, nombreCompleto, textoCuentas } from '@/admin/equipo'
@@ -24,7 +23,7 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
   const visibles = usuarios ? filtrarCuentas(usuarios, filtro) : null
   return (
     <section className="mt-16 border-t border-border pt-10" aria-labelledby="cuentas" aria-busy={usuarios === null}>
-      <h2 id="cuentas" className="display text-3xl md:text-4xl">
+      <h2 id="cuentas" className="titulo-seccion">
         Todas las cuentas
       </h2>
 
@@ -59,13 +58,13 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
       {usuarios === null ? (
         <div className="mt-6 space-y-5" aria-hidden="true">
           {[0, 1, 2].map((n) => (
-            <div key={n} className="h-14 animate-pulse rounded-xl bg-border motion-reduce:animate-none" />
+            <div key={n} className="h-14 rounded-xl bg-border" />
           ))}
         </div>
       ) : null}
 
       {visibles && visibles.length === 0 ? (
-        <EstadoVacio className="mt-6" compacto avatar="idle" titulo="No hay cuentas con ese filtro." texto="Cambia el rol o el estado y vuelve a mirar." />
+        <p className="mt-4 text-muted-foreground">No hay cuentas con ese filtro. Cambia el rol o el estado.</p>
       ) : null}
 
       {visibles && visibles.length > 0 ? (

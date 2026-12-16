@@ -7,6 +7,7 @@ import type { Envio } from '@/contrato/tipos'
 import {
   enMarcha,
   enviosPorDia,
+  etiquetaDeEstado,
   fechaCorta,
   fraseDelGasto,
   fraseDelRitmo,
@@ -180,6 +181,14 @@ describe('el historial', () => {
   })
 })
 
+describe('la etiqueta del estado', () => {
+  it('es texto llano y con mayúscula inicial', () => {
+    expect(etiquetaDeEstado('en_camino')).toBe('En camino')
+    expect(etiquetaDeEstado('entregado')).toBe('Entregado')
+    expect(etiquetaDeEstado('confirmado')).toBe('Confirmado')
+  })
+})
+
 describe('la página del panel', () => {
   function fuente(ruta: string) {
     return readFileSync(fileURLToPath(new URL('../' + ruta, import.meta.url)), 'utf8')
@@ -187,21 +196,22 @@ describe('la página del panel', () => {
 
   it('abre con el gasto del mes y ofrece crear un envío', () => {
     const pagina = fuente('pages/NegocioPage.tsx')
-    expect(fuente('negocio/panel.ts')).toContain("antes: 'Este mes llevas'")
+    expect(pagina).toContain('Gasto de {nombreMes(mes)}')
     expect(pagina).toMatch(/<Link to="\/enviar">Crear envío<\/Link>/)
     for (const parte of ['RitmoDelMes', 'EnviosEnMarcha', 'Sucursales', 'Historial']) expect(pagina).toContain('<' + parte)
   })
 
-  it('no usa tablas ni filas de tarjetas de KPI', () => {
-    for (const archivo of ['pages/NegocioPage.tsx', 'components/negocio/Historial.tsx', 'components/negocio/EnviosEnMarcha.tsx', 'components/negocio/Sucursales.tsx', 'components/negocio/RitmoDelMes.tsx']) {
-      expect(fuente(archivo)).not.toMatch(/<table|<thead|bg-gradient|backdrop-blur|shadow-/)
+  it('sin degradados, desenfoques ni sombras, y sin animaciones decorativas', () => {
+    for (const archivo of ['pages/NegocioPage.tsx', 'components/negocio/Historial.tsx', 'components/negocio/EnviosEnMarcha.tsx', 'components/negocio/TablaEnvios.tsx', 'components/negocio/Sucursales.tsx', 'components/negocio/RitmoDelMes.tsx']) {
+      expect(fuente(archivo)).not.toMatch(/bg-gradient|backdrop-blur|shadow-|animate-|YvoAvatar/)
     }
   })
 
-  it('el avatar de cada envío en marcha sale de su estado', () => {
-    const marcha = fuente('components/negocio/EnviosEnMarcha.tsx')
-    expect(marcha).toContain('avatarDeEstado(envio.estado)')
-    expect(marcha).toContain('envio.estado_texto')
+  it('los envíos van en una tabla con código, origen → destino, estado, repartidor, monto y fecha', () => {
+    const tabla = fuente('components/negocio/TablaEnvios.tsx')
+    for (const columna of ['Código', 'Origen → destino', 'Estado', 'Repartidor', 'Monto', 'Fecha']) expect(tabla).toContain('\n              ' + columna + '\n')
+    expect(fuente('components/negocio/EnviosEnMarcha.tsx')).toContain('<TablaEnvios')
+    expect(fuente('components/negocio/Historial.tsx')).toContain('<TablaEnvios')
   })
 
   it('cada estado de carga y de error tiene su aviso para lectores de pantalla', () => {

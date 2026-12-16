@@ -1,10 +1,7 @@
-import { Link } from 'react-router-dom'
-
-import { EstadoVacio } from '@/components/brand/EstadoVacio'
+import { TablaEnvios } from '@/components/negocio/TablaEnvios'
 import { Button } from '@/components/ui/button'
 import type { Envio, EstadoEnvio } from '@/contrato/tipos'
-import { fechaCorta, ruta, textoDelHistorial } from '@/negocio/panel'
-import { textoSinMonto } from '@/components/negocio/EnviosEnMarcha'
+import { textoDelHistorial } from '@/negocio/panel'
 
 export type FiltroHistorial = {
   estado: '' | EstadoEnvio
@@ -35,9 +32,9 @@ type Props = {
 export function Historial({ envios, error, filtro, alCambiarFiltro, alReintentar }: Props) {
   const cambiar = (parcial: Partial<FiltroHistorial>) => alCambiarFiltro({ ...filtro, ...parcial })
   return (
-    <section className="mt-16 border-t border-border pt-10" aria-labelledby="historial" aria-busy={envios === null && !error}>
-      <h2 id="historial" className="display text-3xl md:text-4xl">
-        Historial
+    <section className="mt-10 border-t border-border pt-8" aria-labelledby="historial" aria-busy={envios === null && !error}>
+      <h2 id="historial" className="titulo-seccion">
+        Historial de envíos
       </h2>
 
       <form className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => event.preventDefault()} aria-label="Filtrar el historial">
@@ -71,53 +68,25 @@ export function Historial({ envios, error, filtro, alCambiarFiltro, alReintentar
 
       {error ? (
         <div className="mt-8" role="alert">
-          <p className="text-xl text-danger">{error}</p>
+          <p className="text-danger">{error}</p>
           <Button className="mt-4" variant="surface" onClick={alReintentar}>
-            Intentar otra vez
+            Reintentar
           </Button>
         </div>
       ) : null}
 
       {envios === null && !error ? (
-        <div className="mt-8 space-y-5" aria-hidden="true">
-          {[0, 1, 2].map((n) => (
-            <div key={n} className="h-14 animate-pulse rounded-xl bg-border motion-reduce:animate-none" />
-          ))}
-        </div>
+        <p className="mt-6 text-muted-foreground">Cargando envíos…</p>
       ) : null}
 
       {envios && envios.length === 0 && !error ? (
-        <EstadoVacio className="mt-10" compacto avatar="idle" titulo="No hay envíos con ese filtro." texto="Cambia el estado o las fechas y vuelve a mirar." />
+        <p className="mt-6 text-muted-foreground">No hay envíos con ese filtro. Cambia el estado o las fechas.</p>
       ) : null}
 
       {envios && envios.length > 0 ? (
-        <ul className="mt-6 border-t border-border">
-          {envios.map((envio) => {
-            const cancelado = envio.estado === 'cancelado'
-            const entregado = envio.estado === 'entregado'
-            return (
-              <li
-                key={envio.id}
-                className="grid gap-x-6 gap-y-1 border-b border-border py-5 md:grid-cols-[5.5rem_7.5rem_minmax(0,1fr)_auto] md:items-baseline"
-              >
-                <p className="amount text-base text-muted-foreground">{fechaCorta(envio.creado_en)}</p>
-                <p className="amount text-lg">{envio.codigo}</p>
-                <div className="min-w-0">
-                  <p className="text-lg">{ruta(envio)}</p>
-                  <p className={entregado ? 'text-[color:var(--success-text)]' : 'text-muted-foreground'}>{envio.estado_texto}</p>
-                  <p className="mt-1">
-                    <Link className="text-primary underline underline-offset-4" to={`/envios/${encodeURIComponent(envio.id)}`}>
-                      Ver envío
-                    </Link>
-                  </p>
-                </div>
-                <p className={'amount text-lg md:text-right ' + (cancelado ? 'text-muted-foreground line-through' : '')}>
-                  {textoSinMonto(envio)}
-                </p>
-              </li>
-            )
-          })}
-        </ul>
+        <div className="mt-4">
+          <TablaEnvios envios={envios} titulo="Historial de envíos" />
+        </div>
       ) : null}
     </section>
   )
