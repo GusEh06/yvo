@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CampoFecha } from '@/components/ui/campo-fecha'
+import { CampoSelect } from '@/components/ui/campo-select'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { textoDeError } from '@/api/errors'
@@ -126,10 +128,10 @@ export function SoportePage() {
 
   if (vista === 'tickets') {
     return (
-      <div className="fondo-corp mx-auto max-w-6xl px-5 py-8">
+      <div className="mx-auto max-w-6xl px-5 py-12">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="titulo-pagina mt-4">Tickets de soporte</h1>
+            <h1 className="display mt-4 text-5xl">Lo que te escribe la gente.</h1>
           </div>
         </div>
         <div className="mt-8">
@@ -148,47 +150,27 @@ export function SoportePage() {
     : []
 
   return (
-    <div className="fondo-corp mx-auto grid max-w-6xl gap-10 px-5 py-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
       <div>
         <PestanasMesa vista={vista} sinAtender={sinAtender} onCambiar={cambiarVista} />
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="titulo-pagina mt-4">Envíos</h1>
+            <h1 className="display mt-4 text-5xl">Los envíos de ahora.</h1>
           </div>
         </div>
 
         <form className="mt-8 grid gap-4 sm:grid-cols-3" onSubmit={(event) => event.preventDefault()}>
           <label>
             <span className="mb-2 block text-lg font-medium">Estado</span>
-            <select
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={estado}
-              onChange={(event) => setEstado(event.target.value as '' | EstadoEnvio)}
-            >
-              {estados.map((opcion) => (
-                <option key={opcion.etiqueta} value={opcion.valor}>
-                  {opcion.etiqueta}
-                </option>
-              ))}
-            </select>
+            <CampoSelect valor={estado} opciones={estados} alCambiar={(nuevo) => setEstado(nuevo as '' | EstadoEnvio)} />
           </label>
           <label>
             <span className="mb-2 block text-lg font-medium">Desde</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={desde}
-              onChange={(event) => setDesde(event.target.value)}
-            />
+            <CampoFecha etiqueta="Desde" valor={desde} alCambiar={setDesde} />
           </label>
           <label>
             <span className="mb-2 block text-lg font-medium">Hasta</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={hasta}
-              onChange={(event) => setHasta(event.target.value)}
-            />
+            <CampoFecha etiqueta="Hasta" valor={hasta} alCambiar={setHasta} />
           </label>
         </form>
 
@@ -226,7 +208,7 @@ export function SoportePage() {
 
       {envio ? (
         <section aria-labelledby="detalle-envio">
-          <h2 id="detalle-envio" className="titulo-seccion amount">
+          <h2 id="detalle-envio" className="display text-4xl">
             {envio.codigo}
           </h2>
           <p className="mt-2 text-xl">{envio.estado_texto}</p>

@@ -28,9 +28,9 @@ describe('el área de admin', () => {
     for (const archivo of ['components/admin/PorAprobar.tsx', 'components/admin/Cuentas.tsx', 'components/admin/EquipoYvo.tsx']) {
       expect(fuente(archivo)).toContain('aria-busy')
     }
-    expect(fuente('components/admin/PorAprobar.tsx')).toContain('No hay repartidores por aprobar')
-    expect(fuente('components/admin/Cuentas.tsx')).toContain('No hay cuentas con ese filtro')
-    expect(fuente('pages/AdminPage.tsx')).toContain('Reintentar')
+    expect(fuente('components/admin/PorAprobar.tsx')).toContain('EstadoVacio')
+    expect(fuente('components/admin/Cuentas.tsx')).toContain('EstadoVacio')
+    expect(fuente('pages/AdminPage.tsx')).toContain('Intentar otra vez')
     expect(fuente('pages/AdminPage.tsx')).toContain('role="status"')
     expect(fuente('components/admin/PorAprobar.tsx')).toContain('role="alert"')
   })

@@ -6,6 +6,7 @@ import { useApi } from '@/components/api/ApiProvider'
 import { Cuentas } from '@/components/admin/Cuentas'
 import { EquipoYvo } from '@/components/admin/EquipoYvo'
 import { PorAprobar } from '@/components/admin/PorAprobar'
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
 import { useSesion } from '@/components/session/SesionProvider'
 import { Button } from '@/components/ui/button'
 import type { CrearUsuarioInterno, FiltroUsuarios } from '@/contrato/admin'
@@ -91,14 +92,10 @@ export function AdminPage() {
 
   if (error && !usuarios) {
     return (
-      <div className="fondo-corp mx-auto max-w-5xl px-5 py-8 md:py-10">
-        <h1 className="titulo-pagina">No se pudo abrir la administración</h1>
-        <p className="mt-3 text-danger" role="alert">
-          {error}
-        </p>
-        <Button className="mt-4" onClick={reintentar}>
-          Reintentar
-        </Button>
+      <div className="mx-auto max-w-5xl px-5 py-12 md:py-16">
+        <EstadoVacio nivel="h1" avatar="idle" titulo="No pudimos abrir el equipo." texto={error} anunciar>
+          <Button onClick={reintentar}>Intentar otra vez</Button>
+        </EstadoVacio>
       </div>
     )
   }
@@ -106,15 +103,18 @@ export function AdminPage() {
   const partes = usuarios ? separarCuentas(usuarios) : null
 
   return (
-    <div className="fondo-corp mx-auto max-w-5xl px-5 py-8 md:py-10">
+    <div className="mx-auto max-w-5xl px-5 py-10 md:py-16">
       <header aria-busy={usuarios === null}>
         {partes ? (
-          <h1 className="titulo-pagina">Administración</h1>
+          <h1 className="display text-5xl md:text-6xl">{fraseDeLaPagina(partes.porAprobar.length)}</h1>
         ) : (
-          <h1 className="titulo-pagina">Administración</h1>
+          <>
+            <h1 className="sr-only">Equipo</h1>
+            <div className="h-14 w-4/5 max-w-xl animate-pulse rounded-2xl bg-border motion-reduce:animate-none" aria-hidden="true" />
+          </>
         )}
-        <p className="mt-1 max-w-2xl text-muted-foreground">
-          {partes ? fraseDeLaPagina(partes.porAprobar.length) + ' ' : ''}Aprobación de repartidores y alta de cuentas de soporte y administración. Los envíos y los tickets están en{' '}
+        <p className="mt-4 max-w-2xl text-xl">
+          Aquí apruebas a los repartidores y creas las cuentas de soporte y admin. Los envíos y los tickets siguen en{' '}
           <Link className="text-primary underline underline-offset-4" to="/soporte">
             la mesa
           </Link>

@@ -1,9 +1,11 @@
+import { EstadoVacio } from '@/components/brand/EstadoVacio'
+import { CampoSelect } from '@/components/ui/campo-select'
 import type { EstadoCuenta, FiltroUsuarios } from '@/contrato/admin'
 import type { RolUsuario, Usuario } from '@/contrato/tipos'
 import { filtrarCuentas, fraseDeCuenta, nombreCompleto, textoCuentas } from '@/admin/equipo'
 import { NOMBRE_ROL, ROLES } from '@/session/roles'
 
-const CAMPO = 'h-12 w-full rounded-xl border border-border bg-card px-3 text-lg'
+const OPCIONES_ROL: { valor: RolUsuario | ''; etiqueta: string }[] = [{ valor: '', etiqueta: 'Todos' }, ...ROLES.map((rol) => ({ valor: rol, etiqueta: NOMBRE_ROL[rol] }))]
 
 const ESTADOS: { valor: EstadoCuenta | ''; etiqueta: string }[] = [
   { valor: '', etiqueta: 'Todos' },
@@ -23,31 +25,18 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
   const visibles = usuarios ? filtrarCuentas(usuarios, filtro) : null
   return (
     <section className="mt-16 border-t border-border pt-10" aria-labelledby="cuentas" aria-busy={usuarios === null}>
-      <h2 id="cuentas" className="titulo-seccion">
+      <h2 id="cuentas" className="display text-3xl md:text-4xl">
         Todas las cuentas
       </h2>
 
       <form className="mt-6 grid gap-4 sm:grid-cols-2 lg:max-w-xl" onSubmit={(event) => event.preventDefault()} aria-label="Filtrar las cuentas">
         <label>
           <span className="mb-2 block text-lg font-medium">Rol</span>
-          <select className={CAMPO} value={filtro.rol ?? ''} onChange={(event) => alCambiarFiltro({ ...filtro, rol: event.target.value as RolUsuario | '' })}>
-            <option value="">Todos</option>
-            {ROLES.map((rol) => (
-              <option key={rol} value={rol}>
-                {NOMBRE_ROL[rol]}
-              </option>
-            ))}
-          </select>
+          <CampoSelect<RolUsuario> valor={filtro.rol ?? ''} opciones={OPCIONES_ROL} alCambiar={(rol) => alCambiarFiltro({ ...filtro, rol })} />
         </label>
         <label>
           <span className="mb-2 block text-lg font-medium">Estado</span>
-          <select className={CAMPO} value={filtro.estado ?? ''} onChange={(event) => alCambiarFiltro({ ...filtro, estado: event.target.value as EstadoCuenta | '' })}>
-            {ESTADOS.map((opcion) => (
-              <option key={opcion.etiqueta} value={opcion.valor}>
-                {opcion.etiqueta}
-              </option>
-            ))}
-          </select>
+          <CampoSelect<EstadoCuenta> valor={filtro.estado ?? ''} opciones={ESTADOS} alCambiar={(estado) => alCambiarFiltro({ ...filtro, estado })} />
         </label>
       </form>
 
@@ -58,13 +47,13 @@ export function Cuentas({ usuarios, filtro, alCambiarFiltro }: Props) {
       {usuarios === null ? (
         <div className="mt-6 space-y-5" aria-hidden="true">
           {[0, 1, 2].map((n) => (
-            <div key={n} className="h-14 rounded-xl bg-border" />
+            <div key={n} className="h-14 animate-pulse rounded-xl bg-border motion-reduce:animate-none" />
           ))}
         </div>
       ) : null}
 
       {visibles && visibles.length === 0 ? (
-        <p className="mt-4 text-muted-foreground">No hay cuentas con ese filtro. Cambia el rol o el estado.</p>
+        <EstadoVacio className="mt-6" compacto avatar="idle" titulo="No hay cuentas con ese filtro." texto="Cambia el rol o el estado y vuelve a mirar." />
       ) : null}
 
       {visibles && visibles.length > 0 ? (
