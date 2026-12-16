@@ -23,7 +23,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = theme
     localStorage.setItem('yvo.theme', theme)
     const meta = document.querySelector('meta[name="theme-color"]')
-    meta?.setAttribute('content', theme === 'dark' ? '#0B1224' : '#FFF4F7')
+    meta?.setAttribute('content', theme === 'dark' ? '#0B1224' : '#FFFCFD')
   }, [theme])
 
   return (

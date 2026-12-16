@@ -4,7 +4,7 @@ const fallback = {
   eggplant: '#2a1230',
   blush: '#fff4f7',
   route: '#e8317f',
-  'route-casing': '#fff4f7',
+  'route-casing': '#fffcfd',
 } as const
 
 export type BrandColor = keyof typeof fallback
