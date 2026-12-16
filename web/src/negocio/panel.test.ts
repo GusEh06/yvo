@@ -7,6 +7,7 @@ import type { Envio } from '@/contrato/tipos'
 import {
   enMarcha,
   enviosPorDia,
+  enlaceDeSeguimiento,
   etiquetaDeEstado,
   fechaCorta,
   fraseDelGasto,
@@ -181,6 +182,20 @@ describe('el historial', () => {
   })
 })
 
+describe('el enlace al seguimiento', () => {
+  it('lleva a /r/<token> y no existe sin token', () => {
+    expect(enlaceDeSeguimiento({ token_rastreo: 'trk_K7mQ2pL9' })).toBe('/r/trk_K7mQ2pL9')
+    expect(enlaceDeSeguimiento({ token_rastreo: null })).toBeNull()
+  })
+
+  it('cada fila de la tabla ofrece «Ver en el mapa» solo si hay token, como enlace con nombre accesible', () => {
+    const tabla = readFileSync(fileURLToPath(new URL('../components/negocio/TablaEnvios.tsx', import.meta.url)), 'utf8')
+    expect(tabla).toContain('enlaceDeSeguimiento(envio) ? (')
+    expect(tabla).toContain('Ver en el mapa')
+    expect(tabla).toMatch(/<Link[^>]*\n[^]*aria-label=\{'Ver en el mapa el envío ' \+ envio.codigo\}/)
+  })
+})
+
 describe('la etiqueta del estado', () => {
   it('es texto llano y con mayúscula inicial', () => {
     expect(etiquetaDeEstado('en_camino')).toBe('En camino')
@@ -209,7 +224,7 @@ describe('la página del panel', () => {
 
   it('los envíos van en una tabla con código, origen → destino, estado, repartidor, monto y fecha', () => {
     const tabla = fuente('components/negocio/TablaEnvios.tsx')
-    for (const columna of ['Código', 'Origen → destino', 'Estado', 'Repartidor', 'Monto', 'Fecha']) expect(tabla).toContain('\n              ' + columna + '\n')
+    for (const columna of ['Código', 'Origen → destino', 'Estado', 'Repartidor', 'Monto', 'Fecha', 'Seguimiento']) expect(tabla).toContain('\n              ' + columna + '\n')
     expect(fuente('components/negocio/EnviosEnMarcha.tsx')).toContain('<TablaEnvios')
     expect(fuente('components/negocio/Historial.tsx')).toContain('<TablaEnvios')
   })

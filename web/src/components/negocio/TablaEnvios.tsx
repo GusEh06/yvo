@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import type { Envio } from '@/contrato/tipos'
 import { formatMoney } from '@/lib/format'
-import { etiquetaDeEstado, fechaCorta, ruta } from '@/negocio/panel'
+import { enlaceDeSeguimiento, etiquetaDeEstado, fechaCorta, ruta } from '@/negocio/panel'
 
 export function textoSinMonto(envio: Pick<Envio, 'monto_total'>) {
   return envio.monto_total ? formatMoney(Number(envio.monto_total)) : 'Sin tarifa'
@@ -35,7 +35,7 @@ export function TablaEnvios({ envios, titulo }: Props) {
   const cabecera = 'px-3 py-2 text-left text-sm font-medium text-muted-foreground'
   return (
     <div className="borde-corp overflow-x-auto rounded-lg border bg-white dark:bg-card">
-      <table className="w-full min-w-[44rem] border-collapse text-base">
+      <table className="w-full min-w-[52rem] border-collapse text-base">
         <caption className="sr-only">{titulo}</caption>
         <thead className="borde-corp border-b bg-muted/40">
           <tr>
@@ -57,6 +57,9 @@ export function TablaEnvios({ envios, titulo }: Props) {
             <th scope="col" className={cabecera}>
               Fecha
             </th>
+            <th scope="col" className={cabecera}>
+              Seguimiento
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -76,6 +79,17 @@ export function TablaEnvios({ envios, titulo }: Props) {
                 {textoSinMonto(envio)}
               </td>
               <td className={celda + ' amount text-muted-foreground'}>{fechaCorta(envio.creado_en)}</td>
+              <td className={celda}>
+                {enlaceDeSeguimiento(envio) ? (
+                  <Link
+                    className="whitespace-nowrap text-primary underline underline-offset-4"
+                    to={enlaceDeSeguimiento(envio) as string}
+                    aria-label={'Ver en el mapa el envío ' + envio.codigo}
+                  >
+                    Ver en el mapa
+                  </Link>
+                ) : null}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -114,6 +114,11 @@ export function ruta(envio: Pick<Envio, 'origen' | 'destino'>) {
   return `${envio.origen.barrio} → ${envio.destino.barrio}`
 }
 
+/** Ruta del seguimiento público del envío, o null si todavía no tiene token. */
+export function enlaceDeSeguimiento(envio: Pick<Envio, 'token_rastreo'>) {
+  return envio.token_rastreo ? '/r/' + encodeURIComponent(envio.token_rastreo) : null
+}
+
 /** Etiqueta llana del estado para la tabla y las insignias. */
 export function etiquetaDeEstado(estado: EstadoEnvio) {
   const textos: Partial<Record<EstadoEnvio, string>> = {
