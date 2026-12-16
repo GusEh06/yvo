@@ -29,6 +29,7 @@ npm run build
 | `VITE_API_URL` | Base del backend, por ejemplo `http://localhost:3000`. Hace falta con `VITE_USE_MOCKS=false` |
 | `VITE_GOOGLE_MAPS_API_KEY` | Clave de navegador de Google Maps |
 | `VITE_GOOGLE_MAPS_MAP_ID` | Map ID. Con la clave y el Map ID juntos, el mapa es Google Maps |
+| `VITE_GOOGLE_MAPS_ESTILO_LISTO` | `true` cuando `docs/maps/estilo-marca.json` ya está asociado al Map ID. Mientras no, la web tiñe el mapa (ver `docs/maps/README.md`) |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Clave publicable de Stripe, cuando haya pago |
 
 ## Sesión y roles

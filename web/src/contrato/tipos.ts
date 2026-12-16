@@ -66,6 +66,8 @@ export type Envio = {
   monto_total: string | null
   moneda: 'PAB'
   enlace: string | null
+  /** Polilínea de Routes del envío (`ruta.polyline`, specs/api.md). Opcional y puede ser null. */
+  ruta?: RutaContrato
   confirmado_en: string | null
   creado_en: string
   actualizado_en: string
@@ -109,14 +111,29 @@ export type RastreoPublico = {
   ubicacion_actual: {
     lat: number
     lng: number
-    rumbo: number
+    /** Grados de 0 a 360 (specs/api.md, PR #109). Mismo valor que `rumbo`. */
+    heading?: number | null
+    /** Alias anterior de `heading`. */
+    rumbo?: number | null
     velocidad_kmh: number
+    distancia_restante_m?: number | null
+    eta_segundos?: number | null
     registrado_en: string
   } | null
-  ruta: { lat: number; lng: number }[]
+  /** En el rastreo, specs/api.md la deja como arreglo de `{lat, lng}`; la web también acepta `{ polyline }`. */
+  ruta: RutaContrato
+  /** Opcionales (PR #109). Repiten los de `ubicacion_actual`. Sin ellos, la web no muestra el ETA. */
+  eta_segundos?: number | null
+  distancia_restante_m?: number | null
   linea_de_tiempo: EventoTimeline[]
   actualizado_en: string
 }
+
+/** La polilínea de Routes: arreglo en el rastreo, `{ polyline, duracion_s }` en Envio (specs/api.md). Nunca una recta. */
+export type RutaContrato =
+  | { lat: number; lng: number }[]
+  | { polyline?: { lat: number; lng: number }[] | null; duracion_s?: number | null }
+  | null
 
 export type MarcoWs = {
   tipo: string
@@ -272,4 +289,3 @@ export type CambiarTicket = {
 export type FiltroTickets = {
   estado?: EstadoTicket | ''
 }
-
