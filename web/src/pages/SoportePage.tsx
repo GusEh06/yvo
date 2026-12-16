@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CampoFecha } from '@/components/ui/campo-fecha'
+import { CampoSelect } from '@/components/ui/campo-select'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { textoDeError } from '@/api/errors'
@@ -160,35 +162,15 @@ export function SoportePage() {
         <form className="mt-8 grid gap-4 sm:grid-cols-3" onSubmit={(event) => event.preventDefault()}>
           <label>
             <span className="mb-2 block text-lg font-medium">Estado</span>
-            <select
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={estado}
-              onChange={(event) => setEstado(event.target.value as '' | EstadoEnvio)}
-            >
-              {estados.map((opcion) => (
-                <option key={opcion.etiqueta} value={opcion.valor}>
-                  {opcion.etiqueta}
-                </option>
-              ))}
-            </select>
+            <CampoSelect valor={estado} opciones={estados} alCambiar={(nuevo) => setEstado(nuevo as '' | EstadoEnvio)} />
           </label>
           <label>
             <span className="mb-2 block text-lg font-medium">Desde</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={desde}
-              onChange={(event) => setDesde(event.target.value)}
-            />
+            <CampoFecha etiqueta="Desde" valor={desde} alCambiar={setDesde} />
           </label>
           <label>
             <span className="mb-2 block text-lg font-medium">Hasta</span>
-            <input
-              type="date"
-              className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg"
-              value={hasta}
-              onChange={(event) => setHasta(event.target.value)}
-            />
+            <CampoFecha etiqueta="Hasta" valor={hasta} alCambiar={setHasta} />
           </label>
         </form>
 

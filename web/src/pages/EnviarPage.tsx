@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useNavigate } from 'react-router-dom'
 
 import { esErrorDe, textoDeError } from '@/api/errors'
@@ -237,12 +238,11 @@ export function EnviarPage() {
           </div>
 
           <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              className="mt-1.5 h-5 w-5 accent-[#c81e68]"
+            <Checkbox
+              className="mt-1.5"
               checked={seguro}
-              onChange={(event) => {
-                setSeguro(event.target.checked)
+              onCheckedChange={(marcado) => {
+                setSeguro(marcado === true)
                 setCotizacion(null)
               }}
             />

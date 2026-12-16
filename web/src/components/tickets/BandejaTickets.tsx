@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CampoSelect } from '@/components/ui/campo-select'
 
 import { textoDeError } from '@/api/errors'
 import { useApi } from '@/components/api/ApiProvider'
@@ -129,20 +130,15 @@ export function BandejaTickets({ envioInicial, onAbrirEnvio }: Props) {
       <div>
         <label className="block">
           <span className="mb-2 block text-lg font-medium">Estado</span>
-          <select
-            className="h-12 w-full rounded-xl border border-border bg-card px-3 text-lg sm:w-64"
-            value={estado}
-            onChange={(event) => {
-              setEstado(event.target.value as '' | EstadoTicket)
+          <CampoSelect
+            className="sm:w-64"
+            valor={estado}
+            opciones={ESTADOS_FILTRO}
+            alCambiar={(nuevo) => {
+              setEstado(nuevo as '' | EstadoTicket)
               setAviso(null)
             }}
-          >
-            {ESTADOS_FILTRO.map((opcion) => (
-              <option key={opcion.etiqueta} value={opcion.valor}>
-                {opcion.etiqueta}
-              </option>
-            ))}
-          </select>
+          />
         </label>
 
         {error ? (
