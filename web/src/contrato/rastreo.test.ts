@@ -4,6 +4,7 @@ import { ApiError } from '@/api/errors'
 import { apiPaths } from '@/api/http/paths'
 import { confirmarEnvio, crearEnvio, obtenerRastreo, pedirCotizacion, resetContratoForTests, suscribirRastreo } from '@/contrato/envios'
 import type { Direccion, Envio } from '@/contrato/tipos'
+import { polilineaDe } from '@/domain/ruta'
 
 const CLAVE = 'yvo.contrato.v2'
 const DEMO = 'trk_K7mQ2pL9xW4nR8sT1aB3cD'
@@ -181,7 +182,7 @@ describe('ruta cotizada', () => {
     if (!token) throw new Error('falta el token')
     resetContratoForTests()
     const rastreo = obtenerRastreo(token)
-    expect(rastreo.ruta).toEqual(cotizacion.ruta)
+    expect(polilineaDe(rastreo.ruta)).toEqual(cotizacion.ruta)
     const guardado = JSON.parse(memory.get(CLAVE) ?? '{}') as { envios: Array<Record<string, unknown>> }
     expect(guardado.envios.every((envio) => !('ruta' in envio))).toBe(true)
   })

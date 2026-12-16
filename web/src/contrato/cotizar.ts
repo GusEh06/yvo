@@ -1,4 +1,5 @@
 import type { Tamano } from '@/contrato/tipos'
+import { rutaConocida } from '@/contrato/rutaDemo'
 import { buildRoute, haversineMeters } from '@/domain/geo'
 
 export const MULTIPLICADOR: Record<Tamano, number> = {
@@ -117,5 +118,6 @@ export function kilometrosDeRuta(origen: { lat: number; lng: number }, destino: 
   for (let index = 1; index < ruta.length; index += 1) {
     metros += haversineMeters(ruta[index - 1], ruta[index])
   }
-  return { kmRecta: halfUp(recta, 3), kmRuta: halfUp(metros / 1000, 3), ruta }
+  // El precio de los mocks no cambia; lo que se dibuja es la polilínea conocida si la hay.
+  return { kmRecta: halfUp(recta, 3), kmRuta: halfUp(metros / 1000, 3), ruta: rutaConocida(origen, destino) ?? ruta }
 }
