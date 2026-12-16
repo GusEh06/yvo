@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS builder
+FROM public.ecr.aws/docker/library/golang:1.25-alpine AS builder
 
 ENV GO111MODULE=on \
     CGO_ENABLED=1
@@ -13,7 +13,7 @@ RUN go mod download
 COPY . .
 RUN go build --ldflags "-s -w -extldflags -static" -o main .
 
-FROM alpine:3.22
+FROM public.ecr.aws/docker/library/alpine:3.22
 
 RUN apk add --no-cache ca-certificates curl
 
