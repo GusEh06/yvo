@@ -21,6 +21,15 @@ export function titularSeguimiento(vista: VistaSeguimiento) {
   return 'Buscando el envío.'
 }
 
+/**
+ * El marco envio.estado del enlace público puede llegar sin linea_de_tiempo ni ruta:
+ * se mezcla con el rastreo que ya hay y lo que falta (o viene undefined) no pisa lo existente.
+ */
+export function mezclarRastreo(actual: RastreoPublico | null, datos: Partial<RastreoPublico>): RastreoPublico {
+  const definidos = Object.fromEntries(Object.entries(datos ?? {}).filter(([, valor]) => valor !== undefined)) as Partial<RastreoPublico>
+  return { linea_de_tiempo: [], ruta: [], ...actual, ...definidos } as RastreoPublico
+}
+
 export function aplicarMarco(vista: VistaSeguimiento, marco: MarcoWs): VistaSeguimiento {
   if (marco.tipo === 'seguimiento.reconectando') {
     const datos = marco.datos as { mensaje?: string }
@@ -36,7 +45,7 @@ export function aplicarMarco(vista: VistaSeguimiento, marco: MarcoWs): VistaSegu
     return { ...vista, error: mensaje }
   }
   if (marco.tipo === 'envio.estado') {
-    return { rastreo: marco.datos as RastreoPublico, error: null, aviso: null }
+    return { rastreo: mezclarRastreo(vista.rastreo, marco.datos as Partial<RastreoPublico>), error: null, aviso: null }
   }
   if (marco.tipo === 'envio.ubicacion') {
     const punto = marco.datos as RastreoPublico['ubicacion_actual']
