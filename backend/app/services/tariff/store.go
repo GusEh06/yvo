@@ -33,13 +33,18 @@ type CellPair struct {
 	Ruta          []LatLng
 	// DuracionS is the route duration in seconds without traffic. Nil on
 	// rows stored before it existed.
-	DuracionS   *int
+	DuracionS *int
+	// RutaHQ is true when Ruta is the HIGH_QUALITY street polyline of a real
+	// maps provider. False for a straight line, an overview or the hand-drawn
+	// demo route: those are re-measured once a real provider is configured.
+	RutaHQ      bool
 	CalculadoEn time.Time
 }
 
-// RutaActualizable is a Store that can replace the cached route of a pair.
-// It is used to re-measure a straight two-point line cached in mock once a
-// real maps provider is configured.
+// RutaActualizable is a Store that can replace the cached route of a pair
+// with a HIGH_QUALITY street polyline (it sets RutaHQ). It is used to
+// re-measure a straight, coarse or hand-drawn route once a real maps
+// provider is configured.
 type RutaActualizable interface {
 	ActualizarRutaPar(ctx context.Context, id string, ruta []LatLng, duracionS *int) error
 }

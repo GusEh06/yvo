@@ -129,6 +129,20 @@ func (m *Memory) SavePair(_ context.Context, pair CellPair) (CellPair, error) {
 	return clonePair(pair), nil
 }
 
+// ActualizarRutaPar replaces the route of a pair and marks it HIGH_QUALITY.
+func (m *Memory) ActualizarRutaPar(_ context.Context, id string, ruta []LatLng, duracionS *int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.pairs {
+		if m.pairs[i].ID == id {
+			m.pairs[i].Ruta = append([]LatLng(nil), ruta...)
+			m.pairs[i].DuracionS = duracionS
+			m.pairs[i].RutaHQ = true
+		}
+	}
+	return nil
+}
+
 // SaveQuote stores a quote.
 func (m *Memory) SaveQuote(_ context.Context, quote QuoteRecord) error {
 	m.mu.Lock()

@@ -51,6 +51,10 @@ func TestGoogleRouteIgnoresTraffic(t *testing.T) {
 	}
 	// Routes API no devuelve nada para TWO_WHEELER en Panamá (respuesta `{}`), así que va DRIVE.
 	// Y sin polylineEncoding la respuesta trae encodedPolyline, no geoJsonLinestring.
+	// Without HIGH_QUALITY Routes answers the OVERVIEW polyline: a third of the points.
+	if !strings.Contains(body, `"polylineQuality":"HIGH_QUALITY"`) {
+		t.Fatalf("request lacks polylineQuality HIGH_QUALITY: %s", body)
+	}
 	if !strings.Contains(body, `"travelMode":"DRIVE"`) || strings.Contains(body, "TWO_WHEELER") {
 		t.Fatalf("body = %s", body)
 	}
